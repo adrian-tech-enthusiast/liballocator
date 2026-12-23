@@ -12,6 +12,10 @@
 
 #include <stddef.h>
 
+#ifdef __STDC_NO_ATOMICS__
+#error "liballocator needs a compiler that has the atomics of C11, <stdatomic.h>."
+#endif
+
 /**
  * Where the blocks come from: three functions, and what they get.
  *
