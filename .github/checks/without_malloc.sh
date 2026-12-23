@@ -1,0 +1,87 @@
+#!/bin/bash
+#
+# @file without_malloc.sh
+# @brief Checks the library for a device that has no malloc().
+#
+# It builds the library with ALLOCATOR_WITHOUT_MALLOC, and looks for the names
+# of C's memory functions in what the compiler made. Then it runs the unit tests
+# with this library: they bring an allocator of their own. A program that sets
+# none must get no block.
+#
+# @usage
+#   .github/checks/without_malloc.sh
+
+COMPILER=${CC:-gcc};
+FLAGS=(-std=c11 -O2 -g -Wall -Wextra -Werror -pedantic-errors -Iinclude);
+# The names that must not be there.
+MEMORY_FUNCTIONS='malloc|calloc|realloc|aligned_alloc|free';
+
+# Function to end the script with a message.
+#
+# Arguments:
+#   $1 - What failed.
+#
+# Usage:
+#   fail "the tests did not compile.";
+fail() {
+  local message=$1;
+  echo "Error: $message" >&2;
+  exit 1;
+}
+
+# Find the library's folder, and start with an empty folder for the files.
+script_path=$(readlink -f "$0");
+checks_path=$(dirname "$script_path");
+cd "$checks_path/../.." || exit 1;
+project_path=$PWD;
+build_path="$project_path/build/without-malloc";
+rm -rf "$build_path" && mkdir -p "$build_path";
+if [ $? -ne 0 ]; then
+  fail "cannot clean up $build_path.";
+fi;
+
+# Build the library.
+for source_file in src/*.c; do
+  source_name=$(basename "$source_file" .c);
+  "$COMPILER" "${FLAGS[@]}" -DALLOCATOR_WITHOUT_MALLOC -c -o "$build_path/$source_name.o" "$source_file";
+  if [ $? -ne 0 ]; then
+    fail "$source_file did not compile.";
+  fi;
+done;
+
+# Look for the names, in the list of what the library needs from outside.
+nm --undefined-only --format=posix "$build_path"/*.o > "$build_path/names.txt";
+if [ $? -ne 0 ]; then
+  fail "nm cannot read the library.";
+fi;
+if grep -E "^($MEMORY_FUNCTIONS) " "$build_path/names.txt"; then
+  fail "the library still calls the functions above.";
+fi;
+echo '[Passed] the library calls no memory function of C.';
+
+# Run the unit tests with it. The programs with a main() of their own stay out.
+test_sources=();
+for source_file in tests/*.c; do
+  if [[ "$source_file" != *_main.c ]]; then
+    test_sources+=("$source_file");
+  fi;
+done;
+"$COMPILER" "${FLAGS[@]}" -o "$build_path/tests.app" "${test_sources[@]}" "$build_path"/*.o;
+if [ $? -ne 0 ]; then
+  fail "the tests did not compile.";
+fi;
+"$build_path/tests.app";
+if [ $? -ne 0 ]; then
+  fail "the tests failed.";
+fi;
+
+# A program without an allocator.
+"$COMPILER" "${FLAGS[@]}" -o "$build_path/unset.app" .github/checks/without_malloc/unset.c "$build_path"/*.o;
+if [ $? -ne 0 ]; then
+  fail "unset.c did not compile.";
+fi;
+"$build_path/unset.app";
+if [ $? -ne 0 ]; then
+  fail "a program without an allocator got a block.";
+fi;
+echo 'The library works without malloc().';

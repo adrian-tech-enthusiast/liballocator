@@ -1,0 +1,23 @@
+#ifndef RANDOM_CALLS_H
+#define RANDOM_CALLS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/**
+ * Allocate, resize and free by chance, and check every byte of every block.
+ * Every block is freed at the end.
+ *
+ * @param uint64_t seed
+ *   The seed, never 0. The same one makes the same calls.
+ * @param int step_count
+ *   How many times to change one of 40 blocks.
+ * @param size_t largest_size
+ *   The largest block, in bytes.
+ *
+ * @return size_t
+ *   The number of bytes that were wrong, and of calls that gave no block.
+ */
+size_t run_random_calls(uint64_t seed, int step_count, size_t largest_size);
+
+#endif // RANDOM_CALLS_H

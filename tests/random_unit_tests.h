@@ -2,7 +2,7 @@
 #define RANDOM_UNIT_TESTS_H
 
 /**
- * Allocate, resize and free by chance, and check every byte of every block.
+ * Make random calls of the three functions, on one thread and on eight.
  *
  * @return int
  *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.

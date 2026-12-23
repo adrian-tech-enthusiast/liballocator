@@ -4,7 +4,7 @@
  *
  * gcc's analyzer knows malloc(), realloc() and free() by their names, and says
  * nothing about a leak behind other functions. This header is only for that
- * check, which compiles each file with "-include allocator_analyzer.h". In a
+ * check, where it takes the place of allocator.h, as README.md shows. In a
  * program it would go around the library.
  */
 #ifndef ALLOCATOR_ANALYZER_H

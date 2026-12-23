@@ -1,0 +1,2 @@
+allocator_set() after the first block gives 1.
+The numbers are 1, 2 and 3.
