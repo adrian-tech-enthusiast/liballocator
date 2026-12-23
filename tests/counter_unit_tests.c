@@ -96,12 +96,12 @@ static int test_start(void) {
   without_allocate.allocate = NULL;
   struct allocator without_resize = *plain;
   without_resize.resize = NULL;
-  struct allocator without_free = *plain;
-  without_free.free = NULL;
+  struct allocator without_release = *plain;
+  without_release.release = NULL;
   int counter_status = allocator_counter_start(NULL, plain);
   int allocate_status = allocator_counter_start(&counter, &without_allocate);
   int resize_status = allocator_counter_start(&counter, &without_resize);
-  int free_status = allocator_counter_start(&counter, &without_free);
+  int free_status = allocator_counter_start(&counter, &without_release);
   int failure_count = report_check("allocator_counter_start()", counter_status == 1, "no counter is refused");
   failure_count += report_check("allocator_counter_start()", allocate_status == 1, "a source that can't allocate is refused");
   failure_count += report_check("allocator_counter_start()", resize_status == 1, "a source that can't resize is refused");

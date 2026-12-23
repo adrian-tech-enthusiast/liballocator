@@ -5,7 +5,7 @@
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/liballocator/actions/workflows/unit-tests.yml) |
 
 A C library for all memory of a program: one place that allocates, resizes and frees, and that a
-program can replace. In development, with no release yet.
+program can replace.
 
 ## Features
 
@@ -28,16 +28,30 @@ You need a C compiler, such as `gcc` or `clang`.
 
 ## Installation
 
-There is no release yet. To build the library yourself, clone the repository and run
-`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`:
+The newest version is on the
+[releases page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
+version 1.0.0:
 
-```bash
-git clone https://github.com/adrian-tech-enthusiast/liballocator.git
-cd liballocator
-.github/build.sh
-sudo .github/build.sh install
-sudo ldconfig
-```
+1. Download the library and its headers:
+
+   ```bash
+   VERSION=v1.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
+   for header in allocator allocator_type allocator_counter allocator_arena allocator_analyzer; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
+   ```
+
+2. Tell the system where it is. The second command prints the path when it is found:
+
+   ```bash
+   sudo ldconfig
+   ldconfig -p | grep liballocator.so
+   ```
+
+To put the library into your program instead, link `liballocator.a` from the same release. To build
+both yourself, clone the repository and run `.github/build.sh install`, which writes to `/usr/local`,
+or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -136,8 +150,9 @@ free
 
 - **Set it once, before the first block and the first thread.** After the first request for a block it
   is refused, because that block would go back to the wrong allocator.
-- **Your functions** give blocks that are aligned for every type, are safe with threads when your
-  program has several, and never call this library. They never see a size of 0, or `NULL` for a block.
+- **Your functions** give blocks that are aligned like those of `malloc()`, are safe with threads when
+  your program has several, and never call this library. They never see a size of 0, or `NULL` for a
+  block.
 - **Don't load a second copy of the library while the program runs,** as `dlopen()` does with a plugin
   that has it inside. There would be two allocators, and a block could go back to the wrong one.
 
@@ -256,8 +271,8 @@ An array of 79 bytes is enough.
   without it, too.
 - **It is for one thread at a time,** and never waits for another. A program with several threads puts
   its own lock around it, in three functions of its own. This is the first one; the other two do the
-  same around `resize` and `free`. Without the lock, the third one leaves the block alone: a lost block
-  is better than two threads in the arena at once.
+  same around `resize` and `release`. Without the lock, the third one leaves the block alone: a lost
+  block is better than two threads in the arena at once.
 
 ```c
 struct locked_arena {
@@ -291,6 +306,10 @@ gcc -fanalyzer -Wsystem-headers -Ianalyzer -c my_program.c
 Without `-Wsystem-headers`, gcc is silent about a leak on a path that ends in `return NULL;`: `NULL`
 is a macro of a system header. With the library in `/usr/local`, a folder of the system for gcc, it
 would miss a block that is freed twice too.
+
+The shared checks of [c-library-ci](https://github.com/adrian-tech-enthusiast/c-library-ci), from version
+1.8.0 on, put this header in place for a library that names liballocator in `.github/deps.txt`. They
+don't set `-Wsystem-headers`.
 
 ### Compiling
 

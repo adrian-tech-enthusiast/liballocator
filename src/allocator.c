@@ -100,5 +100,5 @@ void allocator_free(void *block) {
     return;
   }
   const struct allocator *allocator = current_allocator();
-  allocator->free(block, allocator->context);
+  allocator->release(block, allocator->context);
 }

@@ -102,7 +102,7 @@ static void *hand_on_resize(void *block, size_t size, void *context) {
  */
 static void hand_on_free(void *block, void *context) {
   const struct allocator *chosen = context;
-  chosen->free(block, chosen->context);
+  chosen->release(block, chosen->context);
 }
 
 /**

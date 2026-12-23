@@ -3,9 +3,13 @@
  * @brief Allocate, resize and free the memory of a program in one place, which
  *   the program can replace.
  *
- * Nothing is added to a block, before it or after it, and its bytes are not
- * set. So AddressSanitizer and Valgrind see exactly the block that the program
- * asked for.
+ * - **Nothing is added to a block,** before it or after it, and its bytes are
+ *   not set. So with malloc() behind the functions, AddressSanitizer and Valgrind
+ *   see exactly the block that the program asked for.
+ * - **Several threads** can call allocator_allocate(), allocator_resize() and
+ *   allocator_free() at once, when the functions of the allocator allow it, as
+ *   those of malloc() do.
+ * - **NULL is the only sign of a failure.** errno can hold anything then.
  */
 #ifndef ALLOCATOR_H
 #define ALLOCATOR_H
@@ -48,10 +52,11 @@ int allocator_set(const struct allocator *allocator);
  *   The size of one item. 0 is refused.
  *
  * @return void*
- *   The block, aligned for every type, which allocator_free() frees. NULL when
- *   a number is 0, the items together are larger than a size_t can say, or
- *   there is no memory left. In a build without malloc(), also when no allocator
- *   is set.
+ *   The block, which allocator_free() frees. It is aligned like one of malloc():
+ *   for every type that fits into it, except one that asks for more with
+ *   _Alignas(). NULL when a number is 0, the items together are larger than a
+ *   size_t can say, or there is no memory left. In a build without malloc(), also
+ *   when no allocator is set.
  */
 void *allocator_allocate(size_t count, size_t size);
 

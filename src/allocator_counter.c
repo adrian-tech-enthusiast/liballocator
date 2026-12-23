@@ -75,7 +75,7 @@ static void *resize_and_count(void *block, size_t size, void *context) {
  */
 static void free_and_count(void *block, void *context) {
   struct allocator_counter *counter = context;
-  counter->source.free(block, counter->source.context);
+  counter->source.release(block, counter->source.context);
   atomic_fetch_sub(&counter->block_count, 1);
 }
 

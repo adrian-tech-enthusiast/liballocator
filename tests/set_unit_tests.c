@@ -160,12 +160,12 @@ static int test_set(void) {
   without_allocate.allocate = NULL;
   struct allocator without_resize = own;
   without_resize.resize = NULL;
-  struct allocator without_free = own;
-  without_free.free = NULL;
+  struct allocator without_release = own;
+  without_release.release = NULL;
   int failure_count = check_set(NULL, 1, "NULL is refused");
   failure_count += check_set(&without_allocate, 1, "one that can't allocate is refused");
   failure_count += check_set(&without_resize, 1, "one that can't resize is refused");
-  failure_count += check_set(&without_free, 1, "one that can't free is refused");
+  failure_count += check_set(&without_release, 1, "one that can't free is refused");
 
   // What was refused so far, and a request for nothing, close nothing.
   void *nothing = allocator_allocate(0, 1);
