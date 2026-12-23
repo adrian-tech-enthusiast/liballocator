@@ -95,7 +95,7 @@ int main(void) {
   size_t block_count = allocator_counter_blocks(&counter);
   printf("The counter has %zu block.\n", block_count);
   if (block != NULL) {
-    functions.free(block, functions.context);
+    functions.release(block, functions.context);
   }
   return EXIT_SUCCESS;
 }

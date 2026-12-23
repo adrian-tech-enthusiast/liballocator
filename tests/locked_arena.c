@@ -62,7 +62,7 @@ static void free_locked(void *block, void *context) {
   if (status != thrd_success) {
     return;
   }
-  locked->arena.free(block, locked->arena.context);
+  locked->arena.release(block, locked->arena.context);
   (void)mtx_unlock(&locked->lock);
 }
 

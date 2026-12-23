@@ -122,7 +122,7 @@ static int test_full(unsigned char *memory) {
   failure_count += report_check("a full arena", far_larger == NULL, "SIZE_MAX bytes for the block");
   int is_unchanged = block[0] == 'a' && block[143] == 'a';
   failure_count += report_check("a full arena", is_unchanged, "the block is as it was");
-  functions.free(block, &arena);
+  functions.release(block, &arena);
   void *again = functions.allocate(144, &arena);
   failure_count += report_check("a full arena", again == memory + 16, "the same block again, after it was freed");
   return failure_count;
@@ -202,18 +202,18 @@ static int test_reuse(unsigned char *memory) {
   void *third = functions.allocate(48, &arena);
   int is_in_a_row = first == memory + 16 && second == memory + 80 && third == memory + 144;
   int failure_count = report_check("a place that is used again", is_in_a_row, "three blocks stand in a row");
-  functions.free(second, &arena);
+  functions.release(second, &arena);
   void *larger = functions.allocate(49, &arena);
   void *same = functions.allocate(48, &arena);
   failure_count += report_check("a place that is used again", larger == memory + 208, "a gap that is too small stays free");
   failure_count += report_check("a place that is used again", same == memory + 80, "a block of the same size takes the gap");
-  functions.free(first, &arena);
-  functions.free(same, &arena);
+  functions.release(first, &arena);
+  functions.release(same, &arena);
   void *joined = functions.allocate(112, &arena);
   failure_count += report_check("a place that is used again", joined == memory + 16, "two gaps side by side are one");
-  functions.free(larger, &arena);
-  functions.free(joined, &arena);
-  functions.free(third, &arena);
+  functions.release(larger, &arena);
+  functions.release(joined, &arena);
+  functions.release(third, &arena);
   void *whole = functions.allocate(304, &arena);
   failure_count += report_check("a place that is used again", whole == memory + 16, "all of it, after everything was freed");
   return failure_count;
@@ -247,7 +247,7 @@ static int test_resize(unsigned char *memory) {
   void *gap = functions.allocate(16, &arena);
   int failure_count = report_check("another size", smaller == text, "a smaller block stays in its place");
   failure_count += report_check("another size", gap == memory + 48, "what it leaves can be used");
-  functions.free(gap, &arena);
+  functions.release(gap, &arena);
   void *larger = functions.resize(text, 48, &arena);
   failure_count += report_check("another size", larger == text, "a larger one stays too, when there is room behind it");
 
@@ -295,7 +295,7 @@ static int test_last_block(unsigned char *memory) {
     return report_check("the last block", 0, "two blocks");
   }
   memset(last, 'z', 112);
-  functions.free(first, &arena);
+  functions.release(first, &arena);
   unsigned char *moved = functions.resize(last, 160, &arena);
   int failure_count = report_check("the last block", moved == memory + 16, "it moves to the start of the array");
   if (moved != NULL) {
@@ -326,8 +326,8 @@ static int test_peak(unsigned char *memory) {
   size_t first_peak = allocator_arena_peak(&arena);
   void *second = functions.allocate(100, &arena);
   size_t second_peak = allocator_arena_peak(&arena);
-  functions.free(first, &arena);
-  functions.free(second, &arena);
+  functions.release(first, &arena);
+  functions.release(second, &arena);
   functions.allocate(50, &arena);
   functions.allocate(1000, &arena);
   size_t last_peak = allocator_arena_peak(&arena);

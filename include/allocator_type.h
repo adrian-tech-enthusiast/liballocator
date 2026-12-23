@@ -21,7 +21,7 @@
 struct allocator {
 
   /**
-   * Gives a block that is aligned for every type, or NULL. The size in bytes is
+   * Gives a block, aligned like one of malloc(), or NULL. The size in bytes is
    * never 0.
    *
    * @var void *(*allocate)(size_t size, void *context).
@@ -40,9 +40,12 @@ struct allocator {
   /**
    * Frees a block. It is never NULL.
    *
-   * @var void (*free)(void *block, void *context).
+   * The name isn't "free": C lets free() be a macro, and a tool that looks for
+   * leaks can make it one. A call of a field with that name wouldn't compile.
+   *
+   * @var void (*release)(void *block, void *context).
    */
-  void (*free)(void *block, void *context);
+  void (*release)(void *block, void *context);
 
   /**
    * Handed to each of the three as it is.
