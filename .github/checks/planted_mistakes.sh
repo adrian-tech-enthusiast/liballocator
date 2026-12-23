@@ -6,9 +6,10 @@
 #
 # Each program in planted/ makes one mistake with a block. It is run under gcc's
 # sanitizers and under Valgrind, and read by gcc's analyzer with
-# allocator_analyzer.h. Each of the three has to name the mistake, or to say
-# nothing where the table has no words: AddressSanitizer doesn't see a value that
-# nobody set, for example. The program without a mistake must pass all three.
+# allocator_analyzer.h in the place of allocator.h. Each of the three has to name
+# the mistake, or to say nothing where the table has no words: AddressSanitizer
+# doesn't see a value that nobody set, for example. The program without a mistake
+# must pass all three.
 #
 # @usage
 #   .github/checks/planted_mistakes.sh
@@ -19,7 +20,7 @@ BASE_FLAGS=(-std=c11 -g -O0 -w);
 # A warning is an error, so that the exit code tells. gcc keeps a warning to
 # itself when its line holds a macro of a system header, as "return NULL;" does,
 # unless it is told not to.
-ANALYZER_FLAGS=(-std=c11 -O0 -fanalyzer -Werror -Wsystem-headers -include allocator_analyzer.h);
+ANALYZER_FLAGS=(-std=c11 -O0 -fanalyzer -Werror -Wsystem-headers);
 
 # <program> | <the sanitizers' words> | <Valgrind's words> | <the analyzer's words>
 MISTAKES=(
@@ -111,6 +112,12 @@ if [ $? -ne 0 ]; then
   fail "cannot clean up $BUILD_PATH.";
 fi;
 
+# For the analyzer, <allocator.h> is a file that includes allocator_analyzer.h.
+mkdir "$BUILD_PATH/include" && printf '#include "%s"\n' "$PWD/include/allocator_analyzer.h" > "$BUILD_PATH/include/allocator.h";
+if [ $? -ne 0 ]; then
+  fail "cannot write $BUILD_PATH/include/allocator.h.";
+fi;
+
 FAILURE_COUNT=0;
 for mistake in "${MISTAKES[@]}"; do
   IFS='|' read -r program sanitizer_words valgrind_words analyzer_words <<< "$mistake";
@@ -127,7 +134,7 @@ for mistake in "${MISTAKES[@]}"; do
   compare "$program" 'Valgrind' "$valgrind_words" $? "$output_file";
 
   # The analyzer.
-  "$COMPILER" -Iinclude "${ANALYZER_FLAGS[@]}" -c -o /dev/null "$PLANTED_PATH/$program.c" > "$output_file" 2>&1;
+  "$COMPILER" -I"$BUILD_PATH/include" "${ANALYZER_FLAGS[@]}" -c -o /dev/null "$PLANTED_PATH/$program.c" > "$output_file" 2>&1;
   compare "$program" 'the analyzer' "$analyzer_words" $? "$output_file";
 done;
 

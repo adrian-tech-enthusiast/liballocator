@@ -152,15 +152,18 @@ ar rcs liballocator.a *.o
 ### gcc's static analyzer
 
 `gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
-other functions. For that check, and only there, add the header that shows it what the three
-functions do:
+other functions. `allocator_analyzer.h` shows it what the three functions do. For that check, and only
+there, let it take the place of `allocator.h`, with a file in a folder of its own:
 
 ```bash
-gcc -fanalyzer -Wsystem-headers -include allocator_analyzer.h -c my_program.c
+mkdir analyzer
+echo '#include <allocator_analyzer.h>' > analyzer/allocator.h
+gcc -fanalyzer -Wsystem-headers -Ianalyzer -c my_program.c
 ```
 
 Without `-Wsystem-headers`, gcc is silent about a leak on a path that ends in `return NULL;`: `NULL`
-is a macro of a system header.
+is a macro of a system header. With the library in `/usr/local`, a folder of the system for gcc, it
+would miss a block that is freed twice too.
 
 ### Compiling
 
