@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "chosen_allocator.h"
 #include "locked_arena.h"

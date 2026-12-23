@@ -256,7 +256,8 @@ An array of 79 bytes is enough.
   without it, too.
 - **It is for one thread at a time,** and never waits for another. A program with several threads puts
   its own lock around it, in three functions of its own. This is the first one; the other two do the
-  same around `resize` and `free`:
+  same around `resize` and `free`. Without the lock, the third one leaves the block alone: a lost block
+  is better than two threads in the arena at once.
 
 ```c
 struct locked_arena {
@@ -266,9 +267,11 @@ struct locked_arena {
 
 static void *allocate_locked(size_t size, void *context) {
   struct locked_arena *locked = context;
-  mtx_lock(&locked->lock);
+  if (mtx_lock(&locked->lock) != thrd_success) {
+    return NULL;
+  }
   void *block = locked->arena.allocate(size, locked->arena.context);
-  mtx_unlock(&locked->lock);
+  (void)mtx_unlock(&locked->lock);
   return block;
 }
 ```
@@ -300,7 +303,8 @@ gcc -o my_program my_program.c -lallocator
 ## API
 
 Each function is described in its header, [`allocator.h`](include/allocator.h),
-[`allocator_counter.h`](include/allocator_counter.h) or [`allocator_arena.h`](include/allocator_arena.h):
+[`allocator_counter.h`](include/allocator_counter.h) or [`allocator_arena.h`](include/allocator_arena.h).
+`struct allocator` stands in [`allocator_type.h`](include/allocator_type.h), which all three include:
 
 | Function | What it does |
 |---|---|

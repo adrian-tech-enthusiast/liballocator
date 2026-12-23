@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "chosen_allocator.h"
 #include "counter_unit_tests.h"

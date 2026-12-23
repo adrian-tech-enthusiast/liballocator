@@ -22,7 +22,7 @@
 #ifndef ALLOCATOR_ARENA_H
 #define ALLOCATOR_ARENA_H
 
-#include "allocator.h"
+#include "allocator_type.h"
 #include <stddef.h>
 
 /**

@@ -10,52 +10,12 @@
 #ifndef ALLOCATOR_H
 #define ALLOCATOR_H
 
+#include "allocator_type.h"
 #include <stddef.h>
 
 #ifdef __STDC_NO_ATOMICS__
 #error "liballocator needs a compiler that has the atomics of C11, <stdatomic.h>."
 #endif
-
-/**
- * Where the blocks come from: three functions, and what they get.
- *
- * A program that brings its own fills one of these, and gives it to
- * allocator_set(). The functions must be safe with threads when the program has
- * several, and must not call the functions of this library.
- */
-struct allocator {
-
-  /**
-   * Gives a block that is aligned for every type, or NULL. The size in bytes is
-   * never 0.
-   *
-   * @var void *(*allocate)(size_t size, void *context).
-   */
-  void *(*allocate)(size_t size, void *context);
-
-  /**
-   * Gives a block another size, as realloc() does: it may move, and keeps the
-   * bytes that fit into both sizes. When it gives NULL, the old block is as it
-   * was. The block is never NULL, and the size in bytes never 0.
-   *
-   * @var void *(*resize)(void *block, size_t size, void *context).
-   */
-  void *(*resize)(void *block, size_t size, void *context);
-
-  /**
-   * Frees a block. It is never NULL.
-   *
-   * @var void (*free)(void *block, void *context).
-   */
-  void (*free)(void *block, void *context);
-
-  /**
-   * Handed to each of the three as it is.
-   *
-   * @var void *context.
-   */
-  void *context;
-};
 
 /**
  * Set the program's own allocator, once, in place of malloc(), realloc() and

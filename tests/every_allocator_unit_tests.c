@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include "../include/allocator.h"
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
 #include "allocator_unit_tests.h"

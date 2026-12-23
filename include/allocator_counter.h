@@ -14,7 +14,7 @@
 #ifndef ALLOCATOR_COUNTER_H
 #define ALLOCATOR_COUNTER_H
 
-#include "allocator.h"
+#include "allocator_type.h"
 #include <stdatomic.h>
 #include <stddef.h>
 

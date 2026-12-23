@@ -27,12 +27,14 @@ struct arena_piece {
 };
 
 /**
- * Every piece starts at a multiple of this, and so does every block.
+ * Every block starts at a multiple of this.
  */
 #define ARENA_ALIGNMENT _Alignof(max_align_t)
 
 /**
- * Where the block starts in its piece: the size of the fields, rounded up.
+ * Where the block starts in its piece: the size of the fields, rounded up. The
+ * size of every piece is a multiple of this, not only of the alignment, which can
+ * be smaller. So what is left of a free piece always has room for its own fields.
  */
 #define ARENA_BLOCK_START ((sizeof(struct arena_piece) + ARENA_ALIGNMENT - 1) / ARENA_ALIGNMENT * ARENA_ALIGNMENT)
 
@@ -102,7 +104,7 @@ static size_t find_piece_size(const struct allocator_arena *arena, size_t size) 
   if (size > arena->size) {
     return 0;
   }
-  return ARENA_BLOCK_START + (size + ARENA_ALIGNMENT - 1) / ARENA_ALIGNMENT * ARENA_ALIGNMENT;
+  return ARENA_BLOCK_START + (size + ARENA_BLOCK_START - 1) / ARENA_BLOCK_START * ARENA_BLOCK_START;
 }
 
 /**
@@ -262,12 +264,12 @@ int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t si
   // The first piece starts at the first address that is aligned.
   size_t unaligned_size = (uintptr_t)memory % ARENA_ALIGNMENT;
   size_t skipped_size = (ARENA_ALIGNMENT - unaligned_size) % ARENA_ALIGNMENT;
-  if (size < skipped_size + ARENA_BLOCK_START + ARENA_ALIGNMENT) {
+  if (size < skipped_size + ARENA_BLOCK_START + ARENA_BLOCK_START) {
     return 1;
   }
   unsigned char *bytes = memory;
   arena->memory = bytes + skipped_size;
-  arena->size = (size - skipped_size) / ARENA_ALIGNMENT * ARENA_ALIGNMENT;
+  arena->size = (size - skipped_size) / ARENA_BLOCK_START * ARENA_BLOCK_START;
   arena->peak = 0;
   write_piece(arena, 0, arena->size, 0);
   return 0;

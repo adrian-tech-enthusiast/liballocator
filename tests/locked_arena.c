@@ -9,13 +9,16 @@
  *   The arena with its lock.
  *
  * @return void*
- *   The block, or NULL.
+ *   The block, or NULL. NULL also when the lock can't be taken.
  */
 static void *allocate_locked(size_t size, void *context) {
   struct locked_arena *locked = context;
-  mtx_lock(&locked->lock);
+  int status = mtx_lock(&locked->lock);
+  if (status != thrd_success) {
+    return NULL;
+  }
   void *block = locked->arena.allocate(size, locked->arena.context);
-  mtx_unlock(&locked->lock);
+  (void)mtx_unlock(&locked->lock);
   return block;
 }
 
@@ -30,13 +33,16 @@ static void *allocate_locked(size_t size, void *context) {
  *   The arena with its lock.
  *
  * @return void*
- *   The block, or NULL.
+ *   The block, or NULL. NULL also when the lock can't be taken.
  */
 static void *resize_locked(void *block, size_t size, void *context) {
   struct locked_arena *locked = context;
-  mtx_lock(&locked->lock);
+  int status = mtx_lock(&locked->lock);
+  if (status != thrd_success) {
+    return NULL;
+  }
   void *new_block = locked->arena.resize(block, size, locked->arena.context);
-  mtx_unlock(&locked->lock);
+  (void)mtx_unlock(&locked->lock);
   return new_block;
 }
 
@@ -50,9 +56,14 @@ static void *resize_locked(void *block, size_t size, void *context) {
  */
 static void free_locked(void *block, void *context) {
   struct locked_arena *locked = context;
-  mtx_lock(&locked->lock);
+
+  // Without the lock, the block stays: a lost block is better than a broken array.
+  int status = mtx_lock(&locked->lock);
+  if (status != thrd_success) {
+    return;
+  }
   locked->arena.free(block, locked->arena.context);
-  mtx_unlock(&locked->lock);
+  (void)mtx_unlock(&locked->lock);
 }
 
 /** {@inheritdoc} */
