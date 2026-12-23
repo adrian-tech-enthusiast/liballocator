@@ -4,8 +4,8 @@
 |---|---|
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/liballocator/actions/workflows/unit-tests.yml) |
 
-A C library for all memory of a program: one place that allocates, resizes and frees. In
-development, with no release yet.
+A C library for all memory of a program: one place that allocates, resizes and frees, and that a
+program can replace. In development, with no release yet.
 
 ## Features
 
@@ -13,6 +13,8 @@ development, with no release yet.
 - **The size is checked:** you give the number of items and the size of one. A 0 is refused, and so is
   a product that is too large for a `size_t`. Otherwise it would wrap around, and the block would be
   too short.
+- **Your own allocator,** set with one call: every library that allocates here uses it too.
+- **Without `malloc()`:** a device that has none builds the library without it.
 - **Nothing is added to a block.** AddressSanitizer and Valgrind see it as it is, and find a leak, a
   block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
@@ -77,6 +79,76 @@ The last square is 25.
 
 A new block holds bytes that nobody set, as with `malloc()`. Give each value its start in a loop.
 
+### Your own allocator
+
+Without a word from you, the blocks come from `malloc()`. A program that wants something else fills a
+`struct allocator`, and sets it at its start. This one shows each call:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+
+static void *show_allocate(size_t size, void *context) {
+  FILE *stream = context;
+  fprintf(stream, "allocate %zu bytes\n", size);
+  return malloc(size);
+}
+
+static void *show_resize(void *block, size_t size, void *context) {
+  FILE *stream = context;
+  fprintf(stream, "resize to %zu bytes\n", size);
+  return realloc(block, size);
+}
+
+static void show_free(void *block, void *context) {
+  FILE *stream = context;
+  fprintf(stream, "free\n");
+  free(block);
+}
+
+int main(void) {
+  // The last value is the context: each function gets it.
+  struct allocator shown = {show_allocate, show_resize, show_free, stdout};
+  if (allocator_set(&shown) != 0) {
+    fprintf(stderr, "Error: the allocator was refused.\n");
+    return EXIT_FAILURE;
+  }
+
+  double *prices = allocator_allocate(4, sizeof(double));
+  if (prices == NULL) {
+    fprintf(stderr, "Error: there is no memory left.\n");
+    return EXIT_FAILURE;
+  }
+  allocator_free(prices);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+allocate 32 bytes
+free
+```
+
+- **Set it once, before the first block and the first thread.** After the first request for a block it
+  is refused, because that block would go back to the wrong allocator.
+- **Your functions** give blocks that are aligned for every type, are safe with threads when your
+  program has several, and never call this library. They never see a size of 0, or `NULL` for a block.
+- **Don't load a second copy of the library while the program runs,** as `dlopen()` does with a plugin
+  that has it inside. There would be two allocators, and a block could go back to the wrong one.
+
+### A device without `malloc()`
+
+Compile the library with `ALLOCATOR_WITHOUT_MALLOC`. Then it calls no memory function of C, and gives
+no block until your program has set its own allocator:
+
+```bash
+gcc -std=c11 -O2 -DALLOCATOR_WITHOUT_MALLOC -Iinclude -c src/*.c
+ar rcs liballocator.a *.o
+```
+
 ### gcc's static analyzer
 
 `gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
@@ -104,6 +176,7 @@ Each function is described in [`include/allocator.h`](include/allocator.h):
 
 | Function | What it does |
 |---|---|
+| `allocator_set()` | sets your own allocator, a `struct allocator` |
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_free()` | frees a block |
