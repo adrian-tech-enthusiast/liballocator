@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/allocator.h"
+#include "../include/allocator_counter.h"
 
 /**
  * An allocator that must never be asked.
@@ -82,5 +83,19 @@ int main(void) {
   more_numbers[2] = 3;
   printf("The numbers are %d, %d and %d.\n", more_numbers[0], more_numbers[1], more_numbers[2]);
   allocator_free(more_numbers);
+
+  // A counter without a source takes them too.
+  struct allocator_counter counter;
+  int start_status = allocator_counter_start(&counter, NULL);
+  if (start_status != 0) {
+    return EXIT_FAILURE;
+  }
+  struct allocator functions = allocator_counter_functions(&counter);
+  void *block = functions.allocate(1, functions.context);
+  size_t block_count = allocator_counter_blocks(&counter);
+  printf("The counter has %zu block.\n", block_count);
+  if (block != NULL) {
+    functions.free(block, functions.context);
+  }
   return EXIT_SUCCESS;
 }

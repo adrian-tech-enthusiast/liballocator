@@ -26,6 +26,7 @@ ANALYZER_FLAGS=(-std=c11 -O0 -fanalyzer -Werror -Wsystem-headers);
 MISTAKES=(
   'no_mistake|||'
   'leak|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
+  'leak_behind_other_headers|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'double_free|attempting double-free|Invalid free|analyzer-double-free'
   'use_after_free|heap-use-after-free|Invalid read|analyzer-use-after-free'
   'use_after_resize|heap-use-after-free|Invalid read|analyzer-use-after-free'
@@ -134,7 +135,7 @@ for mistake in "${MISTAKES[@]}"; do
   compare "$program" 'Valgrind' "$valgrind_words" $? "$output_file";
 
   # The analyzer.
-  "$COMPILER" -I"$BUILD_PATH/include" "${ANALYZER_FLAGS[@]}" -c -o /dev/null "$PLANTED_PATH/$program.c" > "$output_file" 2>&1;
+  "$COMPILER" -I"$BUILD_PATH/include" -Iinclude "${ANALYZER_FLAGS[@]}" -c -o /dev/null "$PLANTED_PATH/$program.c" > "$output_file" 2>&1;
   compare "$program" 'the analyzer' "$analyzer_words" $? "$output_file";
 done;
 

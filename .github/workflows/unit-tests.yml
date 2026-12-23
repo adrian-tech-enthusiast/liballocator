@@ -52,12 +52,27 @@ jobs:
         run: |
           .github/checks/without_malloc.sh;
 
+  # The arena on a machine that aligns to 8 bytes.
+  smaller-alignment:
+    name: Smaller alignment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Test the arena with an alignment of 8 bytes
+        run: |
+          .github/checks/smaller_alignment.sh;
+
   # The one check a rule on main waits for: a job of its own, because GitHub
   # shows the shared ones under other names. Without always(), a failed check
   # would skip it, and GitHub counts a skipped job as passed.
   required:
     name: Run Unit Testing
-    needs: [checks, planted-mistakes, without-malloc]
+    needs: [checks, planted-mistakes, without-malloc, smaller-alignment]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -66,3 +81,4 @@ jobs:
           test "${{ needs.checks.result }}" = "success";
           test "${{ needs.planted-mistakes.result }}" = "success";
           test "${{ needs.without-malloc.result }}" = "success";
+          test "${{ needs.smaller-alignment.result }}" = "success";
