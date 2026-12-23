@@ -1,0 +1,52 @@
+name: Unit Testing
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@a26ca1d818ba578b186f3c600f058fdcb33037c9  # v1.7.0
+
+  # The shared checks can't do this one: each program in .github/checks/planted/
+  # has to fail.
+  planted-mistakes:
+    name: Planted mistakes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Valgrind
+        run: |
+          sudo apt-get update;
+          sudo apt-get install -y --no-install-recommends valgrind libc6-dbg;
+
+      - name: Look for each planted mistake
+        run: |
+          .github/checks/planted_mistakes.sh;
+
+  # The one check a rule on main waits for: a job of its own, because GitHub
+  # shows the shared ones under other names. Without always(), a failed check
+  # would skip it, and GitHub counts a skipped job as passed.
+  required:
+    name: Run Unit Testing
+    needs: [checks, planted-mistakes]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every check passed
+        run: |
+          test "${{ needs.checks.result }}" = "success";
+          test "${{ needs.planted-mistakes.result }}" = "success";
