@@ -64,14 +64,14 @@ static struct allocator choice = {allocate_plainly, resize_plainly, free_plainly
  * @param size_t size
  *   The size in bytes.
  * @param void *context
- *   Not used.
+ *   The chosen allocator.
  *
  * @return void*
  *   The block, or NULL.
  */
 static void *hand_on_allocate(size_t size, void *context) {
-  (void)context;
-  return choice.allocate(size, choice.context);
+  const struct allocator *chosen = context;
+  return chosen->allocate(size, chosen->context);
 }
 
 /**
@@ -82,14 +82,14 @@ static void *hand_on_allocate(size_t size, void *context) {
  * @param size_t size
  *   The new size in bytes.
  * @param void *context
- *   Not used.
+ *   The chosen allocator.
  *
  * @return void*
  *   The block, or NULL.
  */
 static void *hand_on_resize(void *block, size_t size, void *context) {
-  (void)context;
-  return choice.resize(block, size, choice.context);
+  const struct allocator *chosen = context;
+  return chosen->resize(block, size, chosen->context);
 }
 
 /**
@@ -98,17 +98,18 @@ static void *hand_on_resize(void *block, size_t size, void *context) {
  * @param void *block
  *   The block.
  * @param void *context
- *   Not used.
+ *   The chosen allocator.
  */
 static void hand_on_free(void *block, void *context) {
-  (void)context;
-  choice.free(block, choice.context);
+  const struct allocator *chosen = context;
+  chosen->free(block, chosen->context);
 }
 
 /**
- * The allocator that hands on.
+ * The allocator that hands on. It finds the chosen one through its context, so
+ * every test notices when the library gives it another one.
  */
-static const struct allocator handing_on = {hand_on_allocate, hand_on_resize, hand_on_free, NULL};
+static const struct allocator handing_on = {hand_on_allocate, hand_on_resize, hand_on_free, &choice};
 
 /** {@inheritdoc} */
 const struct allocator *chosen_allocator(void) {
