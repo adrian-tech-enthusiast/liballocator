@@ -1,9 +1,9 @@
 #include <stdlib.h>
+#include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "chosen_allocator.h"
 #include "locked_arena.h"
-#include "report.h"
 #include "thread_calls.h"
 #include "thread_unit_tests.h"
 
@@ -26,7 +26,7 @@ static int test_counter(void) {
   int start_failures = allocator_counter_start(&counter, plain);
   start_failures += allocator_counter_start(&expected_counter, plain);
   if (start_failures > 0) {
-    return report_check("the counter", 0, "two of them start");
+    return unit_test_report("the counter", 0, "two of them start");
   }
   struct allocator functions = allocator_counter_functions(&expected_counter);
   choose_allocator(&functions);
@@ -39,9 +39,9 @@ static int test_counter(void) {
   size_t call_count = allocator_counter_calls(&counter);
   size_t expected_call_count = allocator_counter_calls(&expected_counter);
   size_t block_count = allocator_counter_blocks(&counter);
-  int failure_count = report_check("the counter", wrong_count == 0, "eight threads at once lose no byte");
-  failure_count += report_check("the counter", call_count == expected_call_count, "it counts every call of eight threads");
-  failure_count += report_check("the counter", block_count == 0, "no block of eight threads is left");
+  int failure_count = unit_test_report("the counter", wrong_count == 0, "eight threads at once lose no byte");
+  failure_count += unit_test_report("the counter", call_count == expected_call_count, "it counts every call of eight threads");
+  failure_count += unit_test_report("the counter", block_count == 0, "no block of eight threads is left");
   return failure_count;
 }
 
@@ -60,7 +60,7 @@ static int test_locked_arena(unsigned char *memory) {
   int start_status = allocator_arena_start(&arena, memory, ARENA_SIZE);
   int lock_status = mtx_init(&locked.lock, mtx_plain);
   if (start_status != 0 || lock_status != thrd_success) {
-    return report_check("an arena with a lock", 0, "it starts");
+    return unit_test_report("an arena with a lock", 0, "it starts");
   }
   locked.arena = allocator_arena_functions(&arena);
   struct allocator functions = locked_arena_functions(&locked);
@@ -68,13 +68,13 @@ static int test_locked_arena(unsigned char *memory) {
   size_t wrong_count = run_thread_calls();
   choose_allocator(NULL);
   mtx_destroy(&locked.lock);
-  return report_check("an arena with a lock", wrong_count == 0, "eight threads at once lose no byte");
+  return unit_test_report("an arena with a lock", wrong_count == 0, "eight threads at once lose no byte");
 }
 
 /** {@inheritdoc} */
 int run_thread_unit_tests(void) {
   size_t wrong_count = run_thread_calls();
-  int failure_count = report_check("malloc()", wrong_count == 0, "eight threads at once lose no byte");
+  int failure_count = unit_test_report("malloc()", wrong_count == 0, "eight threads at once lose no byte");
   failure_count += test_counter();
   unsigned char *memory = allocator_allocate(ARENA_SIZE, 1);
   if (memory == NULL) {

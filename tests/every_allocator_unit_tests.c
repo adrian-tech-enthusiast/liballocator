@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
@@ -7,7 +8,6 @@
 #include "chosen_allocator.h"
 #include "every_allocator_unit_tests.h"
 #include "random_calls.h"
-#include "report.h"
 
 /**
  * The random runs on each allocator, each with a seed of its own, from 1 on.
@@ -43,7 +43,7 @@ static int test_allocator(const struct allocator *allocator, const char *name) {
     char test_name[80];
     size_t wrong_count = run_random_calls(seed, 5000, 3000);
     snprintf(test_name, sizeof(test_name), "5000 random steps with seed %d lose no byte", (int)seed);
-    failure_count += report_check("all three functions", wrong_count == 0, test_name);
+    failure_count += unit_test_report("all three functions", wrong_count == 0, test_name);
   }
   choose_allocator(NULL);
   return failure_count;
@@ -72,7 +72,7 @@ static int test_all(unsigned char *memory, unsigned char *counted_memory) {
   struct allocator counted_functions = allocator_arena_functions(&counted_arena);
   start_failures += allocator_counter_start(&arena_counter, &counted_functions);
   if (start_failures > 0) {
-    return report_check("the allocators", 0, "all of them start");
+    return unit_test_report("the allocators", 0, "all of them start");
   }
 
   struct allocator counter_functions = allocator_counter_functions(&counter);
@@ -88,10 +88,10 @@ static int test_all(unsigned char *memory, unsigned char *counted_memory) {
   size_t arena_block_count = allocator_counter_blocks(&arena_counter);
   void *largest = arena_functions.allocate(ARENA_SIZE - 16, &arena);
   void *counted_largest = counted_functions.allocate(ARENA_SIZE - 16, &counted_arena);
-  failure_count += report_check("the counter", block_count == 0, "no block is left");
-  failure_count += report_check("a counter on an arena", arena_block_count == 0, "no block is left");
-  failure_count += report_check("the arena", largest != NULL, "one block fills it at the end");
-  failure_count += report_check("the arena behind the counter", counted_largest != NULL, "one block fills it at the end");
+  failure_count += unit_test_report("the counter", block_count == 0, "no block is left");
+  failure_count += unit_test_report("a counter on an arena", arena_block_count == 0, "no block is left");
+  failure_count += unit_test_report("the arena", largest != NULL, "one block fills it at the end");
+  failure_count += unit_test_report("the arena behind the counter", counted_largest != NULL, "one block fills it at the end");
   return failure_count;
 }
 

@@ -1,0 +1,6 @@
+# The libraries this one needs, in dependency order: name, tag, and public or private.
+# Only the tests need any. The release of liballocator is there for libprng: the tests
+# themselves call the code in src/, and don't link when a function is missing there.
+liballocator v1.0.0 public tests
+libprng v2.0.0 public tests
+libtest v1.0.0 public tests

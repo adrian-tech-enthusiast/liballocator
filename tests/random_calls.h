@@ -9,7 +9,7 @@
  * Every block is freed at the end.
  *
  * @param uint64_t seed
- *   The seed, never 0. The same one makes the same calls.
+ *   The seed. The same one makes the same calls.
  * @param int step_count
  *   How many times to change one of 40 blocks.
  * @param size_t largest_size

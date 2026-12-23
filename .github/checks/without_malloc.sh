@@ -8,13 +8,17 @@
 # with this library: they bring an allocator of their own. A program that sets
 # none must get no block.
 #
+# It needs libprng and libtest, which .github/build.sh fetches for the unit tests.
+#
 # @usage
-#   .github/checks/without_malloc.sh
+#   .github/build.sh && .github/checks/without_malloc.sh
 
 COMPILER=${CC:-gcc};
 FLAGS=(-std=c11 -O2 -g -Wall -Wextra -Werror -pedantic-errors -Iinclude);
 # The names that must not be there.
 MEMORY_FUNCTIONS='malloc|calloc|realloc|aligned_alloc|free';
+# Where .github/build.sh puts the libraries that only the tests need.
+PINS_PATH=build/deps/unit-tests/tests;
 
 # Function to end the script with a message.
 #
@@ -33,7 +37,11 @@ fail() {
 script_path=$(readlink -f "$0");
 checks_path=$(dirname "$script_path");
 cd "$checks_path/../.." || exit 1;
+if [ ! -d "$PINS_PATH" ]; then
+  fail "libprng and libtest are not in $PINS_PATH: run .github/build.sh first.";
+fi;
 project_path=$PWD;
+PIN_FLAGS=(-I"$PINS_PATH/include" -L"$PINS_PATH/lib" -Wl,-rpath-link,"$PINS_PATH/lib" -lprng -ltest);
 build_path="$project_path/build/without-malloc";
 rm -rf "$build_path" && mkdir -p "$build_path";
 if [ $? -ne 0 ]; then
@@ -66,11 +74,11 @@ for source_file in tests/*.c; do
     test_sources+=("$source_file");
   fi;
 done;
-"$COMPILER" "${FLAGS[@]}" -o "$build_path/tests.app" "${test_sources[@]}" "$build_path"/*.o;
+"$COMPILER" "${FLAGS[@]}" -o "$build_path/tests.app" "${test_sources[@]}" "$build_path"/*.o "${PIN_FLAGS[@]}";
 if [ $? -ne 0 ]; then
   fail "the tests did not compile.";
 fi;
-"$build_path/tests.app";
+LD_LIBRARY_PATH="$PINS_PATH/lib" "$build_path/tests.app";
 if [ $? -ne 0 ]; then
   fail "the tests failed.";
 fi;

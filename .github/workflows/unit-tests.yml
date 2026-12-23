@@ -14,7 +14,7 @@ permissions:
 jobs:
   checks:
     name: Checks
-    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@b274699c46134a2a6f37baa896cc7cf0ade6e772  # v1.8.0
+    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@0d1a15b6746dcb11ac7a0b99b5ad0abce36b6bcd  # v1.12.0
 
   # The shared checks can't do this one: each program in .github/checks/planted/
   # has to fail.
@@ -48,8 +48,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # The first line also fetches libprng and libtest, which the second one needs.
       - name: Build and test the library without malloc()
         run: |
+          .github/build.sh;
           .github/checks/without_malloc.sh;
 
   # The arena on a machine that aligns to 8 bytes.
@@ -63,8 +65,10 @@ jobs:
         with:
           persist-credentials: false
 
+      # The first line also fetches libprng and libtest, which the second one needs.
       - name: Test the arena with an alignment of 8 bytes
         run: |
+          .github/build.sh;
           .github/checks/smaller_alignment.sh;
 
   # The one check a rule on main waits for: a job of its own, because GitHub
