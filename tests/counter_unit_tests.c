@@ -1,11 +1,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "chosen_allocator.h"
 #include "counter_unit_tests.h"
-#include "report.h"
 
 /**
  * The calls that a test of the failures makes.
@@ -80,7 +80,7 @@ static const struct failure_case failure_cases[] = {
 static int check_counts(const struct allocator_counter *counter, size_t block_count, size_t call_count, const char *name) {
   size_t blocks = allocator_counter_blocks(counter);
   size_t calls = allocator_counter_calls(counter);
-  return report_check("the counts", blocks == block_count && calls == call_count, name);
+  return unit_test_report("the counts", blocks == block_count && calls == call_count, name);
 }
 
 /**
@@ -102,10 +102,10 @@ static int test_start(void) {
   int allocate_status = allocator_counter_start(&counter, &without_allocate);
   int resize_status = allocator_counter_start(&counter, &without_resize);
   int free_status = allocator_counter_start(&counter, &without_release);
-  int failure_count = report_check("allocator_counter_start()", counter_status == 1, "no counter is refused");
-  failure_count += report_check("allocator_counter_start()", allocate_status == 1, "a source that can't allocate is refused");
-  failure_count += report_check("allocator_counter_start()", resize_status == 1, "a source that can't resize is refused");
-  failure_count += report_check("allocator_counter_start()", free_status == 1, "a source that can't free is refused");
+  int failure_count = unit_test_report("allocator_counter_start()", counter_status == 1, "no counter is refused");
+  failure_count += unit_test_report("allocator_counter_start()", allocate_status == 1, "a source that can't allocate is refused");
+  failure_count += unit_test_report("allocator_counter_start()", resize_status == 1, "a source that can't resize is refused");
+  failure_count += unit_test_report("allocator_counter_start()", free_status == 1, "a source that can't free is refused");
   return failure_count;
 }
 
@@ -159,14 +159,14 @@ static int test_failures(struct allocator_counter *counter) {
       allocator_free(block);
     }
     int difference = strcmp(results, test->expected);
-    failure_count += report_check("which calls fail", difference == 0, test->name);
+    failure_count += unit_test_report("which calls fail", difference == 0, test->name);
   }
 
   // The last way to end it.
   allocator_counter_fail_from(counter, 1);
   allocator_counter_fail_none(counter);
   void *block = allocator_allocate(8, 1);
-  failure_count += report_check("allocator_counter_fail_none()", block != NULL, "no call fails any more");
+  failure_count += unit_test_report("allocator_counter_fail_none()", block != NULL, "no call fails any more");
   allocator_free(block);
   return failure_count;
 }
@@ -183,14 +183,14 @@ static int test_failures(struct allocator_counter *counter) {
 static int test_failing_resize(struct allocator_counter *counter) {
   char *text = allocator_allocate(4, 1);
   if (text == NULL) {
-    return report_check("a new size that fails", 0, "a block to resize");
+    return unit_test_report("a new size that fails", 0, "a block to resize");
   }
   memcpy(text, "abc", 4);
   allocator_counter_fail_once(counter, 1);
   char *refused = allocator_resize(text, 1000, 1);
   int difference = strcmp(text, "abc");
-  int failure_count = report_check("a new size that fails", refused == NULL, "the caller gets NULL");
-  failure_count += report_check("a new size that fails", difference == 0, "the old block is as it was");
+  int failure_count = unit_test_report("a new size that fails", refused == NULL, "the caller gets NULL");
+  failure_count += unit_test_report("a new size that fails", difference == 0, "the old block is as it was");
   failure_count += check_counts(counter, 1, 2, "the call counts, and the block is still in use");
   allocator_free(text);
   return failure_count;
@@ -237,11 +237,11 @@ static int test_each_in_turn(struct allocator_counter *counter) {
     int from_status = use_three_blocks();
     size_t block_count = allocator_counter_blocks(counter);
     int is_right = once_status == 1 && from_status == 1 && block_count == 0;
-    failure_count += report_check("a failure is reported, and no block is left", is_right, names[i]);
+    failure_count += unit_test_report("a failure is reported, and no block is left", is_right, names[i]);
   }
   allocator_counter_fail_once(counter, 4);
   int status = use_three_blocks();
-  failure_count += report_check("no failure", status == 0, "the fourth of three calls");
+  failure_count += unit_test_report("no failure", status == 0, "the fourth of three calls");
   return failure_count;
 }
 
@@ -259,13 +259,13 @@ static int test_failing_source(void) {
   struct allocator source_functions = allocator_counter_functions(&source);
   int counter_status = allocator_counter_start(&counter, &source_functions);
   if (source_status != 0 || counter_status != 0) {
-    return report_check("a source without memory", 0, "both counters start");
+    return unit_test_report("a source without memory", 0, "both counters start");
   }
   struct allocator functions = allocator_counter_functions(&counter);
   choose_allocator(&functions);
   allocator_counter_fail_once(&source, 1);
   void *missing = allocator_allocate(1, 1);
-  int failure_count = report_check("a source without memory", missing == NULL, "the caller gets NULL");
+  int failure_count = unit_test_report("a source without memory", missing == NULL, "the caller gets NULL");
   failure_count += check_counts(&counter, 0, 1, "a block that isn't there doesn't count");
   failure_count += check_counts(&source, 0, 1, "the source was asked");
 
@@ -289,7 +289,7 @@ int run_counter_unit_tests(void) {
   const struct allocator *plain = plain_allocator();
   int start_status = allocator_counter_start(&counter, plain);
   int resize_start_status = allocator_counter_start(&resize_counter, plain);
-  failure_count += report_check("allocator_counter_start()", start_status == 0 && resize_start_status == 0, "a whole source is taken");
+  failure_count += unit_test_report("allocator_counter_start()", start_status == 0 && resize_start_status == 0, "a whole source is taken");
   if (failure_count > 0) {
     return EXIT_FAILURE;
   }

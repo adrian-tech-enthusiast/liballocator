@@ -1,4 +1,5 @@
 #include <string.h>
+#include <prng.h>
 #include "../include/allocator.h"
 #include "random_calls.h"
 
@@ -33,23 +34,6 @@ struct slot {
    */
   unsigned char mark;
 };
-
-/**
- * Give the next random number, with the xorshift generator of G. Marsaglia
- * (2003), 13, 7 and 17.
- *
- * @param uint64_t *state
- *   The last number, never 0.
- *
- * @return uint64_t
- *   The next number.
- */
-static uint64_t next_random(uint64_t *state) {
-  *state ^= *state << 13;
-  *state ^= *state >> 7;
-  *state ^= *state << 17;
-  return *state;
-}
 
 /**
  * Count the bytes of a slot that are not what they have to be.
@@ -124,13 +108,14 @@ static size_t empty_slot(struct slot *slot) {
 /** {@inheritdoc} */
 size_t run_random_calls(uint64_t seed, int step_count, size_t largest_size) {
   struct slot slots[SLOT_COUNT] = {{NULL, 0, 0}};
-  uint64_t state = seed;
+  struct prng prng;
+  prng_seed(&prng, seed);
   size_t wrong_count = 0;
   for (int step = 0; step < step_count; step++) {
-    size_t slot_index = next_random(&state) % SLOT_COUNT;
-    size_t size = next_random(&state) % largest_size + 1;
-    unsigned char mark = (unsigned char)(next_random(&state) % 256);
-    uint64_t choice = next_random(&state) % 3;
+    size_t slot_index = (size_t)prng_next_below(&prng, SLOT_COUNT);
+    size_t size = (size_t)prng_next_below(&prng, largest_size) + 1;
+    unsigned char mark = (unsigned char)prng_next_below(&prng, 256);
+    uint64_t choice = prng_next_below(&prng, 3);
 
     // One call in three frees, one allocates anew, and one resizes.
     if (choice < 2) {

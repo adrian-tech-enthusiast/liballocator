@@ -2,11 +2,11 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <test.h>
 #include "../../../include/allocator.h"
 #include "../../../include/allocator_arena.h"
 #include "../../../tests/chosen_allocator.h"
 #include "../../../tests/peak_calls.h"
-#include "../../../tests/report.h"
 
 /**
  * Here the alignment is smaller than the 16 bytes of a piece's own fields.
@@ -36,8 +36,8 @@ static int test_smallest_array(void) {
   int late_small_status = allocator_arena_start(&arena, memory + 1, 38);
   int is_started = status == 0 && late_status == 0;
   int is_refused = small_status == 1 && late_small_status == 1;
-  int failure_count = report_check("an alignment of 8", is_started, "the smallest array");
-  failure_count += report_check("an alignment of 8", is_refused, "one byte less");
+  int failure_count = unit_test_report("an alignment of 8", is_started, "the smallest array");
+  failure_count += unit_test_report("an alignment of 8", is_refused, "one byte less");
   return failure_count;
 }
 
@@ -102,7 +102,7 @@ static int test_every_size(void) {
     }
     free(memory);
   }
-  return report_check("an alignment of 8", wrong_count == 0, "two blocks of every size, in arrays of every size");
+  return unit_test_report("an alignment of 8", wrong_count == 0, "two blocks of every size, in arrays of every size");
 }
 
 /**
@@ -121,7 +121,7 @@ static int test_random_calls(void) {
     wrong_count += run_calls_in_peak(memory, seed);
   }
   free(memory);
-  return report_check("an alignment of 8", wrong_count == 0, "random calls, in arrays that are just large enough");
+  return unit_test_report("an alignment of 8", wrong_count == 0, "random calls, in arrays that are just large enough");
 }
 
 /**

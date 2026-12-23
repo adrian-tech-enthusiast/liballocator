@@ -1,8 +1,8 @@
 #include <stdint.h>
 #include <stdlib.h>
+#include <test.h>
 #include "../include/allocator.h"
 #include "chosen_allocator.h"
-#include "report.h"
 #include "set_unit_tests.h"
 
 /**
@@ -126,7 +126,7 @@ static int check_call(struct recorder *recorder, char function, const void *bloc
   int is_one_call = recorder->call_count == 1 && recorder->function == function;
   int has_arguments = recorder->block == block && recorder->size == size;
   recorder->call_count = 0;
-  return report_check("what the allocator is asked for", is_one_call && has_arguments, name);
+  return unit_test_report("what the allocator is asked for", is_one_call && has_arguments, name);
 }
 
 /**
@@ -144,7 +144,7 @@ static int check_call(struct recorder *recorder, char function, const void *bloc
  */
 static int check_set(const struct allocator *allocator, int expected_status, const char *name) {
   int status = allocator_set(allocator);
-  return report_check("allocator_set()", status == expected_status, name);
+  return unit_test_report("allocator_set()", status == expected_status, name);
 }
 
 /**
@@ -169,7 +169,7 @@ static int test_set(void) {
 
   // What was refused so far, and a request for nothing, close nothing.
   void *nothing = allocator_allocate(0, 1);
-  failure_count += report_check("allocator_allocate()", nothing == NULL, "no items are refused before an allocator is set");
+  failure_count += unit_test_report("allocator_allocate()", nothing == NULL, "no items are refused before an allocator is set");
   failure_count += check_set(&own, 0, "a whole one is set after all that");
   failure_count += check_set(&own, 1, "a second one is refused");
 
@@ -200,9 +200,9 @@ static int test_calls(void) {
   failure_count += check_call(&recorder, 'a', NULL, 8, "a new size for NULL is a new block");
   allocator_free(&item);
   failure_count += check_call(&recorder, 'f', &item, 0, "a block to free arrives");
-  failure_count += report_check("allocator_allocate()", block == &item, "the caller gets the allocator's block");
-  failure_count += report_check("allocator_resize()", resized == &other_item, "the caller gets the new address");
-  failure_count += report_check("allocator_resize(NULL)", first == &other_item, "the caller gets the new block");
+  failure_count += unit_test_report("allocator_allocate()", block == &item, "the caller gets the allocator's block");
+  failure_count += unit_test_report("allocator_resize()", resized == &other_item, "the caller gets the new address");
+  failure_count += unit_test_report("allocator_resize(NULL)", first == &other_item, "the caller gets the new block");
 
   // The largest product is asked for.
   recorder.answer = NULL;
@@ -210,15 +210,15 @@ static int test_calls(void) {
   failure_count += check_call(&recorder, 'a', NULL, SIZE_MAX, "a block of SIZE_MAX bytes");
   void *resized_largest = allocator_resize(&item, 1, SIZE_MAX);
   failure_count += check_call(&recorder, 'r', &item, SIZE_MAX, "SIZE_MAX bytes for the same block");
-  failure_count += report_check("allocator_allocate()", largest == NULL, "the caller gets NULL when there is no block");
-  failure_count += report_check("allocator_resize()", resized_largest == NULL, "the caller gets NULL when there is no block");
+  failure_count += unit_test_report("allocator_allocate()", largest == NULL, "the caller gets NULL when there is no block");
+  failure_count += unit_test_report("allocator_resize()", resized_largest == NULL, "the caller gets NULL when there is no block");
 
   // What is refused never arrives.
   allocator_allocate(SIZE_MAX / 2 + 1, 2);
   allocator_resize(&item, SIZE_MAX / 2 + 1, 2);
   allocator_resize(&item, 0, 2);
   allocator_free(NULL);
-  failure_count += report_check("what the allocator is asked for", recorder.call_count == 0, "never a wrong size, or NULL to free");
+  failure_count += unit_test_report("what the allocator is asked for", recorder.call_count == 0, "never a wrong size, or NULL to free");
   choose_allocator(NULL);
   return failure_count;
 }
