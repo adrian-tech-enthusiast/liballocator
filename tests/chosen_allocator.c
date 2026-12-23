@@ -2,9 +2,61 @@
 #include "chosen_allocator.h"
 
 /**
- * Where the blocks come from. Without a function, from C's own.
+ * Allocate a block with malloc().
+ *
+ * @param size_t size
+ *   The size in bytes.
+ * @param void *context
+ *   Not used.
+ *
+ * @return void*
+ *   The block, or NULL.
  */
-static struct allocator choice = {NULL, NULL, NULL, NULL};
+static void *allocate_plainly(size_t size, void *context) {
+  (void)context;
+  return malloc(size);
+}
+
+/**
+ * Give a block another size with realloc().
+ *
+ * @param void *block
+ *   The block.
+ * @param size_t size
+ *   The new size in bytes.
+ * @param void *context
+ *   Not used.
+ *
+ * @return void*
+ *   The block, or NULL.
+ */
+static void *resize_plainly(void *block, size_t size, void *context) {
+  (void)context;
+  return realloc(block, size);
+}
+
+/**
+ * Free a block with free().
+ *
+ * @param void *block
+ *   The block.
+ * @param void *context
+ *   Not used.
+ */
+static void free_plainly(void *block, void *context) {
+  (void)context;
+  free(block);
+}
+
+/**
+ * C's own functions.
+ */
+static const struct allocator plain = {allocate_plainly, resize_plainly, free_plainly, NULL};
+
+/**
+ * Where the blocks come from.
+ */
+static struct allocator choice = {allocate_plainly, resize_plainly, free_plainly, NULL};
 
 /**
  * Hand a request for a block on.
@@ -19,9 +71,6 @@ static struct allocator choice = {NULL, NULL, NULL, NULL};
  */
 static void *hand_on_allocate(size_t size, void *context) {
   (void)context;
-  if (choice.allocate == NULL) {
-    return malloc(size);
-  }
   return choice.allocate(size, choice.context);
 }
 
@@ -40,9 +89,6 @@ static void *hand_on_allocate(size_t size, void *context) {
  */
 static void *hand_on_resize(void *block, size_t size, void *context) {
   (void)context;
-  if (choice.resize == NULL) {
-    return realloc(block, size);
-  }
   return choice.resize(block, size, choice.context);
 }
 
@@ -56,10 +102,6 @@ static void *hand_on_resize(void *block, size_t size, void *context) {
  */
 static void hand_on_free(void *block, void *context) {
   (void)context;
-  if (choice.free == NULL) {
-    free(block);
-    return;
-  }
   choice.free(block, choice.context);
 }
 
@@ -74,10 +116,14 @@ const struct allocator *chosen_allocator(void) {
 }
 
 /** {@inheritdoc} */
+const struct allocator *plain_allocator(void) {
+  return &plain;
+}
+
+/** {@inheritdoc} */
 void choose_allocator(const struct allocator *allocator) {
-  static const struct allocator own_functions = {NULL, NULL, NULL, NULL};
   if (allocator == NULL) {
-    choice = own_functions;
+    choice = plain;
     return;
   }
   choice = *allocator;

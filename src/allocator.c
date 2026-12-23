@@ -1,6 +1,7 @@
 #include <stdatomic.h>
 #include <stdint.h>
 #include "../include/allocator.h"
+#include "complete_allocator.h"
 #include "default_allocator.h"
 
 /**
@@ -51,10 +52,7 @@ static int is_valid_size(size_t count, size_t size) {
 
 /** {@inheritdoc} */
 int allocator_set(const struct allocator *allocator) {
-  if (allocator == NULL || allocator->allocate == NULL) {
-    return 1;
-  }
-  if (allocator->resize == NULL || allocator->free == NULL) {
+  if (!allocator_is_complete(allocator)) {
     return 1;
   }
 

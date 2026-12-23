@@ -36,6 +36,19 @@ struct thread_work {
 };
 
 /**
+ * Give each thread its work.
+ *
+ * @param struct thread_work *works
+ *   The work of all threads.
+ */
+static void prepare_works(struct thread_work *works) {
+  for (int i = 0; i < THREAD_COUNT; i++) {
+    works[i].seed = (uint64_t)i + 1;
+    works[i].wrong_count = 0;
+  }
+}
+
+/**
  * Make the calls of one thread.
  *
  * @param void *argument
@@ -53,10 +66,9 @@ static int run_thread(void *argument) {
 /** {@inheritdoc} */
 size_t run_thread_calls(void) {
   struct thread_work works[THREAD_COUNT];
+  prepare_works(works);
   int started_count = 0;
   for (int i = 0; i < THREAD_COUNT; i++) {
-    works[i].seed = (uint64_t)i + 1;
-    works[i].wrong_count = 0;
     int status = thrd_create(&works[i].thread, run_thread, &works[i]);
     if (status != thrd_success) {
       break;
@@ -69,6 +81,18 @@ size_t run_thread_calls(void) {
     if (status != thrd_success) {
       wrong_count++;
     }
+    wrong_count += works[i].wrong_count;
+  }
+  return wrong_count;
+}
+
+/** {@inheritdoc} */
+size_t run_calls_in_turn(void) {
+  struct thread_work works[THREAD_COUNT];
+  prepare_works(works);
+  size_t wrong_count = 0;
+  for (int i = 0; i < THREAD_COUNT; i++) {
+    run_thread(&works[i]);
     wrong_count += works[i].wrong_count;
   }
   return wrong_count;

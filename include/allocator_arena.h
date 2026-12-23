@@ -1,0 +1,97 @@
+/**
+ * @file allocator_arena.h
+ * @brief An allocator that hands out pieces of one array of a fixed size.
+ *
+ * It is for a device without malloc(), and for a program that must not use more
+ * than a fixed amount of memory. When the array is full, a call gives NULL, and
+ * every block stays as it is.
+ *
+ * - **One thread at a time.** Nothing here waits for another thread. A program
+ *   with several gives allocator_set() three functions of its own, which take a
+ *   lock, call the arena's and give the lock back. README.md shows how.
+ * - **Few blocks.** A call goes through the pieces from the start of the array,
+ *   so its time grows with their number.
+ * - **It hides mistakes.** AddressSanitizer and Valgrind see one array. A write
+ *   past the end of a block destroys the size of the next piece, and they don't
+ *   say so. Look for such mistakes without the arena.
+ * - **The rule about types.** To store values of any type in an array that was
+ *   declared as unsigned char is common practice, and gcc and clang accept it,
+ *   but the C standard doesn't promise it.
+ */
+
+#ifndef ALLOCATOR_ARENA_H
+#define ALLOCATOR_ARENA_H
+
+#include "allocator.h"
+#include <stddef.h>
+
+/**
+ * An arena. The program declares one, and it has to stay as long as the program
+ * uses memory. Its fields are for the library only.
+ */
+struct allocator_arena {
+
+  /**
+   * The first piece, aligned for every type.
+   *
+   * @var unsigned char *memory.
+   */
+  unsigned char *memory;
+
+  /**
+   * The size of all pieces together, in bytes.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+
+  /**
+   * Where the last piece that was ever in use ends, counted from the first one.
+   *
+   * @var size_t peak.
+   */
+  size_t peak;
+};
+
+/**
+ * Start an arena, with all of its array free.
+ *
+ * @param struct allocator_arena *arena
+ *   The arena.
+ * @param void *memory
+ *   The array, which may start at any address. It has to stay as long as the
+ *   program uses memory, and nobody else may write to it.
+ * @param size_t size
+ *   Its size in bytes. Besides its own bytes, each block needs room for its size
+ *   and its alignment: up to 31 bytes on a 64-bit PC.
+ *
+ * @return int
+ *   0 when it is started. 1 when a pointer is NULL, or when the array is too
+ *   small for one block.
+ */
+int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size);
+
+/**
+ * Give what allocator_set() needs to put an arena in place.
+ *
+ * @param struct allocator_arena *arena
+ *   The arena, which was started.
+ *
+ * @return struct allocator
+ *   The allocator.
+ */
+struct allocator allocator_arena_functions(struct allocator_arena *arena);
+
+/**
+ * Tell how large an array has to be for what the program did so far.
+ *
+ * @param const struct allocator_arena *arena
+ *   The arena.
+ *
+ * @return size_t
+ *   A size in bytes that is enough for the same calls, wherever the array
+ *   starts. A smaller one can be enough too. 0 when there was no block yet.
+ */
+size_t allocator_arena_peak(const struct allocator_arena *arena);
+
+#endif // ALLOCATOR_ARENA_H

@@ -14,7 +14,9 @@ program can replace. In development, with no release yet.
   a product that is too large for a `size_t`. Otherwise it would wrap around, and the block would be
   too short.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
-- **Without `malloc()`:** a device that has none builds the library without it.
+- **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
+  from one array of a fixed size.
+- **For tests:** a counter says how many blocks are left, and makes a chosen call fail.
 - **Nothing is added to a block.** AddressSanitizer and Valgrind see it as it is, and find a leak, a
   block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
@@ -139,6 +141,66 @@ free
 - **Don't load a second copy of the library while the program runs,** as `dlopen()` does with a plugin
   that has it inside. There would be two allocators, and a block could go back to the wrong one.
 
+### A test for "no memory left"
+
+`malloc()` almost never fails, so what a program does then is rarely tested. With the counter, a test
+makes each call fail in turn, and sees whether a block is left:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_counter.h>
+
+// The function to test: it needs two blocks, and gives 1 when there is no memory.
+static int use_two_blocks(void) {
+  int *first = allocator_allocate(10, sizeof(int));
+  if (first == NULL) {
+    return 1;
+  }
+  int *second = allocator_allocate(10, sizeof(int));
+  if (second == NULL) {
+    allocator_free(first);
+    return 1;
+  }
+  allocator_free(first);
+  allocator_free(second);
+  return 0;
+}
+
+int main(void) {
+  // NULL: the blocks come from malloc().
+  struct allocator_counter counter;
+  if (allocator_counter_start(&counter, NULL) != 0) {
+    return EXIT_FAILURE;
+  }
+  struct allocator counting = allocator_counter_functions(&counter);
+  if (allocator_set(&counting) != 0) {
+    return EXIT_FAILURE;
+  }
+
+  // The first call fails, then the second one, and so on, until none is left to fail.
+  size_t failing_call = 1;
+  allocator_counter_fail_once(&counter, failing_call);
+  while (use_two_blocks() != 0) {
+    printf("Call %zu failed: %zu blocks are left.\n", failing_call, allocator_counter_blocks(&counter));
+    failing_call++;
+    allocator_counter_fail_once(&counter, failing_call);
+  }
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+Call 1 failed: 0 blocks are left.
+Call 2 failed: 0 blocks are left.
+```
+
+`allocator_counter_fail_from()` makes all later calls fail too, and `allocator_counter_fail_none()`
+ends it.
+
 ### A device without `malloc()`
 
 Compile the library with `ALLOCATOR_WITHOUT_MALLOC`. Then it calls no memory function of C, and gives
@@ -147,6 +209,68 @@ no block until your program has set its own allocator:
 ```bash
 gcc -std=c11 -O2 -DALLOCATOR_WITHOUT_MALLOC -Iinclude -c src/*.c
 ar rcs liballocator.a *.o
+```
+
+The arena is an allocator for this. It hands out pieces of one array, and says how large the array
+has to be:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_arena.h>
+
+int main(void) {
+  // They have to stay as long as the program uses memory.
+  static unsigned char memory[4096];
+  static struct allocator_arena arena;
+  if (allocator_arena_start(&arena, memory, sizeof(memory)) != 0) {
+    return EXIT_FAILURE;
+  }
+  struct allocator pieces = allocator_arena_functions(&arena);
+  if (allocator_set(&pieces) != 0) {
+    return EXIT_FAILURE;
+  }
+
+  int *numbers = allocator_allocate(10, sizeof(int));
+  if (numbers == NULL) {
+    fprintf(stderr, "Error: the array is full.\n");
+    return EXIT_FAILURE;
+  }
+  allocator_free(numbers);
+  printf("An array of %zu bytes is enough.\n", allocator_arena_peak(&arena));
+  return EXIT_SUCCESS;
+}
+```
+
+It prints, on a 64-bit PC:
+
+```
+An array of 79 bytes is enough.
+```
+
+- **Each block costs a little more** than its own bytes: 16 before it, and up to 15 so that the next
+  one is aligned. The number above also has 15 for an array that starts at any address.
+- **It is for few blocks:** each call goes through them from the start of the array.
+- **It hides mistakes** from AddressSanitizer and Valgrind, which see one array. Test your program
+  without it, too.
+- **It is for one thread at a time,** and never waits for another. A program with several threads puts
+  its own lock around it, in three functions of its own. This is the first one; the other two do the
+  same around `resize` and `free`:
+
+```c
+struct locked_arena {
+  struct allocator arena; // What allocator_arena_functions() gave.
+  mtx_t lock;             // From <threads.h>. Use the lock of your system.
+};
+
+static void *allocate_locked(size_t size, void *context) {
+  struct locked_arena *locked = context;
+  mtx_lock(&locked->lock);
+  void *block = locked->arena.allocate(size, locked->arena.context);
+  mtx_unlock(&locked->lock);
+  return block;
+}
 ```
 
 ### gcc's static analyzer
@@ -175,7 +299,8 @@ gcc -o my_program my_program.c -lallocator
 
 ## API
 
-Each function is described in [`include/allocator.h`](include/allocator.h):
+Each function is described in its header, [`allocator.h`](include/allocator.h),
+[`allocator_counter.h`](include/allocator_counter.h) or [`allocator_arena.h`](include/allocator_arena.h):
 
 | Function | What it does |
 |---|---|
@@ -183,6 +308,14 @@ Each function is described in [`include/allocator.h`](include/allocator.h):
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_free()` | frees a block |
+| `allocator_counter_start()` | starts a counter in front of another allocator |
+| `allocator_counter_functions()` | gives the counter as an allocator |
+| `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
+| `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
+| `allocator_counter_fail_none()` | makes no call fail any more |
+| `allocator_arena_start()` | starts an arena in an array |
+| `allocator_arena_functions()` | gives the arena as an allocator |
+| `allocator_arena_peak()` | tells how large the array has to be |
 
 ## Contributing
 

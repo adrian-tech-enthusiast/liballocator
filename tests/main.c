@@ -1,7 +1,9 @@
 #include <stdlib.h>
-#include "allocator_unit_tests.h"
-#include "random_unit_tests.h"
+#include "arena_unit_tests.h"
+#include "counter_unit_tests.h"
+#include "every_allocator_unit_tests.h"
 #include "set_unit_tests.h"
+#include "thread_unit_tests.h"
 
 /**
  * Run every unit test.
@@ -11,11 +13,16 @@
  */
 int main(void) {
   // First of all: it sets the allocator that the others use.
-  int set_status = run_set_unit_tests();
-  int allocator_status = run_allocator_unit_tests();
-  int random_status = run_random_unit_tests();
-  if (set_status == EXIT_FAILURE || allocator_status == EXIT_FAILURE || random_status == EXIT_FAILURE) {
-    return EXIT_FAILURE;
+  int statuses[5];
+  statuses[0] = run_set_unit_tests();
+  statuses[1] = run_every_allocator_unit_tests();
+  statuses[2] = run_counter_unit_tests();
+  statuses[3] = run_arena_unit_tests();
+  statuses[4] = run_thread_unit_tests();
+  for (int i = 0; i < 5; i++) {
+    if (statuses[i] == EXIT_FAILURE) {
+      return EXIT_FAILURE;
+    }
   }
   return EXIT_SUCCESS;
 }
