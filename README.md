@@ -10,7 +10,7 @@ program can replace. It stands before the memory functions of C
 
 ## Features
 
-- **Three functions** take the place of `malloc()`, `calloc()`, `realloc()` and `free()`.
+- **Four functions** take the place of `malloc()`, `calloc()`, `realloc()` and `free()`.
 - **The size is checked:** you give the number of items and the size of one. A 0 is refused, and so is
   a product that is too large for a `size_t`. Otherwise it would wrap around, and the block would be
   too short. Two more functions work out a size that has several parts.
@@ -114,7 +114,8 @@ It prints:
 The last square is 25.
 ```
 
-A new block holds bytes that nobody set, as with `malloc()`. Give each value its start in a loop.
+A new block holds bytes that nobody set, as with `malloc()`. Give each value its start in a loop, or take
+`allocator_allocate_zeroed()` when 0 is the value that you want.
 
 ### A size with several parts
 
@@ -630,7 +631,7 @@ static void *allocate_locked(size_t size, void *context) {
 ### gcc's static analyzer
 
 `gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
-other functions. `allocator_analyzer.h` shows it what the three functions do. For that check, and only
+other functions. `allocator_analyzer.h` shows it what the four functions do. For that check, and only
 there, let it take the place of `allocator.h`, with a file in a folder of its own:
 
 ```bash
@@ -667,6 +668,7 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 |---|---|
 | `allocator_set()` | sets your own allocator, a `struct allocator` |
 | `allocator_allocate()` | gives a block for a number of items |
+| `allocator_allocate_zeroed()` | does the same, with every byte 0 |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_free()` | frees a block |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |

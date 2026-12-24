@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_size.h"
@@ -98,8 +99,7 @@ static int has_numbers(const int *numbers, int count) {
 }
 
 /**
- * Ask for a block of each size, with allocator_allocate() and with
- * allocator_resize().
+ * Ask for a block of each size, with each function that gives one.
  *
  * @return int
  *   The number of tests that failed.
@@ -110,10 +110,13 @@ static int test_sizes(void) {
   for (size_t i = 0; i < case_count; i++) {
     const struct size_case *test = &size_cases[i];
     void *allocated = allocator_allocate(test->count, test->size);
+    void *zeroed = allocator_allocate_zeroed(test->count, test->size);
     void *resized = allocator_resize(NULL, test->count, test->size);
     failure_count += unit_test_report("allocator_allocate()", (allocated != NULL) == test->is_accepted, test->name);
+    failure_count += unit_test_report("allocator_allocate_zeroed()", (zeroed != NULL) == test->is_accepted, test->name);
     failure_count += unit_test_report("allocator_resize(NULL)", (resized != NULL) == test->is_accepted, test->name);
     allocator_free(allocated);
+    allocator_free(zeroed);
     allocator_free(resized);
   }
   return failure_count;
@@ -137,6 +140,33 @@ static int test_allocate(void) {
   failure_count += unit_test_report("allocator_allocate()", is_aligned, "a block is aligned for every type");
   allocator_free(numbers);
   return failure_count;
+}
+
+/**
+ * Take a block with every byte 0 right after another one was full and was freed: many
+ * allocators give the same bytes again.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_allocate_zeroed(void) {
+  size_t byte_count = NUMBER_COUNT * sizeof(int);
+  unsigned char *used = allocator_allocate(byte_count, 1);
+  if (used == NULL) {
+    return unit_test_report("allocator_allocate_zeroed()", 0, "a block to use before");
+  }
+  memset(used, 0xA5, byte_count);
+  allocator_free(used);
+  unsigned char *bytes = allocator_allocate_zeroed(NUMBER_COUNT, sizeof(int));
+  if (bytes == NULL) {
+    return unit_test_report("allocator_allocate_zeroed()", 0, "a block for 100 numbers");
+  }
+  size_t zero_count = 0;
+  while (zero_count < byte_count && bytes[zero_count] == 0) {
+    zero_count++;
+  }
+  allocator_free(bytes);
+  return unit_test_report("allocator_allocate_zeroed()", zero_count == byte_count, "every byte of 100 numbers is 0");
 }
 
 /**
@@ -229,6 +259,7 @@ int run_allocator_unit_tests(void) {
   int failure_count = 0;
   failure_count += test_sizes();
   failure_count += test_allocate();
+  failure_count += test_allocate_zeroed();
   failure_count += test_resize();
   failure_count += test_steps();
 

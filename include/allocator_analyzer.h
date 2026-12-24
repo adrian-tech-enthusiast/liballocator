@@ -1,10 +1,10 @@
 /**
  * @file allocator_analyzer.h
- * @brief Show gcc's static analyzer what the three functions of allocator.h do.
+ * @brief Show gcc's static analyzer what the functions of allocator.h do.
  *
- * gcc's analyzer knows malloc(), realloc() and free() by their names, and says
- * nothing about a leak behind other functions. This header is only for that
- * check, where it takes the place of allocator.h, as README.md shows. In a
+ * gcc's analyzer knows malloc(), calloc(), realloc() and free() by their names,
+ * and says nothing about a leak behind other functions. This header is only for
+ * that check, where it takes the place of allocator.h, as README.md shows. In a
  * program it would go around the library.
  */
 #ifndef ALLOCATOR_ANALYZER_H
@@ -13,7 +13,7 @@
 #include <stdlib.h>
 
 /**
- * Tells allocator.h that its three functions stand here.
+ * Tells allocator.h that its four functions for blocks stand here.
  */
 #define ALLOCATOR_FOR_ANALYZER
 #include "allocator.h"
@@ -31,6 +31,21 @@
  */
 static inline void *allocator_allocate(size_t count, size_t size) {
   return malloc(count * size);
+}
+
+/**
+ * Allocate a block with every byte 0, as allocator.h says.
+ *
+ * @param size_t count
+ *   The number of items.
+ * @param size_t size
+ *   The size of one item.
+ *
+ * @return void*
+ *   The block, or NULL.
+ */
+static inline void *allocator_allocate_zeroed(size_t count, size_t size) {
+  return calloc(count, size);
 }
 
 /**
