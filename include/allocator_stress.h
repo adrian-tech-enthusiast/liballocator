@@ -263,8 +263,8 @@ struct allocator_stress_report {
   size_t round_count;
 
   /**
-   * How many rounds were left out, because there were more of a kind than the caller
-   * wants.
+   * At least how many rounds were left out, because there were more of a kind than the
+   * caller wants. The pairs of a first request that was left out aren't known.
    *
    * @var size_t left_out_count.
    */
