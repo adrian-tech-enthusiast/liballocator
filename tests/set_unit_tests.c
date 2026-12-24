@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <test.h>
 #include "../include/allocator.h"
 #include "chosen_allocator.h"
@@ -179,6 +180,32 @@ static int test_set(void) {
 }
 
 /**
+ * Take a block with every byte 0 out of a larger one that is full of another value:
+ * each of its bytes has to be 0, and the byte behind it stays.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_zeroed_block(void) {
+  unsigned char bytes[7];
+  memset(bytes, 0xA5, sizeof(bytes));
+  struct recorder recorder = {.answer = bytes};
+  struct allocator recording = {record_allocate, record_resize, record_free, &recorder};
+  choose_allocator(&recording);
+  void *plain = allocator_allocate(3, 2);
+  int failure_count = check_call(&recorder, 'a', NULL, 6, "3 items of 2 bytes are 6 bytes");
+  failure_count += unit_test_report("allocator_allocate()", plain == bytes && bytes[0] == 0xA5, "the bytes stay as the allocator gives them");
+
+  void *zeroed = allocator_allocate_zeroed(3, 2);
+  failure_count += check_call(&recorder, 'a', NULL, 6, "with every byte 0, they are 6 bytes too, asked for once");
+  const unsigned char expected[7] = {0, 0, 0, 0, 0, 0, 0xA5};
+  int is_right = memcmp(bytes, expected, sizeof(bytes)) == 0;
+  failure_count += unit_test_report("allocator_allocate_zeroed()", zeroed == bytes && is_right, "every byte is 0, and the one behind the block stays");
+  choose_allocator(NULL);
+  return failure_count;
+}
+
+/**
  * Look at what an allocator is asked for.
  *
  * @return int
@@ -213,8 +240,15 @@ static int test_calls(void) {
   failure_count += unit_test_report("allocator_allocate()", largest == NULL, "the caller gets NULL when there is no block");
   failure_count += unit_test_report("allocator_resize()", resized_largest == NULL, "the caller gets NULL when there is no block");
 
+  void *no_zeroed = allocator_allocate_zeroed(1, SIZE_MAX - 1);
+  failure_count += check_call(&recorder, 'a', NULL, SIZE_MAX - 1, "the same block with every byte 0");
+  failure_count += unit_test_report("allocator_allocate_zeroed()", no_zeroed == NULL, "the caller gets NULL when there is no block");
+
   // What is refused never arrives.
   allocator_allocate(SIZE_MAX / 2 + 1, 2);
+  allocator_allocate_zeroed(SIZE_MAX / 2 + 1, 2);
+  allocator_allocate_zeroed(SIZE_MAX, 1);
+  allocator_allocate_zeroed(0, 2);
   allocator_resize(&item, SIZE_MAX / 2 + 1, 2);
   allocator_allocate(SIZE_MAX, 1);
   allocator_resize(&item, 1, SIZE_MAX);
@@ -229,6 +263,7 @@ static int test_calls(void) {
 int run_set_unit_tests(void) {
   int failure_count = test_set();
   failure_count += test_calls();
+  failure_count += test_zeroed_block();
   if (failure_count > 0) {
     return EXIT_FAILURE;
   }

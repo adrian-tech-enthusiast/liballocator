@@ -1,5 +1,6 @@
 #include <stdatomic.h>
 #include <stdint.h>
+#include <string.h>
 #include "../include/allocator.h"
 #include "../include/allocator_size.h"
 #include "complete_allocator.h"
@@ -78,6 +79,17 @@ void *allocator_allocate(size_t count, size_t size) {
 
   const struct allocator *allocator = current_allocator();
   return allocator->allocate(byte_count, allocator->context);
+}
+
+/** {@inheritdoc} */
+void *allocator_allocate_zeroed(size_t count, size_t size) {
+  size_t byte_count = allocator_size_multiply(count, size);
+  void *block = allocator_allocate(byte_count, 1);
+  if (block == NULL) {
+    return NULL;
+  }
+  memset(block, 0, byte_count);
+  return block;
 }
 
 /** {@inheritdoc} */

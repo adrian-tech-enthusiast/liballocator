@@ -3,12 +3,13 @@
  * @brief Allocate, resize and free the memory of a program in one place, which
  *   the program can replace.
  *
- * - **Nothing is added to a block,** before it or after it, and its bytes are
- *   not set. So with malloc() behind the functions, AddressSanitizer and Valgrind
- *   see exactly the block that the program asked for.
- * - **Several threads** can call allocator_allocate(), allocator_resize() and
- *   allocator_free() at once, when the functions of the allocator allow it, as
- *   those of malloc() do.
+ * - **Nothing is added to a block,** before it or after it, and only
+ *   allocator_allocate_zeroed() sets its bytes. So with malloc() behind the
+ *   functions, AddressSanitizer and Valgrind see exactly the block that the program
+ *   asked for.
+ * - **Several threads** can call allocator_allocate(), allocator_allocate_zeroed(),
+ *   allocator_resize() and allocator_free() at once, when the functions of the
+ *   allocator allow it, as those of malloc() do.
  * - **NULL is the only sign of a failure.** errno can hold anything then.
  */
 #ifndef ALLOCATOR_H
@@ -60,6 +61,27 @@ int allocator_set(const struct allocator *allocator);
  *   no allocator is set.
  */
 void *allocator_allocate(size_t count, size_t size);
+
+/**
+ * Allocate a block with every byte 0, in place of calloc().
+ *
+ * Take it when 0 is the value that the program wants, as for a table of sums. A
+ * block that gets its values right away takes allocator_allocate(): the strict
+ * allocator can only show a value that was never set when no 0 hides it.
+ *
+ * With every byte 0, a whole number is 0, and so is a float or a double of IEEE
+ * 754, which nearly every system has. C doesn't promise that a pointer is NULL.
+ *
+ * @param size_t count
+ *   The number of items. 0 is refused.
+ * @param size_t size
+ *   The size of one item. 0 is refused.
+ *
+ * @return void*
+ *   The block, which allocator_free() frees. NULL when allocator_allocate() would
+ *   give it.
+ */
+void *allocator_allocate_zeroed(size_t count, size_t size);
 
 /**
  * Give a block another size. It may move, and then the old address is no longer

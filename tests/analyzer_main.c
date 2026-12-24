@@ -3,8 +3,8 @@
 #include "../include/allocator_analyzer.h"
 
 /**
- * Run the three functions that gcc's analyzer reads, once each: what they show
- * it has to be right too.
+ * Run the four functions that gcc's analyzer reads, once each: what they show it has
+ * to be right too.
  *
  * @return int
  *   EXIT_SUCCESS when they gave their blocks; otherwise EXIT_FAILURE.
@@ -24,5 +24,11 @@ int main(void) {
   more_numbers[2] = 3;
   printf("%d %d %d\n", more_numbers[0], more_numbers[1], more_numbers[2]);
   allocator_free(more_numbers);
+  int *sums = allocator_allocate_zeroed(2, sizeof(int));
+  if (sums == NULL) {
+    return EXIT_FAILURE;
+  }
+  printf("%d %d\n", sums[0], sums[1]);
+  allocator_free(sums);
   return EXIT_SUCCESS;
 }

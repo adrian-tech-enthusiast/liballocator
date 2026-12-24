@@ -2,7 +2,7 @@
 #define ALLOCATOR_UNIT_TESTS_H
 
 /**
- * Test the three functions of allocator.h, one call at a time.
+ * Test the four functions of allocator.h for blocks, one call at a time.
  *
  * @return int
  *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.

@@ -2,7 +2,7 @@
 #define EVERY_ALLOCATOR_UNIT_TESTS_H
 
 /**
- * Run the tests of the three functions, and random calls, on each allocator:
+ * Run the tests of the four functions, and random calls, on each allocator:
  * malloc(), the counter, the arena, and a counter on an arena.
  *
  * @return int

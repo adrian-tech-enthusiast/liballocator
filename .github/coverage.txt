@@ -1,0 +1,3 @@
+# The lines and branches that no test runs; c-library-ci's README explains the check.
+# <file> | <function> | <the line's text> | <the reason>
+include/allocator_analyzer.h | allocator_allocate_zeroed | if (block != NULL) { | only when malloc() itself fails; the header calls it directly, for gcc's analyzer
