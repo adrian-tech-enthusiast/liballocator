@@ -43,14 +43,14 @@ You need a C compiler, such as `gcc` or `clang`.
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
-version 1.0.0:
+version 1.1.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v1.0.0
+   VERSION=v1.1.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
-   for header in allocator allocator_type allocator_counter allocator_arena allocator_analyzer; do
+   for header in allocator allocator_type allocator_size allocator_counter allocator_arena allocator_analyzer; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
