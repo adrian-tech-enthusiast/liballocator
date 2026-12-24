@@ -18,7 +18,8 @@ program can replace. It stands before the memory functions of C
 - **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
   from one array of a fixed size.
 - **For tests:** a counter says how many blocks are left, and makes a chosen call fail. A strict
-  allocator brings mistakes to light that `malloc()` hides.
+  allocator brings mistakes to light that `malloc()` hides, and one call runs a job under every way that
+  memory can fail.
 - **The worst case is known before the start:** the counter measures the most bytes that a program has in
   use at the same time, and can set a limit for them.
 - **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and Valgrind
@@ -31,6 +32,8 @@ program can replace. It stands before the memory functions of C
 | Source | What the library takes from it | Where |
 |---|---|---|
 | [ISO/IEC 9899:2011](https://www.iso.org/standard/57853.html), "Programming languages - C", sections 7.22.3.3 to 7.22.3.5 | what `free()`, `malloc()` and `realloc()` may do: a new block holds any bytes, a new size may move it, and a freed one may not be used | `allocator_strict_functions()` |
+| [How SQLite Is Tested](https://www.sqlite.org/testing.html), section 3.1, "Out-Of-Memory Testing" | a job runs again and again, and each time a later request fails: once alone, and once with all after it | `allocator_stress_run()` |
+| [Fast splittable pseudorandom number generators](https://doi.org/10.1145/2660193.2660195), Steele, Lea and Flood, 2014, with the [reference code](https://prng.di.unimi.it/splitmix64.c) of Sebastiano Vigna | SplitMix64, the generator that says which requests fail in a random round | `allocator_stress_run()` |
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
 
 - **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others work out
@@ -458,6 +461,97 @@ there. This is how each mistake shows:
   these tools.
 - **It works where they don't exist,** such as on a small device with an arena as its source.
 
+### Every way that memory can fail
+
+A test that makes one request fail at a time finds most mistakes, but not the rare ones. In this job, a
+block is lost only when a second request fails after the first failure, the one for a message about it.
+`allocator_stress_run()` tries what can happen, and names the round that shows the mistake:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_stress.h>
+
+// The job says whether it did its work, or noticed that there was no memory.
+static enum allocator_job_result join_texts(void *context) {
+  (void)context;
+  char *text = allocator_allocate(10, 1);
+  if (text == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  char *copy = allocator_allocate(100, 1);
+  if (copy == NULL) {
+    char *message = allocator_allocate(20, 1);
+    if (message == NULL) {
+      return ALLOCATOR_JOB_FAILED; // The mistake: nobody frees the text.
+    }
+    allocator_free(message);
+    allocator_free(text);
+    return ALLOCATOR_JOB_FAILED;
+  }
+  allocator_free(copy);
+  allocator_free(text);
+  return ALLOCATOR_JOB_DONE;
+}
+
+int main(void) {
+  struct allocator_stress stress;
+  if (allocator_stress_start(&stress, NULL) != 0) {
+    return EXIT_FAILURE;
+  }
+  struct allocator functions = allocator_stress_functions(&stress);
+  if (allocator_set(&functions) != 0) {
+    return EXIT_FAILURE;
+  }
+
+  // At most 1000 rounds of each kind. The random ones start from the number 1.
+  struct allocator_stress_report report = allocator_stress_run(&stress, join_texts, NULL, 1000, 1);
+  if (report.problem == ALLOCATOR_STRESS_BLOCK_LEFT) {
+    struct allocator_finding block = report.finding;
+    printf("A block is left: %zu bytes from request %zu.\n", block.size, block.request_number);
+  }
+  if (report.round.kind == ALLOCATOR_ROUND_ONE_AND_ALL) {
+    printf("It happens when request %zu fails, and all after it.\n", report.round.first);
+  }
+
+  // The same round alone, for a debugger.
+  report = allocator_stress_repeat(&stress, join_texts, NULL, &report.round);
+  printf("That round alone shows %zu problem.\n", report.problem_count);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+A block is left: 10 bytes from request 1.
+It happens when request 2 fails, and all after it.
+That round alone shows 1 problem.
+```
+
+These are the rounds. Each of them runs without and with the strict allocator:
+
+| What fails | How many rounds |
+|---|---|
+| nothing | 1 |
+| one request | one for each request of the job |
+| one request, and all after it | one for each request |
+| two requests | one for each pair that can happen |
+| each request with a chance of 1 in 2, 4, 8 and so on | 100 |
+| what takes the bytes in use above a limit | one for each new peak of the job, one byte below it |
+| a block above a size | one for each size that the job asks for, one byte below it |
+
+- **The job** compares its result with the right one, and gives `ALLOCATOR_JOB_WRONG` when they differ. It
+  does the same in each call, on one thread.
+- **After each round** no block may be left, and no mistake with memory may have happened. A job that
+  says "failed" although it got all its memory is told too.
+- **`done_count`** says in how many rounds the job did its work although a request failed. Some jobs have
+  a second way without that memory. For one that has none, a number above 0 means that it hides a
+  failure.
+- **How long it takes** is up to you: a kind with more rounds than you allow is tested evenly, from its
+  first round to its last one, and `left_out_count` says how many are missing.
+
 ### A device without `malloc()`
 
 Compile the library with `ALLOCATOR_WITHOUT_MALLOC`. Then it calls no memory function of C, and gives
@@ -565,8 +659,9 @@ gcc -o my_program my_program.c -lallocator
 
 Each function is described in its header, [`allocator.h`](include/allocator.h),
 [`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h),
-[`allocator_strict.h`](include/allocator_strict.h) or [`allocator_arena.h`](include/allocator_arena.h).
-`struct allocator` stands in [`allocator_type.h`](include/allocator_type.h), which four of them include:
+[`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h) or
+[`allocator_arena.h`](include/allocator_arena.h). `struct allocator` stands in
+[`allocator_type.h`](include/allocator_type.h), which five of them include:
 
 | Function | What it does |
 |---|---|
@@ -588,6 +683,10 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 | `allocator_strict_functions()` | gives the strict allocator as an allocator |
 | `allocator_strict_check()` | looks at every block now, and gives the number of mistakes |
 | `allocator_strict_finish()` | does the same at the end, and tells which blocks are left |
+| `allocator_stress_start()` | starts a stress allocator in front of another one |
+| `allocator_stress_functions()` | gives the stress allocator as an allocator |
+| `allocator_stress_run()` | runs a job under every way that memory can fail |
+| `allocator_stress_repeat()` | runs it in one round alone |
 | `allocator_arena_start()` | starts an arena in an array |
 | `allocator_arena_functions()` | gives the arena as an allocator |
 | `allocator_arena_peak()` | tells how large the array has to be |

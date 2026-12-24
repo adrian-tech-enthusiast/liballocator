@@ -3,6 +3,7 @@
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "../include/allocator_strict.h"
+#include "../include/allocator_stress.h"
 #include "chosen_allocator.h"
 #include "locked_arena.h"
 #include "thread_calls.h"
@@ -76,6 +77,32 @@ static int test_strict(void) {
 }
 
 /**
+ * Let eight threads use one stress allocator at once, outside of a run.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_stress(void) {
+  struct allocator_counter counter;
+  struct allocator_stress stress;
+  const struct allocator *plain = plain_allocator();
+  int start_failures = allocator_counter_start(&counter, plain);
+  struct allocator counting = allocator_counter_functions(&counter);
+  start_failures += allocator_stress_start(&stress, &counting);
+  if (start_failures > 0) {
+    return unit_test_report("the stress allocator", 0, "it starts");
+  }
+  struct allocator functions = allocator_stress_functions(&stress);
+  choose_allocator(&functions);
+  size_t wrong_count = run_thread_calls();
+  choose_allocator(NULL);
+  size_t block_count = allocator_counter_blocks(&counter);
+  int failure_count = unit_test_report("the stress allocator", wrong_count == 0, "eight threads at once lose no byte");
+  failure_count += unit_test_report("the stress allocator", block_count == 0, "no block of eight threads is left at its source");
+  return failure_count;
+}
+
+/**
  * Use an arena on eight threads, with a lock.
  *
  * @param unsigned char *memory
@@ -107,6 +134,7 @@ int run_thread_unit_tests(void) {
   int failure_count = unit_test_report("malloc()", wrong_count == 0, "eight threads at once lose no byte");
   failure_count += test_counter();
   failure_count += test_strict();
+  failure_count += test_stress();
   unsigned char *memory = allocator_allocate(ARENA_SIZE, 1);
   if (memory == NULL) {
     return EXIT_FAILURE;
