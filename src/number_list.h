@@ -1,0 +1,83 @@
+#ifndef NUMBER_LIST_H
+#define NUMBER_LIST_H
+
+#include <stddef.h>
+#include "../include/allocator_type.h"
+
+/**
+ * A list of numbers that grows.
+ */
+struct allocator_number_list {
+
+  /**
+   * The numbers, or NULL while there is none.
+   *
+   * @var size_t *numbers.
+   */
+  size_t *numbers;
+
+  /**
+   * How many there are.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * How many there is room for.
+   *
+   * @var size_t capacity.
+   */
+  size_t capacity;
+};
+
+/**
+ * Start a list without a number.
+ *
+ * @param struct allocator_number_list *list
+ *   The list.
+ */
+void allocator_number_list_start(struct allocator_number_list *list);
+
+/**
+ * Put a number at the end of a list.
+ *
+ * @param struct allocator_number_list *list
+ *   The list.
+ * @param size_t number
+ *   The number.
+ * @param const struct allocator *source
+ *   Where the memory of the list comes from.
+ *
+ * @return int
+ *   0 when it is there; 1 when there is no memory, and then the list is as it was.
+ */
+int allocator_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source);
+
+/**
+ * Put a number into a list that goes from the smallest to the largest, unless it is
+ * there already.
+ *
+ * @param struct allocator_number_list *list
+ *   The list.
+ * @param size_t number
+ *   The number.
+ * @param const struct allocator *source
+ *   Where the memory of the list comes from.
+ *
+ * @return int
+ *   0 when it is there; 1 when there is no memory, and then the list is as it was.
+ */
+int allocator_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source);
+
+/**
+ * Give the memory of a list back. It is without a number then.
+ *
+ * @param struct allocator_number_list *list
+ *   The list.
+ * @param const struct allocator *source
+ *   Where its memory came from.
+ */
+void allocator_number_list_free(struct allocator_number_list *list, const struct allocator *source);
+
+#endif // NUMBER_LIST_H

@@ -5,6 +5,7 @@
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
 #include "../include/allocator_strict.h"
+#include "../include/allocator_stress.h"
 #include "allocator_unit_tests.h"
 #include "chosen_allocator.h"
 #include "every_allocator_unit_tests.h"
@@ -137,6 +138,30 @@ static int test_strict(unsigned char *memory) {
   return failure_count;
 }
 
+/**
+ * Run the tests on a stress allocator, outside of a run. It hands each request to its
+ * source then, here a strict allocator.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_stress(void) {
+  struct allocator_strict strict;
+  struct allocator_stress stress;
+  const struct allocator *plain = plain_allocator();
+  int start_failures = allocator_strict_start(&strict, plain, KEPT_SIZE, NULL, NULL);
+  struct allocator strict_functions = allocator_strict_functions(&strict);
+  start_failures += allocator_stress_start(&stress, &strict_functions);
+  if (start_failures > 0) {
+    return unit_test_report("the stress allocator", 0, "it starts");
+  }
+  struct allocator functions = allocator_stress_functions(&stress);
+  int failure_count = test_allocator(&functions, "the stress allocator");
+  size_t mistake_count = allocator_strict_finish(&strict);
+  failure_count += unit_test_report("the stress allocator", mistake_count == 0, "its source sees no mistake, and gets every block back");
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 int run_every_allocator_unit_tests(void) {
   unsigned char *memory = allocator_allocate(ARENA_SIZE, 1);
@@ -145,6 +170,7 @@ int run_every_allocator_unit_tests(void) {
   if (memory != NULL && counted_memory != NULL) {
     failure_count = test_all(memory, counted_memory);
     failure_count += test_strict(memory);
+    failure_count += test_stress();
   }
   allocator_free(memory);
   allocator_free(counted_memory);
