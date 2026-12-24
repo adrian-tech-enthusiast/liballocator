@@ -94,4 +94,29 @@ struct allocator allocator_arena_functions(struct allocator_arena *arena);
  */
 size_t allocator_arena_peak(const struct allocator_arena *arena);
 
+/**
+ * Tell how many bytes are free. When they are in several places, no block can have all
+ * of them: compare the number with allocator_arena_largest_block().
+ *
+ * @param const struct allocator_arena *arena
+ *   The arena.
+ *
+ * @return size_t
+ *   The bytes that one block in each free place could have, together. What stands
+ *   before a block doesn't count.
+ */
+size_t allocator_arena_free_bytes(const struct allocator_arena *arena);
+
+/**
+ * Tell how large a new block can be now.
+ *
+ * @param const struct allocator_arena *arena
+ *   The arena.
+ *
+ * @return size_t
+ *   The largest size in bytes for which the next request gets a block. 0 when there is
+ *   no room for any.
+ */
+size_t allocator_arena_largest_block(const struct allocator_arena *arena);
+
 #endif // ALLOCATOR_ARENA_H

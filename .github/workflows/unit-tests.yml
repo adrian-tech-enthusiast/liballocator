@@ -54,7 +54,7 @@ jobs:
           .github/build.sh;
           .github/checks/without_malloc.sh;
 
-  # The arena on a machine that aligns to 8 bytes.
+  # The arena and the pool on a machine that aligns to 8 bytes.
   smaller-alignment:
     name: Smaller alignment
     runs-on: ubuntu-latest
@@ -66,7 +66,7 @@ jobs:
           persist-credentials: false
 
       # The first line also fetches libprng and libtest, which the second one needs.
-      - name: Test the arena with an alignment of 8 bytes
+      - name: Test the arena and the pool with an alignment of 8 bytes
         run: |
           .github/build.sh;
           .github/checks/smaller_alignment.sh;

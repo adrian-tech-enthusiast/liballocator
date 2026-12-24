@@ -5,8 +5,10 @@
 #include <test.h>
 #include "../../../include/allocator.h"
 #include "../../../include/allocator_arena.h"
+#include "../../../include/allocator_pool.h"
 #include "../../../tests/chosen_allocator.h"
 #include "../../../tests/peak_calls.h"
+#include "../../../tests/pool_calls.h"
 
 /**
  * Here the alignment is smaller than the 16 bytes of a piece's own fields.
@@ -125,6 +127,31 @@ static int test_random_calls(void) {
 }
 
 /**
+ * Start a pool with blocks of 8 bytes, the smallest there are: a free one holds an
+ * address. Then let three pools behind each other answer many calls.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_pools(void) {
+  _Alignas(16) unsigned char memory[32];
+  struct allocator_pool pool;
+  int status = allocator_pool_start(&pool, memory + 1, 31, 1, NULL);
+  if (status != 0) {
+    return unit_test_report("an alignment of 8", 0, "a pool in an array of 31 bytes");
+  }
+  struct allocator functions = allocator_pool_functions(&pool);
+  void *first = functions.allocate(1, &pool);
+  void *second = functions.allocate(1, &pool);
+  size_t block_count = allocator_pool_blocks(&pool);
+  int is_in_a_row = first == memory + 8 && second == memory + 16 && block_count == 3;
+  int failure_count = unit_test_report("an alignment of 8", is_in_a_row, "three blocks of 8 bytes, in an array that starts late");
+  size_t wrong_count = run_pool_calls(8, 200000);
+  failure_count += unit_test_report("an alignment of 8", wrong_count == 0, "random calls in three pools");
+  return failure_count;
+}
+
+/**
  * Run the arena on a machine that aligns to 8 bytes.
  *
  * @return int
@@ -140,6 +167,7 @@ int main(void) {
   int failure_count = test_smallest_array();
   failure_count += test_every_size();
   failure_count += test_random_calls();
+  failure_count += test_pools();
   if (failure_count > 0) {
     return EXIT_FAILURE;
   }

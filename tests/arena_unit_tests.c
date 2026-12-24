@@ -338,6 +338,60 @@ static int test_peak(unsigned char *memory) {
   return failure_count;
 }
 
+/**
+ * Compare the free bytes of an arena, and its largest free block, with numbers that
+ * were worked out by hand.
+ *
+ * @param unsigned char *memory
+ *   An array of 320 bytes, which starts at a multiple of 16.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_free_bytes(unsigned char *memory) {
+  struct allocator_arena arena;
+  int status = allocator_arena_start(&arena, memory, 320);
+  if (status != 0) {
+    return unit_test_report("the free bytes", 0, "an arena of 320 bytes");
+  }
+  struct allocator functions = allocator_arena_functions(&arena);
+  size_t start_bytes = allocator_arena_free_bytes(&arena);
+  size_t start_largest = allocator_arena_largest_block(&arena);
+  int failure_count = unit_test_report("the free bytes", start_bytes == 304 && start_largest == 304, "one free piece: all but the 16 bytes before a block");
+
+  // Pieces of 64, 32, 96 and 48 bytes, and 80 free ones behind them.
+  void *first = functions.allocate(48, &arena);
+  void *second = functions.allocate(16, &arena);
+  void *third = functions.allocate(80, &arena);
+  void *fourth = functions.allocate(32, &arena);
+  int has_first_two = first != NULL && second != NULL;
+  if (has_first_two == 0 || third == NULL || fourth == NULL) {
+    return failure_count + unit_test_report("the free bytes", 0, "four blocks");
+  }
+  functions.release(first, &arena);
+  functions.release(third, &arena);
+  size_t pieces_bytes = allocator_arena_free_bytes(&arena);
+  size_t pieces_largest = allocator_arena_largest_block(&arena);
+  failure_count += unit_test_report("the free bytes", pieces_bytes == 48 + 80 + 64, "three free pieces: 48, 80 and 64");
+  failure_count += unit_test_report("the largest block", pieces_largest == 80, "three free pieces: the one of 80");
+  void *too_large = functions.allocate(81, &arena);
+  void *largest = functions.allocate(80, &arena);
+  failure_count += unit_test_report("the largest block", too_large == NULL && largest == third, "a block of this size fits, and one byte more doesn't");
+
+  // The first two pieces side by side count as one.
+  functions.release(second, &arena);
+  size_t joined_bytes = allocator_arena_free_bytes(&arena);
+  size_t joined_largest = allocator_arena_largest_block(&arena);
+  failure_count += unit_test_report("the free bytes", joined_bytes == 80 + 64 && joined_largest == 80, "two free pieces side by side are one");
+  void *whole_start = functions.allocate(80, &arena);
+  void *whole_end = functions.allocate(64, &arena);
+  size_t full_bytes = allocator_arena_free_bytes(&arena);
+  size_t full_largest = allocator_arena_largest_block(&arena);
+  failure_count += unit_test_report("the free bytes", whole_start == first && whole_end != NULL, "both pieces can be used up");
+  failure_count += unit_test_report("the free bytes", full_bytes == 0 && full_largest == 0, "0 in a full arena, and no block");
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 int run_arena_unit_tests(void) {
   int failure_count = test_start();
@@ -354,6 +408,7 @@ int run_arena_unit_tests(void) {
     failure_count += test_resize(memory);
     failure_count += test_last_block(memory);
     failure_count += test_peak(memory);
+    failure_count += test_free_bytes(memory);
     size_t wrong_count = 0;
     for (uint64_t seed = 1; seed <= 10; seed++) {
       wrong_count += run_calls_in_peak(large_memory, seed);

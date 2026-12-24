@@ -17,6 +17,8 @@ program can replace. It stands before the memory functions of C
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
 - **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
   from one array of a fixed size.
+- **A pool** gives and frees blocks of one size in the same few steps, however many there are. Several
+  pools behind each other serve several sizes.
 - **For tests:** a counter says how many blocks are left, and makes a chosen call fail. A strict
   allocator brings mistakes to light that `malloc()` hides, and one call runs a job under every way that
   memory can fail.
@@ -35,6 +37,8 @@ program can replace. It stands before the memory functions of C
 | [How SQLite Is Tested](https://www.sqlite.org/testing.html), section 3.1, "Out-Of-Memory Testing" | a job runs again and again, and each time a later request fails: once alone, and once with all after it | `allocator_stress_run()` |
 | [Fast splittable pseudorandom number generators](https://doi.org/10.1145/2660193.2660195), Steele, Lea and Flood, 2014, with the [reference code](https://prng.di.unimi.it/splitmix64.c) of Sebastiano Vigna | SplitMix64, the generator that says which requests fail in a random round | `allocator_stress_run()` |
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
+
+| [Fast Efficient Fixed-Size Memory Pool: No Loops and No Overhead](https://arxiv.org/abs/2210.16471), Ben Kenwright, 2022 | the free blocks are a list inside themselves, and the start of a pool touches none of them. There, each call adds one unused block to the list; here, a new block is only taken when no freed one is left. The alignment and the pools behind each other are ours | `allocator_pool_start()`, `allocator_pool_functions()` |
 
 - **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others work out
   the size of a struct with an array at its end.
@@ -628,6 +632,83 @@ static void *allocate_locked(size_t size, void *context) {
 }
 ```
 
+### Blocks of the same size, in the same few steps
+
+The arena goes through its blocks, so its time grows with their number. A pool has blocks of one size,
+and each call takes the same few steps: no function of it has a loop. A program with a few sizes puts
+pools behind each other:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_pool.h>
+
+int main(void) {
+  // 100 blocks of 32 bytes, and 10 of 512. They have to stay as long as the program uses memory.
+  static _Alignas(max_align_t) unsigned char small_memory[100 * 32];
+  static _Alignas(max_align_t) unsigned char large_memory[10 * 512];
+  static struct allocator_pool small_pool;
+  static struct allocator_pool large_pool;
+  if (allocator_pool_start(&large_pool, large_memory, sizeof(large_memory), 512, NULL) != 0) {
+    return EXIT_FAILURE;
+  }
+
+  // The small pool hands on what is too large for it.
+  struct allocator large_blocks = allocator_pool_functions(&large_pool);
+  if (allocator_pool_start(&small_pool, small_memory, sizeof(small_memory), 32, &large_blocks) != 0) {
+    return EXIT_FAILURE;
+  }
+  struct allocator blocks = allocator_pool_functions(&small_pool);
+  if (allocator_set(&blocks) != 0) {
+    return EXIT_FAILURE;
+  }
+
+  int *numbers = allocator_allocate(8, sizeof(int));
+  char *line = allocator_allocate(200, 1);
+  if (numbers == NULL || line == NULL) {
+    fprintf(stderr, "Error: a pool is empty.\n");
+    allocator_free(numbers);
+    allocator_free(line);
+    return EXIT_FAILURE;
+  }
+  allocator_free(numbers);
+  allocator_free(line);
+  printf("Small blocks: %zu of %zu.\n", allocator_pool_peak(&small_pool), allocator_pool_blocks(&small_pool));
+  printf("Large blocks: %zu of %zu.\n", allocator_pool_peak(&large_pool), allocator_pool_blocks(&large_pool));
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+Small blocks: 1 of 100.
+Large blocks: 1 of 10.
+```
+
+- **An empty pool gives nothing,** also when the next one has blocks left. So you can plan each pool
+  alone, and `allocator_pool_peak()` tells how many blocks it needs.
+- **A block that grows** stays where it is as long as it fits, and then moves to the next pool. One that
+  shrinks never moves.
+- **As the arena, it is for one thread at a time,** and it hides mistakes. It can't see a block that is
+  freed twice: test your program with the strict allocator in front of the pool. That one keeps a table
+  that grows, so for the test the last pool needs a larger allocator behind it.
+
+### `malloc()`, an arena or a pool?
+
+| | `malloc()` | Arena | Pool |
+|---|---|---|---|
+| **Take it when** | the system has it, and nothing speaks against it | there is a fixed amount of memory, for few blocks of any size | each call has to take the same time, and you know the sizes |
+| **Time of a call** | short, but nobody promises a limit | grows with the number of blocks | the same few steps, however many blocks |
+| **Lost memory** | a little for each block | 16 bytes before each block, and the gaps between blocks | the rest of each block that the request doesn't fill |
+| **It can fail although enough bytes are free** | rarely | yes, when they are in several places | yes, when the pool of that size is empty |
+| **Several threads** | yes | with your own lock | with your own lock |
+| **How full is it?** | the counter: `allocator_counter_peak()` | `allocator_arena_peak()`, `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | `allocator_pool_peak()` |
+
+When `allocator_arena_free_bytes()` gives much more than `allocator_arena_largest_block()`, the free
+bytes of the arena are in many places.
+
 ### gcc's static analyzer
 
 `gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
@@ -660,9 +741,9 @@ gcc -o my_program my_program.c -lallocator
 
 Each function is described in its header, [`allocator.h`](include/allocator.h),
 [`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h),
-[`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h) or
-[`allocator_arena.h`](include/allocator_arena.h). `struct allocator` stands in
-[`allocator_type.h`](include/allocator_type.h), which five of them include:
+[`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h),
+[`allocator_arena.h`](include/allocator_arena.h) or [`allocator_pool.h`](include/allocator_pool.h).
+`struct allocator` stands in [`allocator_type.h`](include/allocator_type.h), which six of them include:
 
 | Function | What it does |
 |---|---|
@@ -692,6 +773,10 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 | `allocator_arena_start()` | starts an arena in an array |
 | `allocator_arena_functions()` | gives the arena as an allocator |
 | `allocator_arena_peak()` | tells how large the array has to be |
+| `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | tell how many bytes are free, and how large one new block can be |
+| `allocator_pool_start()` | starts a pool in an array |
+| `allocator_pool_functions()` | gives the pool as an allocator |
+| `allocator_pool_blocks()`, `allocator_pool_peak()` | tell how many blocks a pool has, and how many it needs |
 
 ## Contributing
 

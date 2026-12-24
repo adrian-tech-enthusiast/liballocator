@@ -1,12 +1,12 @@
 #!/bin/bash
 #
 # @file smaller_alignment.sh
-# @brief Checks the arena as on a machine that aligns to 8 bytes, not to 16.
+# @brief Checks the arena and the pool as on a machine that aligns to 8 bytes, not to 16.
 #
 # A long double of 8 bytes gives such a machine: Apple's ARM computers have it,
 # and gcc makes it on a PC with -mlong-double-64. What stands before a block of
-# the arena is larger than the alignment then. The arena gets many calls, under
-# gcc's sanitizers.
+# the arena is larger than the alignment then. The arena and the pool get many calls,
+# under gcc's sanitizers.
 #
 # It needs libprng and libtest, which .github/build.sh fetches for the unit tests.
 #
@@ -22,7 +22,7 @@ SANITIZER_FLAGS=(-fsanitize=address,undefined -fno-sanitize-recover=all);
 # A mistake in the arena's sizes can make a call go on without end.
 SECONDS_LIMIT=300;
 # What the program needs from the tests.
-TEST_SOURCES=(tests/chosen_allocator.c tests/peak_calls.c tests/random_calls.c);
+TEST_SOURCES=(tests/chosen_allocator.c tests/peak_calls.c tests/pool_calls.c tests/random_calls.c);
 # Where .github/build.sh has the libraries that only the tests need: where it puts
 # them itself, or in DEV_PREFIX.
 PINS_PATH=build/deps/unit-tests;
@@ -65,6 +65,6 @@ if [ $? -ne 0 ]; then
 fi;
 LD_LIBRARY_PATH="$TEST_PINS_PATH/lib:$PINS_PATH/lib" timeout "$SECONDS_LIMIT" "$build_path/arena.app";
 if [ $? -ne 0 ]; then
-  fail "the arena makes a mistake where the alignment is 8 bytes, or doesn't come to an end.";
+  fail "the arena or the pool makes a mistake where the alignment is 8 bytes, or doesn't come to an end.";
 fi;
-echo 'The arena works with an alignment of 8 bytes.';
+echo 'The arena and the pool work with an alignment of 8 bytes.';
