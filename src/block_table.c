@@ -2,6 +2,30 @@
 #include "../include/allocator_size.h"
 #include "block_table.h"
 
+#ifndef __STDC_NO_THREADS__ // C11 lets a system leave its threads out.
+#include <threads.h>
+#endif
+
+#ifdef __STDC_NO_THREADS__
+
+/**
+ * Wait without giving a turn away, because this system has no function for that.
+ */
+static void let_others_work(void) {
+}
+
+#else
+
+/**
+ * Give the rest of this thread's turn to the others. The thread that has the lock may
+ * be waiting for its turn, on one core or under Valgrind, and can't go on otherwise.
+ */
+static void let_others_work(void) {
+  thrd_yield();
+}
+
+#endif
+
 /**
  * The places of the smallest table. It is a power of 2, as every capacity.
  */
@@ -85,6 +109,7 @@ void allocator_block_table_start(struct allocator_block_table *table) {
 void allocator_block_table_lock(struct allocator_block_table *table) {
   int is_taken = atomic_flag_test_and_set(&table->lock);
   while (is_taken) {
+    let_others_work();
     is_taken = atomic_flag_test_and_set(&table->lock);
   }
 }
