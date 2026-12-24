@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <test.h>
 #include "../include/allocator.h"
+#include "../include/allocator_size.h"
 #include "allocator_unit_tests.h"
 
 /**
@@ -57,6 +58,9 @@ static const struct size_case size_cases[] = {
   {"the same, the other way around", 2, SIZE_MAX / 2 + 1, 0},
   {"a product a little larger", SIZE_MAX / 2 + 2, 2, 0},
   {"a product far above SIZE_MAX", SIZE_MAX / 8 + 2, 8, 0},
+  {"a product of exactly SIZE_MAX", SIZE_MAX / 3, 3, 0},
+  {"SIZE_MAX items of one byte", SIZE_MAX, 1, 0},
+  {"one item of SIZE_MAX bytes", 1, SIZE_MAX, 0},
 };
 
 /**
@@ -178,12 +182,55 @@ static int test_resize(void) {
   return failure_count;
 }
 
+/**
+ * Work out a size in several steps, one of which doesn't fit. Going round, each
+ * of them would end with a small number, and there would be a block.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_steps(void) {
+  // Two halves of SIZE_MAX and a bit more: 16 without the check.
+  size_t rows = allocator_size_multiply(SIZE_MAX / 2 + 5, 2);
+  size_t cells = allocator_size_multiply(rows, 2);
+  void *too_many_cells = allocator_allocate(cells, 1);
+  int failure_count = unit_test_report("allocator_allocate()", too_many_cells == NULL, "a product with a step that doesn't fit");
+  allocator_free(too_many_cells);
+
+  // A header before them: 24 without the check.
+  size_t with_header = allocator_size_add(rows, 16);
+  void *too_large = allocator_allocate(1, with_header);
+  failure_count += unit_test_report("allocator_allocate()", too_large == NULL, "a sum with a step that doesn't fit");
+  allocator_free(too_large);
+
+  // The same steps with small numbers: 10 rows of 2 cells, and 16 bytes more.
+  rows = allocator_size_multiply(5, 2);
+  cells = allocator_size_multiply(rows, 2);
+  with_header = allocator_size_add(cells, 16);
+  unsigned char *block = allocator_allocate(with_header, 1);
+  if (block == NULL) {
+    return failure_count + unit_test_report("allocator_allocate()", 0, "36 bytes in several steps");
+  }
+  for (size_t i = 0; i < 36; i++) {
+    block[i] = (unsigned char)i;
+  }
+  failure_count += unit_test_report("allocator_allocate()", with_header == 36 && block[35] == 35, "36 bytes in several steps");
+
+  // A new size with such a step leaves the old block: 16 without the check.
+  size_t too_many_rows = allocator_size_multiply(SIZE_MAX / 4 + 2, 8);
+  void *resized = allocator_resize(block, too_many_rows, 2);
+  failure_count += unit_test_report("allocator_resize()", resized == NULL && block[35] == 35, "a step that doesn't fit leaves the block");
+  allocator_free(block);
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 int run_allocator_unit_tests(void) {
   int failure_count = 0;
   failure_count += test_sizes();
   failure_count += test_allocate();
   failure_count += test_resize();
+  failure_count += test_steps();
 
   // Nothing to compare: the program goes on.
   allocator_free(NULL);

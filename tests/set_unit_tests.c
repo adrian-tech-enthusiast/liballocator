@@ -206,16 +206,18 @@ static int test_calls(void) {
 
   // The largest product is asked for.
   recorder.answer = NULL;
-  void *largest = allocator_allocate(SIZE_MAX, 1);
-  failure_count += check_call(&recorder, 'a', NULL, SIZE_MAX, "a block of SIZE_MAX bytes");
-  void *resized_largest = allocator_resize(&item, 1, SIZE_MAX);
-  failure_count += check_call(&recorder, 'r', &item, SIZE_MAX, "SIZE_MAX bytes for the same block");
+  void *largest = allocator_allocate(SIZE_MAX - 1, 1);
+  failure_count += check_call(&recorder, 'a', NULL, SIZE_MAX - 1, "a block of one byte less than SIZE_MAX");
+  void *resized_largest = allocator_resize(&item, 1, SIZE_MAX - 1);
+  failure_count += check_call(&recorder, 'r', &item, SIZE_MAX - 1, "one byte less than SIZE_MAX for the same block");
   failure_count += unit_test_report("allocator_allocate()", largest == NULL, "the caller gets NULL when there is no block");
   failure_count += unit_test_report("allocator_resize()", resized_largest == NULL, "the caller gets NULL when there is no block");
 
   // What is refused never arrives.
   allocator_allocate(SIZE_MAX / 2 + 1, 2);
   allocator_resize(&item, SIZE_MAX / 2 + 1, 2);
+  allocator_allocate(SIZE_MAX, 1);
+  allocator_resize(&item, 1, SIZE_MAX);
   allocator_resize(&item, 0, 2);
   allocator_free(NULL);
   failure_count += unit_test_report("what the allocator is asked for", recorder.call_count == 0, "never a wrong size, or NULL to free");

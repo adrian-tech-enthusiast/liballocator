@@ -1,6 +1,7 @@
 #include <stdatomic.h>
 #include <stdint.h>
 #include "../include/allocator.h"
+#include "../include/allocator_size.h"
 #include "complete_allocator.h"
 #include "default_allocator.h"
 
@@ -32,22 +33,18 @@ static const struct allocator *current_allocator(void) {
 }
 
 /**
- * Tell whether a block for some items can be asked for. An empty one can't: C
- * lets malloc(0) give NULL on one system and a block on another.
+ * Tell whether a block of some bytes can be asked for. An empty one can't: C
+ * lets malloc(0) give NULL on one system and a block on another. SIZE_MAX is
+ * what allocator_size.h gives for a size that doesn't fit.
  *
- * @param size_t count
- *   The number of items.
- * @param size_t size
- *   The size of one item.
+ * @param size_t byte_count
+ *   The size of the block.
  *
  * @return int
- *   1 when neither is 0 and a size_t can hold their product; otherwise 0.
+ *   1 when it can; otherwise 0.
  */
-static int is_valid_size(size_t count, size_t size) {
-  if (count == 0 || size == 0) {
-    return 0;
-  }
-  return count <= SIZE_MAX / size;
+static int is_valid_size(size_t byte_count) {
+  return byte_count != 0 && byte_count != SIZE_MAX;
 }
 
 /** {@inheritdoc} */
@@ -67,7 +64,8 @@ int allocator_set(const struct allocator *allocator) {
 
 /** {@inheritdoc} */
 void *allocator_allocate(size_t count, size_t size) {
-  if (!is_valid_size(count, size)) {
+  size_t byte_count = allocator_size_multiply(count, size);
+  if (!is_valid_size(byte_count)) {
     return NULL;
   }
 
@@ -79,7 +77,7 @@ void *allocator_allocate(size_t count, size_t size) {
   }
 
   const struct allocator *allocator = current_allocator();
-  return allocator->allocate(count * size, allocator->context);
+  return allocator->allocate(byte_count, allocator->context);
 }
 
 /** {@inheritdoc} */
@@ -87,11 +85,12 @@ void *allocator_resize(void *block, size_t count, size_t size) {
   if (block == NULL) {
     return allocator_allocate(count, size);
   }
-  if (!is_valid_size(count, size)) {
+  size_t byte_count = allocator_size_multiply(count, size);
+  if (!is_valid_size(byte_count)) {
     return NULL;
   }
   const struct allocator *allocator = current_allocator();
-  return allocator->resize(block, count * size, allocator->context);
+  return allocator->resize(block, byte_count, allocator->context);
 }
 
 /** {@inheritdoc} */

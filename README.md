@@ -12,7 +12,7 @@ program can replace.
 - **Three functions** take the place of `malloc()`, `calloc()`, `realloc()` and `free()`.
 - **The size is checked:** you give the number of items and the size of one. A 0 is refused, and so is
   a product that is too large for a `size_t`. Otherwise it would wrap around, and the block would be
-  too short.
+  too short. Two more functions work out a size that has several parts.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
 - **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
   from one array of a fixed size.
@@ -21,6 +21,19 @@ program can replace.
   block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
 - **No dependencies:** plain C11 and its standard library.
+
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
+
+- **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others work out
+  the size of a struct with an array at its end.
+- **C23 has checked arithmetic too:** `ckd_mul()` and `ckd_add()` in `<stdckdint.h>` (ISO/IEC 9899:2024,
+  section 7.20). They give a sign that the result didn't fit, and put the wrapped number beside it. In a
+  chain of steps, a program can forget to look at a sign. A size that no allocation gives can't be
+  forgotten, so these two functions give a number.
 
 ## Requirements
 
@@ -94,6 +107,52 @@ The last square is 25.
 ```
 
 A new block holds bytes that nobody set, as with `malloc()`. Give each value its start in a loop.
+
+### A size with several parts
+
+`allocator_allocate()` checks the product of its two numbers. When one of them is a result itself, such
+as threads times rows, work it out with `allocator_size.h`. A step that doesn't fit gives `SIZE_MAX`, and
+so does every step after it. No block has this size, so one look at the end is enough:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_size.h>
+
+// A header of 16 bytes, and behind it a table of numbers for each thread.
+static unsigned char *create_tables(size_t threads, size_t rows, size_t columns) {
+  size_t cells = allocator_size_multiply(rows, columns);
+  size_t all_cells = allocator_size_multiply(cells, threads);
+  size_t table_bytes = allocator_size_multiply(all_cells, sizeof(double));
+  size_t bytes = allocator_size_add(table_bytes, 16);
+  return allocator_allocate(bytes, 1);
+}
+
+int main(void) {
+  unsigned char *tables = create_tables(4, 1000, 50);
+  printf("4 threads: %s.\n", tables == NULL ? "no block" : "a block");
+  allocator_free(tables);
+
+  // So many threads would make the size go round to 16 bytes.
+  unsigned char *too_many = create_tables((size_t)-1 / 8 + 1, 1000, 50);
+  printf("Too many threads: %s.\n", too_many == NULL ? "no block" : "a block");
+  allocator_free(too_many);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+4 threads: a block.
+Too many threads: no block.
+```
+
+- **For a message of your own,** compare the result with `SIZE_MAX` from `<stdint.h>`.
+- **A 0 is no mistake here:** its product is 0, and `allocator_allocate()` refuses it.
+- **Don't subtract from a result, or divide it,** before the block is there. It would no longer be
+  `SIZE_MAX`.
 
 ### Your own allocator
 
@@ -322,8 +381,9 @@ gcc -o my_program my_program.c -lallocator
 ## API
 
 Each function is described in its header, [`allocator.h`](include/allocator.h),
-[`allocator_counter.h`](include/allocator_counter.h) or [`allocator_arena.h`](include/allocator_arena.h).
-`struct allocator` stands in [`allocator_type.h`](include/allocator_type.h), which all three include:
+[`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h) or
+[`allocator_arena.h`](include/allocator_arena.h). `struct allocator` stands in
+[`allocator_type.h`](include/allocator_type.h), which three of them include:
 
 | Function | What it does |
 |---|---|
@@ -331,6 +391,7 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_free()` | frees a block |
+| `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
 | `allocator_counter_start()` | starts a counter in front of another allocator |
 | `allocator_counter_functions()` | gives the counter as an allocator |
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |

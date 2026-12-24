@@ -3,6 +3,7 @@
 #include "counter_unit_tests.h"
 #include "every_allocator_unit_tests.h"
 #include "set_unit_tests.h"
+#include "size_unit_tests.h"
 #include "thread_unit_tests.h"
 
 /**
@@ -13,13 +14,14 @@
  */
 int main(void) {
   // First of all: it sets the allocator that the others use.
-  int statuses[5];
+  int statuses[6];
   statuses[0] = run_set_unit_tests();
   statuses[1] = run_every_allocator_unit_tests();
   statuses[2] = run_counter_unit_tests();
   statuses[3] = run_arena_unit_tests();
   statuses[4] = run_thread_unit_tests();
-  for (int i = 0; i < 5; i++) {
+  statuses[5] = run_size_unit_tests();
+  for (int i = 0; i < 6; i++) {
     if (statuses[i] == EXIT_FAILURE) {
       return EXIT_FAILURE;
     }
