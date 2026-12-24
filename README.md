@@ -37,7 +37,6 @@ program can replace. It stands before the memory functions of C
 | [How SQLite Is Tested](https://www.sqlite.org/testing.html), section 3.1, "Out-Of-Memory Testing" | a job runs again and again, and each time a later request fails: once alone, and once with all after it | `allocator_stress_run()` |
 | [Fast splittable pseudorandom number generators](https://doi.org/10.1145/2660193.2660195), Steele, Lea and Flood, 2014, with the [reference code](https://prng.di.unimi.it/splitmix64.c) of Sebastiano Vigna | SplitMix64, the generator that says which requests fail in a random round | `allocator_stress_run()` |
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
-
 | [Fast Efficient Fixed-Size Memory Pool: No Loops and No Overhead](https://arxiv.org/abs/2210.16471), Ben Kenwright, 2022 | the free blocks are a list inside themselves, and the start of a pool touches none of them. There, each call adds one unused block to the list; here, a new block is only taken when no freed one is left. The alignment and the pools behind each other are ours | `allocator_pool_start()`, `allocator_pool_functions()` |
 
 - **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others work out
@@ -367,6 +366,9 @@ With that limit: the same job gives 0, and a larger one 1.
   size, and gives the smaller ones.
 - **It costs time:** the counter keeps the size of each block in a table. `allocator_counter_start()`
   starts it without one, and then it knows no bytes.
+- **It costs more with several threads,** with a table or without: all threads change the same counts.
+  When two of them allocate many small blocks at the same time, they can take longer than one alone. A
+  program that allocates once for each task, and not for each item, doesn't notice it.
 
 ### A program that asks for no memory after its start
 
@@ -688,7 +690,8 @@ Large blocks: 1 of 10.
 ```
 
 - **An empty pool gives nothing,** also when the next one has blocks left. So you can plan each pool
-  alone, and `allocator_pool_peak()` tells how many blocks it needs.
+  alone, and `allocator_pool_peak()` tells how many blocks it needs. When that is the number of all its
+  blocks, the pool may have been too small.
 - **A block that grows** stays where it is as long as it fits, and then moves to the next pool. One that
   shrinks never moves.
 - **As the arena, it is for one thread at a time,** and it hides mistakes. It can't see a block that is
