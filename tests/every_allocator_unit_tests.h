@@ -3,7 +3,7 @@
 
 /**
  * Run the tests of the four functions, and random calls, on each allocator:
- * malloc(), the counter, the arena, and a counter on an arena.
+ * malloc(), the counter, the arena, a counter on an arena, and three pools.
  *
  * @return int
  *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.

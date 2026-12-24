@@ -293,3 +293,36 @@ size_t allocator_arena_peak(const struct allocator_arena *arena) {
   // address comes on top.
   return arena->peak + ARENA_ALIGNMENT - 1;
 }
+
+/** {@inheritdoc} */
+size_t allocator_arena_free_bytes(const struct allocator_arena *arena) {
+  size_t free_size = 0;
+  size_t position = 0;
+  while (position < arena->size) {
+    struct arena_piece piece = read_piece(arena, position);
+    if (piece.is_used == 0) {
+      piece.size = find_stretch(arena, position);
+      free_size += piece.size - ARENA_BLOCK_START;
+    }
+    position += piece.size;
+  }
+  return free_size;
+}
+
+/** {@inheritdoc} */
+size_t allocator_arena_largest_block(const struct allocator_arena *arena) {
+  size_t largest_size = 0;
+  size_t position = 0;
+  while (position < arena->size) {
+    struct arena_piece piece = read_piece(arena, position);
+    if (piece.is_used == 0) {
+      piece.size = find_stretch(arena, position);
+      size_t block_size = piece.size - ARENA_BLOCK_START;
+      if (block_size > largest_size) {
+        largest_size = block_size;
+      }
+    }
+    position += piece.size;
+  }
+  return largest_size;
+}

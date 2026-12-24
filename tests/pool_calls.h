@@ -1,0 +1,22 @@
+#ifndef POOL_CALLS_H
+#define POOL_CALLS_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+/**
+ * Allocate, resize and free by chance in three pools behind each other, and compare
+ * each answer with a list of the owners: which pool has to give the block, that
+ * nobody else owns it, and that it keeps its bytes. Everything is freed at the end.
+ *
+ * @param uint64_t seed
+ *   The seed. The same one makes the same calls.
+ * @param int step_count
+ *   How many calls to make.
+ *
+ * @return size_t
+ *   The number of answers and bytes that were wrong.
+ */
+size_t run_pool_calls(uint64_t seed, int step_count);
+
+#endif // POOL_CALLS_H

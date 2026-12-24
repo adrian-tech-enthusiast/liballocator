@@ -4,6 +4,7 @@
 #include "../include/allocator.h"
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_pool.h"
 #include "../include/allocator_strict.h"
 #include "../include/allocator_stress.h"
 #include "allocator_unit_tests.h"
@@ -104,6 +105,32 @@ static int test_all(unsigned char *memory, unsigned char *counted_memory) {
 }
 
 /**
+ * Test three pools behind each other. The last one has blocks for the largest request of
+ * all tests, 4,000 bytes, and each has one for every slot of the random calls.
+ *
+ * @param unsigned char *memory
+ *   The array of all three.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_pools(unsigned char *memory) {
+  struct allocator_pool small_pool;
+  struct allocator_pool middle_pool;
+  struct allocator_pool large_pool;
+  int start_failures = allocator_pool_start(&large_pool, memory, 200000, 4000, NULL);
+  struct allocator large_functions = allocator_pool_functions(&large_pool);
+  start_failures += allocator_pool_start(&middle_pool, memory + 200000, 40000, 800, &large_functions);
+  struct allocator middle_functions = allocator_pool_functions(&middle_pool);
+  start_failures += allocator_pool_start(&small_pool, memory + 240000, 4000, 80, &middle_functions);
+  if (start_failures > 0) {
+    return unit_test_report("three pools", 0, "all of them start");
+  }
+  struct allocator functions = allocator_pool_functions(&small_pool);
+  return test_allocator(&functions, "three pools");
+}
+
+/**
  * Test the strict allocator, on malloc() and on an arena. The tests make no
  * mistake, so it has to tell none.
  *
@@ -169,6 +196,7 @@ int run_every_allocator_unit_tests(void) {
   int failure_count = 1;
   if (memory != NULL && counted_memory != NULL) {
     failure_count = test_all(memory, counted_memory);
+    failure_count += test_pools(memory);
     failure_count += test_strict(memory);
     failure_count += test_stress();
   }
