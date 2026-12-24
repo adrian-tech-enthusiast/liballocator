@@ -14,4 +14,16 @@
  */
 int allocator_is_complete(const struct allocator *allocator);
 
+/**
+ * Give the source of an allocator that stands before another one.
+ *
+ * @param const struct allocator *source
+ *   What the program gave, or NULL for the allocator of a program that sets none.
+ *
+ * @return const struct allocator*
+ *   The source; NULL when it lacks a function, as the one of a build without
+ *   malloc() does.
+ */
+const struct allocator *allocator_source_or_default(const struct allocator *source);
+
 #endif // COMPLETE_ALLOCATOR_H

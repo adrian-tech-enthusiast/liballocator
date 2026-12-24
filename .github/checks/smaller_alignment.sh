@@ -10,6 +10,9 @@
 #
 # It needs libprng and libtest, which .github/build.sh fetches for the unit tests.
 #
+# Environment:
+#   DEV_PREFIX  a folder that holds them already, as for .github/build.sh
+#
 # @usage
 #   .github/build.sh && .github/checks/smaller_alignment.sh
 
@@ -20,8 +23,13 @@ SANITIZER_FLAGS=(-fsanitize=address,undefined -fno-sanitize-recover=all);
 SECONDS_LIMIT=300;
 # What the program needs from the tests.
 TEST_SOURCES=(tests/chosen_allocator.c tests/peak_calls.c tests/random_calls.c);
-# Where .github/build.sh puts the libraries that only the tests need.
-PINS_PATH=build/deps/unit-tests/tests;
+# Where .github/build.sh has the libraries that only the tests need: where it puts
+# them itself, or in DEV_PREFIX.
+PINS_PATH=build/deps/unit-tests;
+if [ -n "${DEV_PREFIX:-}" ]; then
+  PINS_PATH=$(readlink -f "$DEV_PREFIX");
+fi;
+TEST_PINS_PATH="$PINS_PATH/tests";
 
 # Function to end the script with a message.
 #
@@ -40,10 +48,11 @@ fail() {
 script_path=$(readlink -f "$0");
 checks_path=$(dirname "$script_path");
 cd "$checks_path/../.." || exit 1;
-if [ ! -d "$PINS_PATH" ]; then
-  fail "libprng and libtest are not in $PINS_PATH: run .github/build.sh first.";
+if [ ! -d "$TEST_PINS_PATH" ]; then
+  fail "libprng and libtest are not in $TEST_PINS_PATH. Without DEV_PREFIX, .github/build.sh puts them there.";
 fi;
-PIN_FLAGS=(-I"$PINS_PATH/include" -L"$PINS_PATH/lib" -Wl,-rpath-link,"$PINS_PATH/lib" -lprng -ltest);
+PIN_FLAGS=(-I"$TEST_PINS_PATH/include" -I"$PINS_PATH/include" -L"$TEST_PINS_PATH/lib" -L"$PINS_PATH/lib");
+PIN_FLAGS+=(-Wl,-rpath-link,"$TEST_PINS_PATH/lib" -Wl,-rpath-link,"$PINS_PATH/lib" -lprng -ltest);
 build_path="$PWD/build/smaller-alignment";
 rm -rf "$build_path" && mkdir -p "$build_path";
 if [ $? -ne 0 ]; then
@@ -54,7 +63,7 @@ fi;
 if [ $? -ne 0 ]; then
   fail "arena.c did not compile.";
 fi;
-LD_LIBRARY_PATH="$PINS_PATH/lib" timeout "$SECONDS_LIMIT" "$build_path/arena.app";
+LD_LIBRARY_PATH="$TEST_PINS_PATH/lib:$PINS_PATH/lib" timeout "$SECONDS_LIMIT" "$build_path/arena.app";
 if [ $? -ne 0 ]; then
   fail "the arena makes a mistake where the alignment is 8 bytes, or doesn't come to an end.";
 fi;
