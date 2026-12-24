@@ -1,7 +1,6 @@
 #include <stdint.h>
 #include "../include/allocator_counter.h"
 #include "complete_allocator.h"
-#include "default_allocator.h"
 
 /**
  * Count a call that asks for memory, and tell whether it has to fail.
@@ -81,11 +80,8 @@ static void free_and_count(void *block, void *context) {
 
 /** {@inheritdoc} */
 int allocator_counter_start(struct allocator_counter *counter, const struct allocator *source) {
-  const struct allocator *chosen_source = source;
-  if (source == NULL) {
-    chosen_source = allocator_default();
-  }
-  if (counter == NULL || !allocator_is_complete(chosen_source)) {
+  const struct allocator *chosen_source = allocator_source_or_default(source);
+  if (counter == NULL || chosen_source == NULL) {
     return 1;
   }
   counter->source = *chosen_source;

@@ -11,7 +11,7 @@
  * @param unsigned char *memory
  *   An array of 100,000 bytes.
  * @param uint64_t seed
- *   The seed of the calls, never 0.
+ *   The seed of the calls.
  *
  * @return size_t
  *   The number of bytes that were wrong, and of calls that gave no block.

@@ -4,6 +4,7 @@
 #include "../include/allocator.h"
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_strict.h"
 #include "allocator_unit_tests.h"
 #include "chosen_allocator.h"
 #include "every_allocator_unit_tests.h"
@@ -19,6 +20,11 @@
  * need, with the gaps between them.
  */
 #define ARENA_SIZE 400000
+
+/**
+ * How many bytes of freed blocks the strict allocators keep back.
+ */
+#define KEPT_SIZE 50000
 
 /**
  * Run all tests on one allocator.
@@ -95,6 +101,41 @@ static int test_all(unsigned char *memory, unsigned char *counted_memory) {
   return failure_count;
 }
 
+/**
+ * Test the strict allocator, on malloc() and on an arena. The tests make no
+ * mistake, so it has to tell none.
+ *
+ * @param unsigned char *memory
+ *   The array of the arena.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_strict(unsigned char *memory) {
+  struct allocator_strict strict;
+  struct allocator_arena arena;
+  struct allocator_strict arena_strict;
+  const struct allocator *plain = plain_allocator();
+  int start_failures = allocator_strict_start(&strict, plain, KEPT_SIZE, NULL, NULL);
+  start_failures += allocator_arena_start(&arena, memory, ARENA_SIZE);
+  struct allocator arena_functions = allocator_arena_functions(&arena);
+  start_failures += allocator_strict_start(&arena_strict, &arena_functions, KEPT_SIZE, NULL, NULL);
+  if (start_failures > 0) {
+    return unit_test_report("the strict allocators", 0, "both of them start");
+  }
+  struct allocator strict_functions = allocator_strict_functions(&strict);
+  struct allocator arena_strict_functions = allocator_strict_functions(&arena_strict);
+  int failure_count = test_allocator(&strict_functions, "the strict allocator");
+  failure_count += test_allocator(&arena_strict_functions, "a strict allocator on an arena");
+  size_t mistake_count = allocator_strict_finish(&strict);
+  size_t arena_mistake_count = allocator_strict_finish(&arena_strict);
+  void *largest = arena_functions.allocate(ARENA_SIZE - 16, &arena);
+  failure_count += unit_test_report("the strict allocator", mistake_count == 0, "it tells no mistake");
+  failure_count += unit_test_report("a strict allocator on an arena", arena_mistake_count == 0, "it tells no mistake");
+  failure_count += unit_test_report("the arena behind the strict allocator", largest != NULL, "one block fills it at the end");
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 int run_every_allocator_unit_tests(void) {
   unsigned char *memory = allocator_allocate(ARENA_SIZE, 1);
@@ -102,6 +143,7 @@ int run_every_allocator_unit_tests(void) {
   int failure_count = 1;
   if (memory != NULL && counted_memory != NULL) {
     failure_count = test_all(memory, counted_memory);
+    failure_count += test_strict(memory);
   }
   allocator_free(memory);
   allocator_free(counted_memory);

@@ -10,6 +10,9 @@
 #
 # It needs libprng and libtest, which .github/build.sh fetches for the unit tests.
 #
+# Environment:
+#   DEV_PREFIX  a folder that holds them already, as for .github/build.sh
+#
 # @usage
 #   .github/build.sh && .github/checks/without_malloc.sh
 
@@ -17,8 +20,13 @@ COMPILER=${CC:-gcc};
 FLAGS=(-std=c11 -O2 -g -Wall -Wextra -Werror -pedantic-errors -Iinclude);
 # The names that must not be there.
 MEMORY_FUNCTIONS='malloc|calloc|realloc|aligned_alloc|free';
-# Where .github/build.sh puts the libraries that only the tests need.
-PINS_PATH=build/deps/unit-tests/tests;
+# Where .github/build.sh has the libraries that only the tests need: where it puts
+# them itself, or in DEV_PREFIX.
+PINS_PATH=build/deps/unit-tests;
+if [ -n "${DEV_PREFIX:-}" ]; then
+  PINS_PATH=$(readlink -f "$DEV_PREFIX");
+fi;
+TEST_PINS_PATH="$PINS_PATH/tests";
 
 # Function to end the script with a message.
 #
@@ -37,11 +45,12 @@ fail() {
 script_path=$(readlink -f "$0");
 checks_path=$(dirname "$script_path");
 cd "$checks_path/../.." || exit 1;
-if [ ! -d "$PINS_PATH" ]; then
-  fail "libprng and libtest are not in $PINS_PATH: run .github/build.sh first.";
+if [ ! -d "$TEST_PINS_PATH" ]; then
+  fail "libprng and libtest are not in $TEST_PINS_PATH. Without DEV_PREFIX, .github/build.sh puts them there.";
 fi;
 project_path=$PWD;
-PIN_FLAGS=(-I"$PINS_PATH/include" -L"$PINS_PATH/lib" -Wl,-rpath-link,"$PINS_PATH/lib" -lprng -ltest);
+PIN_FLAGS=(-I"$TEST_PINS_PATH/include" -I"$PINS_PATH/include" -L"$TEST_PINS_PATH/lib" -L"$PINS_PATH/lib");
+PIN_FLAGS+=(-Wl,-rpath-link,"$TEST_PINS_PATH/lib" -Wl,-rpath-link,"$PINS_PATH/lib" -lprng -ltest);
 build_path="$project_path/build/without-malloc";
 rm -rf "$build_path" && mkdir -p "$build_path";
 if [ $? -ne 0 ]; then
@@ -78,7 +87,7 @@ done;
 if [ $? -ne 0 ]; then
   fail "the tests did not compile.";
 fi;
-LD_LIBRARY_PATH="$PINS_PATH/lib" "$build_path/tests.app";
+LD_LIBRARY_PATH="$TEST_PINS_PATH/lib:$PINS_PATH/lib" "$build_path/tests.app";
 if [ $? -ne 0 ]; then
   fail "the tests failed.";
 fi;

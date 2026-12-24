@@ -2,6 +2,7 @@
 #include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_strict.h"
 #include "chosen_allocator.h"
 #include "locked_arena.h"
 #include "thread_calls.h"
@@ -46,6 +47,34 @@ static int test_counter(void) {
 }
 
 /**
+ * Use the strict allocator on eight threads.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_strict(void) {
+  struct allocator_counter counter;
+  struct allocator_strict strict;
+  const struct allocator *plain = plain_allocator();
+  int start_failures = allocator_counter_start(&counter, plain);
+  struct allocator counting = allocator_counter_functions(&counter);
+  start_failures += allocator_strict_start(&strict, &counting, 20000, NULL, NULL);
+  if (start_failures > 0) {
+    return unit_test_report("the strict allocator", 0, "it starts");
+  }
+  struct allocator functions = allocator_strict_functions(&strict);
+  choose_allocator(&functions);
+  size_t wrong_count = run_thread_calls();
+  choose_allocator(NULL);
+  size_t mistake_count = allocator_strict_finish(&strict);
+  size_t block_count = allocator_counter_blocks(&counter);
+  int failure_count = unit_test_report("the strict allocator", wrong_count == 0, "eight threads at once lose no byte");
+  failure_count += unit_test_report("the strict allocator", mistake_count == 0, "eight right threads make no mistake");
+  failure_count += unit_test_report("the strict allocator", block_count == 0, "no block of eight threads is left at its source");
+  return failure_count;
+}
+
+/**
  * Use an arena on eight threads, with a lock.
  *
  * @param unsigned char *memory
@@ -76,6 +105,7 @@ int run_thread_unit_tests(void) {
   size_t wrong_count = run_thread_calls();
   int failure_count = unit_test_report("malloc()", wrong_count == 0, "eight threads at once lose no byte");
   failure_count += test_counter();
+  failure_count += test_strict();
   unsigned char *memory = allocator_allocate(ARENA_SIZE, 1);
   if (memory == NULL) {
     return EXIT_FAILURE;

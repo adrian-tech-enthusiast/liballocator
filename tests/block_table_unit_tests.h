@@ -1,0 +1,12 @@
+#ifndef BLOCK_TABLE_UNIT_TESTS_H
+#define BLOCK_TABLE_UNIT_TESTS_H
+
+/**
+ * Test the table of blocks: by chance, without memory, and with other threads.
+ *
+ * @return int
+ *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ */
+int run_block_table_unit_tests(void);
+
+#endif // BLOCK_TABLE_UNIT_TESTS_H

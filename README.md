@@ -5,7 +5,8 @@
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/liballocator/actions/workflows/unit-tests.yml) |
 
 A C library for all memory of a program: one place that allocates, resizes and frees, and that a
-program can replace.
+program can replace. It stands before the memory functions of C
+([ISO/IEC 9899:2011](https://www.iso.org/standard/57853.html), section 7.22.3).
 
 ## Features
 
@@ -16,8 +17,9 @@ program can replace.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
 - **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
   from one array of a fixed size.
-- **For tests:** a counter says how many blocks are left, and makes a chosen call fail.
-- **Nothing is added to a block.** AddressSanitizer and Valgrind see it as it is, and find a leak, a
+- **For tests:** a counter says how many blocks are left, and makes a chosen call fail. A strict
+  allocator brings mistakes to light that `malloc()` hides.
+- **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and Valgrind see it as it is, and find a leak, a
   block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
 - **No dependencies:** plain C11 and its standard library.
@@ -26,6 +28,7 @@ program can replace.
 
 | Source | What the library takes from it | Where |
 |---|---|---|
+| [ISO/IEC 9899:2011](https://www.iso.org/standard/57853.html), "Programming languages - C", sections 7.22.3.3 to 7.22.3.5 | what `free()`, `malloc()` and `realloc()` may do: a new block holds any bytes, a new size may move it, and a freed one may not be used | `allocator_strict_functions()` |
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
 
 - **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others work out
@@ -275,6 +278,90 @@ Call 2 failed: 0 blocks are left.
 `allocator_counter_fail_from()` makes all later calls fail too, and `allocator_counter_fail_none()`
 ends it.
 
+### A test that finds hidden mistakes
+
+`malloc()` is kind. A block that grows often stays where it is, a freed one often keeps its bytes, and a
+new one is often full of zeros. So a mistake with memory can work for years, and fail on another machine.
+The strict allocator is as unkind as the C standard allows:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_strict.h>
+
+static void show_mistake(const struct allocator_finding *finding, void *context) {
+  FILE *stream = context;
+  const char *what = "a mistake";
+  if (finding->mistake == ALLOCATOR_WRITTEN_BEHIND) {
+    what = "written behind its end";
+  } else if (finding->mistake == ALLOCATOR_BLOCK_LEFT) {
+    what = "never freed";
+  }
+  fprintf(stream, "The block of request %zu, %zu bytes: %s.\n", finding->request_number, finding->size, what);
+}
+
+// The function to test. The first loop goes one step too far, and the names are never freed.
+static void use_two_blocks(void) {
+  int *numbers = allocator_allocate(4, sizeof(int));
+  char **names = allocator_allocate(2, sizeof(char *));
+  if (numbers != NULL) {
+    for (int i = 0; i <= 4; i++) {
+      numbers[i] = i;
+    }
+  }
+  if (names != NULL) {
+    names[0] = "Ada";
+  }
+  allocator_free(numbers);
+}
+
+int main(void) {
+  // NULL: the blocks come from malloc(). A million bytes of freed blocks are kept back.
+  static struct allocator_strict strict;
+  if (allocator_strict_start(&strict, NULL, 1000000, show_mistake, stdout) != 0) {
+    return EXIT_FAILURE;
+  }
+  struct allocator unkind = allocator_strict_functions(&strict);
+  if (allocator_set(&unkind) != 0) {
+    return EXIT_FAILURE;
+  }
+  use_two_blocks();
+  printf("Mistakes: %zu.\n", allocator_strict_finish(&strict));
+  return EXIT_SUCCESS;
+}
+```
+
+It prints, on a 64-bit PC:
+
+```
+The block of request 1, 16 bytes: written behind its end.
+The block of request 2, 16 bytes: never freed.
+Mistakes: 2.
+```
+
+The number of a request is the same in every run of a program with one thread, so a debugger can stop
+there. This is how each mistake shows:
+
+| The mistake | What the strict allocator does | How it shows |
+|---|---|---|
+| a pointer from before a new size | each new size moves the block, also a smaller one | a read gives a wrong value, a write is told |
+| a value that was never set | a new block is filled with `0x7FFA5A5A` | the value is no number as a `float` or a `double`, and 2,147,113,562 as an `int` |
+| a freed block that is read | its bytes are overwritten with `0x7FFDDDDD`, and it is kept back for a while | a wrong value |
+| a freed block that is written | its bytes are checked before it goes back, and at the end | it is told |
+| a write before or behind a block | a guard stands on both sides, 32 bytes each on a PC | it is told, at the next new size, at the free or at the end |
+| a block that is freed twice, or that never was one | it isn't in the table of blocks | it is told, and nothing is freed |
+| a block that is left | the table still has it at the end | it is told |
+
+- **"A wrong value"** means that your test has to notice. The allocator can't see who reads.
+- **To find the place of a write,** call `allocator_strict_check()` between two steps of your program. It
+  looks at every block, and tells what it finds.
+- **Only AddressSanitizer and Valgrind find** a byte that is read behind a block, and a write that goes
+  over the guard into another block. They also name the line of the program. The strict allocator hides
+  other things from them, such as an unset value. So run your tests with it, and also without it under
+  these tools.
+- **It works where they don't exist,** such as on a small device with an arena as its source.
+
 ### A device without `malloc()`
 
 Compile the library with `ALLOCATOR_WITHOUT_MALLOC`. Then it calls no memory function of C, and gives
@@ -381,9 +468,9 @@ gcc -o my_program my_program.c -lallocator
 ## API
 
 Each function is described in its header, [`allocator.h`](include/allocator.h),
-[`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h) or
-[`allocator_arena.h`](include/allocator_arena.h). `struct allocator` stands in
-[`allocator_type.h`](include/allocator_type.h), which three of them include:
+[`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h),
+[`allocator_strict.h`](include/allocator_strict.h) or [`allocator_arena.h`](include/allocator_arena.h).
+`struct allocator` stands in [`allocator_type.h`](include/allocator_type.h), which four of them include:
 
 | Function | What it does |
 |---|---|
@@ -397,6 +484,10 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
 | `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
 | `allocator_counter_fail_none()` | makes no call fail any more |
+| `allocator_strict_start()` | starts a strict allocator in front of another one |
+| `allocator_strict_functions()` | gives the strict allocator as an allocator |
+| `allocator_strict_check()` | looks at every block now, and gives the number of mistakes |
+| `allocator_strict_finish()` | does the same at the end, and tells which blocks are left |
 | `allocator_arena_start()` | starts an arena in an array |
 | `allocator_arena_functions()` | gives the arena as an allocator |
 | `allocator_arena_peak()` | tells how large the array has to be |
