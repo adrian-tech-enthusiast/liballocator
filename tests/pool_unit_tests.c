@@ -207,6 +207,36 @@ static int test_last_block(void) {
 }
 
 /**
+ * Let a block of 20 bytes move to a block of 21. Its place in the pool has 32, so
+ * AddressSanitizer sees when more is copied than the 20 that were asked for.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_smaller_request(void) {
+  _Alignas(16) unsigned char memory[32];
+  struct allocator_pool pool;
+  const struct allocator *plain = plain_allocator();
+  int status = allocator_pool_start(&pool, memory, sizeof(memory), 20, plain);
+  if (status != 0) {
+    return unit_test_report("a block of 20 bytes", 0, "an array of 32 bytes");
+  }
+  struct allocator functions = allocator_pool_functions(&pool);
+  char *text = functions.allocate(20, &pool);
+  if (text == NULL) {
+    return unit_test_report("a block of 20 bytes", 0, "a block");
+  }
+  memcpy(text, "only twenty letters", 20);
+  char *moved = functions.resize(text, 21, &pool);
+  if (moved == NULL) {
+    return unit_test_report("a block of 20 bytes", 0, "a block of 21 bytes from malloc()");
+  }
+  int difference = strcmp(moved, "only twenty letters");
+  functions.release(moved, &pool);
+  return unit_test_report("a block of 20 bytes", difference == 0, "it moves to one of 21 with its bytes");
+}
+
+/**
  * Ask for sizes around the largest one, without a larger allocator.
  *
  * @return int
@@ -358,6 +388,7 @@ int run_pool_unit_tests(void) {
   failure_count += test_blocks();
   failure_count += test_reuse();
   failure_count += test_last_block();
+  failure_count += test_smaller_request();
   failure_count += test_sizes();
   failure_count += test_two_pools(1, "a pool before the larger one");
   failure_count += test_two_pools(0, "a pool behind the larger one");

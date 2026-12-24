@@ -20,6 +20,11 @@
  * The counts, the bytes and the limits are right with several threads. A test that
  * makes a call fail runs on one thread, or another call would be the n-th each
  * time.
+ *
+ * Each call costs some nanoseconds more than without the counter. All threads change
+ * the same counts, so they wait for each other when they allocate many small blocks
+ * at the same time: two threads can then take longer than one. A program that
+ * allocates once for each task, and not for each item, doesn't notice it.
  */
 
 #ifndef ALLOCATOR_COUNTER_H

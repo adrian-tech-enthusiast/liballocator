@@ -14,8 +14,10 @@
  * - **One thread at a time.** Nothing here waits for another thread, as with
  *   allocator_arena.h.
  * - **It can't see a wrong address.** A block that is freed twice is given to two
- *   owners later, and an address inside a block is taken for a block. A strict
- *   allocator in front of the pool finds both mistakes: allocator_strict.h.
+ *   owners later, and an address inside a block is taken for a block. A block from
+ *   elsewhere goes to the larger allocator, and without one the program jumps to
+ *   address 0. A strict allocator in front of the pool finds all three mistakes:
+ *   allocator_strict.h.
  * - **It hides mistakes.** AddressSanitizer and Valgrind see one array. Look for
  *   such mistakes without the pool.
  * - **The rule about types** is broken, as allocator_arena.h explains.
