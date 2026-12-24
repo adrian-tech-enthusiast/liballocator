@@ -44,7 +44,8 @@ int allocator_set(const struct allocator *allocator);
 #ifndef ALLOCATOR_FOR_ANALYZER // For gcc's analyzer, they stand in allocator_analyzer.h.
 
 /**
- * Allocate a block for a number of items.
+ * Allocate a block for a number of items. When this number, or the size of one
+ * item, has several parts itself, allocator_size.h works it out.
  *
  * @param size_t count
  *   The number of items. 0 is refused.
@@ -54,9 +55,9 @@ int allocator_set(const struct allocator *allocator);
  * @return void*
  *   The block, which allocator_free() frees. It is aligned like one of malloc():
  *   for every type that fits into it, except one that asks for more with
- *   _Alignas(). NULL when a number is 0, the items together are larger than a
- *   size_t can say, or there is no memory left. In a build without malloc(), also
- *   when no allocator is set.
+ *   _Alignas(). NULL when a number is 0, the items together take SIZE_MAX bytes
+ *   or more, or there is no memory left. In a build without malloc(), also when
+ *   no allocator is set.
  */
 void *allocator_allocate(size_t count, size_t size);
 

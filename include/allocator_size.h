@@ -1,0 +1,52 @@
+/**
+ * @file allocator_size.h
+ * @brief Work out the size of a block from several parts, without going round.
+ *
+ * A product or a sum that doesn't fit into a size_t goes round to a small number
+ * in C, and the block is then too short. Here it becomes SIZE_MAX, and stays it
+ * in every later step. allocator_allocate() and allocator_resize() refuse this
+ * size, so one look at the end is enough. A program that wants a message of its
+ * own compares the result with SIZE_MAX.
+ *
+ * - **A result of exactly SIZE_MAX** counts as too large, too: no block has so
+ *   many bytes.
+ * - **Don't subtract from a result, or divide it,** before that look: it would no
+ *   longer be SIZE_MAX.
+ *
+ * @see https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments
+ *   The Linux kernel documentation, "open-coded arithmetic in allocator
+ *   arguments": size_mul() and size_add() do the same.
+ */
+#ifndef ALLOCATOR_SIZE_H
+#define ALLOCATOR_SIZE_H
+
+#include <stddef.h>
+
+/**
+ * Multiply two numbers, such as rows and columns.
+ *
+ * @param size_t first
+ *   The first number.
+ * @param size_t second
+ *   The second number.
+ *
+ * @return size_t
+ *   The product, or SIZE_MAX when it doesn't fit. It is 0 when one of the two is
+ *   0, whatever the other one is.
+ */
+size_t allocator_size_multiply(size_t first, size_t second);
+
+/**
+ * Add two numbers, such as the bytes of a header and of what follows it.
+ *
+ * @param size_t first
+ *   The first number.
+ * @param size_t second
+ *   The second number.
+ *
+ * @return size_t
+ *   The sum, or SIZE_MAX when it doesn't fit.
+ */
+size_t allocator_size_add(size_t first, size_t second);
+
+#endif // ALLOCATOR_SIZE_H
