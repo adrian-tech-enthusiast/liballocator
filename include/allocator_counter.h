@@ -1,19 +1,31 @@
 /**
  * @file allocator_counter.h
- * @brief An allocator that counts, and that can make a chosen call fail.
+ * @brief An allocator that counts, makes a chosen call fail, and sets limits.
  *
  * It stands before another allocator, its source, and hands each call on. So a
  * test sees whether a block is left, and what a program does when there is no
  * memory. A block is the source's own: nothing is added, and Valgrind sees which
  * bytes nobody set.
  *
- * The counts are right with several threads. A test that makes a call fail runs
- * on one thread, or another call would be the n-th each time.
+ * A counter that measures also knows the bytes in use, and the most at any time.
+ * It keeps the size of each block in a table beside the blocks, so it needs some
+ * memory of its source, and takes a little longer for each call.
+ *
+ * - **The numbers are those of the requests.** What the source needs for itself isn't
+ *   in them: the bytes that malloc() puts before a block, or the old block beside
+ *   the new one while a new size moves it. The table isn't in them either.
+ * - **The limits** are for a finished program too, not only for its tests: it can
+ *   refuse a request cleanly before the system has no memory left.
+ *
+ * The counts, the bytes and the limits are right with several threads. A test that
+ * makes a call fail runs on one thread, or another call would be the n-th each
+ * time.
  */
 
 #ifndef ALLOCATOR_COUNTER_H
 #define ALLOCATOR_COUNTER_H
 
+#include "allocator_block_table.h"
 #include "allocator_type.h"
 #include <stdatomic.h>
 #include <stddef.h>
@@ -58,6 +70,56 @@ struct allocator_counter {
    * @var atomic_size_t last_failure.
    */
   atomic_size_t last_failure;
+
+  /**
+   * The largest block that is given, in bytes.
+   *
+   * @var atomic_size_t block_limit.
+   */
+  atomic_size_t block_limit;
+
+  /**
+   * 1 when the counter knows the size of each block; otherwise 0, and the fields
+   * below stay as they are.
+   *
+   * @var int is_measuring.
+   */
+  int is_measuring;
+
+  /**
+   * The size of each block. Its lock guards the fields below, too.
+   *
+   * @var struct allocator_block_table table.
+   */
+  struct allocator_block_table table;
+
+  /**
+   * The most bytes that may be in use at the same time.
+   *
+   * @var size_t total_limit.
+   */
+  size_t total_limit;
+
+  /**
+   * The bytes in use, and those that the source is asked for at this moment.
+   *
+   * @var size_t claimed_bytes.
+   */
+  size_t claimed_bytes;
+
+  /**
+   * The bytes in use.
+   *
+   * @var atomic_size_t bytes.
+   */
+  atomic_size_t bytes;
+
+  /**
+   * The most bytes that were in use at any time.
+   *
+   * @var atomic_size_t peak.
+   */
+  atomic_size_t peak;
 };
 
 /**
@@ -73,6 +135,20 @@ struct allocator_counter {
  *   function, or when it is NULL in a build without malloc().
  */
 int allocator_counter_start(struct allocator_counter *counter, const struct allocator *source);
+
+/**
+ * Start a counter as allocator_counter_start() does, and let it know the size of
+ * each block. A block that it didn't give itself isn't measured.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param const struct allocator *source
+ *   Where the blocks come from, which is copied. NULL stands for malloc().
+ *
+ * @return int
+ *   0 when it is started; 1 in the cases of allocator_counter_start().
+ */
+int allocator_counter_start_measuring(struct allocator_counter *counter, const struct allocator *source);
 
 /**
  * Give what allocator_set() needs to put a counter in place.
@@ -109,6 +185,57 @@ size_t allocator_counter_blocks(const struct allocator_counter *counter);
  *   The number of calls.
  */
 size_t allocator_counter_calls(const struct allocator_counter *counter);
+
+/**
+ * Give the number of bytes in use, as the program asked for them.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter.
+ *
+ * @return size_t
+ *   The number of bytes; 0 when the counter doesn't measure.
+ */
+size_t allocator_counter_bytes(const struct allocator_counter *counter);
+
+/**
+ * Give the peak: the most bytes that were in use at the same time since the start.
+ * A program that does the same again works with this number as its limit.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter.
+ *
+ * @return size_t
+ *   The number of bytes; 0 when the counter doesn't measure.
+ */
+size_t allocator_counter_peak(const struct allocator_counter *counter);
+
+/**
+ * Let a request fail from now on when it would take the bytes in use above a limit,
+ * as on a machine with that much memory. A block that gets smaller is never refused
+ * for it, also when more is in use already.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, which measures.
+ * @param size_t size
+ *   The limit in bytes. SIZE_MAX is no limit.
+ *
+ * @return int
+ *   0 when the limit is set. 1 when the counter doesn't measure, and then nothing
+ *   changes.
+ */
+int allocator_counter_limit_total(struct allocator_counter *counter, size_t size);
+
+/**
+ * Let a request for a larger block fail from now on, and give the smaller ones. So a
+ * test sees what a program does when there is enough memory, but only in small
+ * pieces. A counter that doesn't measure can do this too.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param size_t size
+ *   The size of the largest block that is given, in bytes. SIZE_MAX is no limit.
+ */
+void allocator_counter_limit_block(struct allocator_counter *counter, size_t size);
 
 /**
  * Make one later call fail, as if there were no memory left. It takes the place

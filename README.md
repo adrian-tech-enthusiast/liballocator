@@ -19,8 +19,10 @@ program can replace. It stands before the memory functions of C
   from one array of a fixed size.
 - **For tests:** a counter says how many blocks are left, and makes a chosen call fail. A strict
   allocator brings mistakes to light that `malloc()` hides.
-- **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and Valgrind see it as it is, and find a leak, a
-  block that is freed twice, or one byte too many.
+- **The worst case is known before the start:** the counter measures the most bytes that a program has in
+  use at the same time, and can set a limit for them.
+- **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and Valgrind
+  see it as it is, and find a leak, a block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
 - **No dependencies:** plain C11 and its standard library.
 
@@ -278,6 +280,99 @@ Call 2 failed: 0 blocks are left.
 `allocator_counter_fail_from()` makes all later calls fail too, and `allocator_counter_fail_none()`
 ends it.
 
+### How much memory does a program need at most?
+
+Start the counter with `allocator_counter_start_measuring()`, and run the largest job that you plan for.
+`allocator_counter_peak()` then gives the most bytes that were in use at the same time. With that number
+as the limit, the same job works, and a larger one is refused cleanly:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_counter.h>
+
+// The job: a text grows, and a copy of its first half is made beside it.
+static int copy_half(size_t length) {
+  char *text = allocator_allocate(length / 2, 1);
+  if (text == NULL) {
+    return 1;
+  }
+  char *longer_text = allocator_resize(text, length, 1);
+  if (longer_text == NULL) {
+    allocator_free(text);
+    return 1;
+  }
+  char *copy = allocator_allocate(length / 2, 1);
+  if (copy == NULL) {
+    allocator_free(longer_text);
+    return 1;
+  }
+  allocator_free(copy);
+  allocator_free(longer_text);
+  return 0;
+}
+
+int main(void) {
+  struct allocator_counter counter;
+  if (allocator_counter_start_measuring(&counter, NULL) != 0) {
+    return EXIT_FAILURE;
+  }
+  struct allocator measuring = allocator_counter_functions(&counter);
+  if (allocator_set(&measuring) != 0) {
+    return EXIT_FAILURE;
+  }
+
+  // The largest job that is planned for.
+  if (copy_half(1000) != 0) {
+    return EXIT_FAILURE;
+  }
+  size_t peak = allocator_counter_peak(&counter);
+  printf("It needs %zu bytes at most.\n", peak);
+
+  if (allocator_counter_limit_total(&counter, peak) != 0) {
+    return EXIT_FAILURE;
+  }
+  int same_status = copy_half(1000);
+  int larger_status = copy_half(1002);
+  printf("With that limit: the same job gives %d, and a larger one %d.\n", same_status, larger_status);
+  printf("%zu bytes are left.\n", allocator_counter_bytes(&counter));
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+It needs 1500 bytes at most.
+With that limit: the same job gives 0, and a larger one 1.
+0 bytes are left.
+```
+
+- **For the finished program too:** a server with a limit refuses one request, and goes on with the
+  others. Without one, the system may end the whole process when no memory is left.
+- **The peak counts what the program asks for.** `malloc()` needs some more: a few bytes for each block,
+  and the old block beside the new one while it moves a block to its new size. For an array of a fixed
+  size, `allocator_arena_peak()` gives the number with all of that.
+- **Memory in small pieces:** after a long time, a device can have enough free memory in total, but no
+  large piece. `allocator_counter_limit_block()` brings that up in a test. It refuses each block above a
+  size, and gives the smaller ones.
+- **It costs time:** the counter keeps the size of each block in a table. `allocator_counter_start()`
+  starts it without one, and then it knows no bytes.
+
+### A program that asks for no memory after its start
+
+A device that runs for years often takes all its memory at the start, so that it can't run out later. Two
+lines after the start prove that a program does:
+
+```c
+size_t calls_at_start = allocator_counter_calls(&counter);
+allocator_counter_fail_from(&counter, 1);
+```
+
+From here on every request fails, and each one is counted. At the end, `allocator_counter_calls()` has to
+give the same number as `calls_at_start`.
+
 ### A test that finds hidden mistakes
 
 `malloc()` is kind. A block that grows often stays where it is, a freed one often keeps its bytes, and a
@@ -350,7 +445,8 @@ there. This is how each mistake shows:
 | a freed block that is read | its bytes are overwritten with `0x7FFDDDDD`, and it is kept back for a while | a wrong value |
 | a freed block that is written | its bytes are checked before it goes back, and at the end | it is told |
 | a write before or behind a block | a guard stands on both sides, 32 bytes each on a PC | it is told, at the next new size, at the free or at the end |
-| a block that is freed twice, or that never was one | it isn't in the table of blocks | it is told, and nothing is freed |
+| a block that is freed twice | while it is kept back, the table has it marked as freed; later it isn't there any more | it is told, and nothing is freed |
+| an address that never was a block | it isn't in the table of blocks | it is told, and nothing is freed |
 | a block that is left | the table still has it at the end | it is told |
 
 - **"A wrong value"** means that your test has to notice. The allocator can't see who reads.
@@ -484,6 +580,10 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
 | `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
 | `allocator_counter_fail_none()` | makes no call fail any more |
+| `allocator_counter_start_measuring()` | starts a counter that knows the size of each block |
+| `allocator_counter_bytes()`, `allocator_counter_peak()` | give the bytes in use, and the most at any time |
+| `allocator_counter_limit_total()` | sets how many bytes may be in use |
+| `allocator_counter_limit_block()` | sets how large one block may be |
 | `allocator_strict_start()` | starts a strict allocator in front of another one |
 | `allocator_strict_functions()` | gives the strict allocator as an allocator |
 | `allocator_strict_check()` | looks at every block now, and gives the number of mistakes |

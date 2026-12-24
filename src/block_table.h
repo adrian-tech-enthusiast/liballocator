@@ -54,8 +54,9 @@ struct allocator_block_record {
 void allocator_block_table_start(struct allocator_block_table *table);
 
 /**
- * Wait until no other thread has the lock, and take it. It is held for a few
- * steps only, and never while an allocator or the program is called.
+ * Wait until no other thread has the lock, and take it. It is never held while an
+ * allocator or the program is called. Most of the time it is held for a few steps
+ * only; when the table grows, all records move while it is held.
  *
  * @param struct allocator_block_table *table
  *   The table.
