@@ -1,0 +1,106 @@
+#include <string.h>
+#include "busy_source.h"
+
+/**
+ * Let the other thread ask for its blocks, once.
+ *
+ * @param struct busy_source *busy
+ *   The source.
+ */
+static void let_other_thread_work(struct busy_source *busy) {
+  size_t asked_count = busy->asked_count;
+  busy->asked_count = 0;
+  for (size_t i = 0; i < asked_count; i++) {
+    busy->blocks[i] = busy->front.allocate(busy->asked_size, busy->front.context);
+    busy->last_address = (uintptr_t)busy->blocks[i];
+    if (busy->is_giving_back == 1 && busy->blocks[i] != NULL) {
+      busy->front.release(busy->blocks[i], busy->front.context);
+      busy->blocks[i] = NULL;
+    }
+  }
+}
+
+/**
+ * Allocate a block after the other thread's work.
+ *
+ * @param size_t size
+ *   The size in bytes.
+ * @param void *context
+ *   The struct busy_source.
+ *
+ * @return void*
+ *   The block, or NULL.
+ */
+static void *allocate_busily(size_t size, void *context) {
+  struct busy_source *busy = context;
+  let_other_thread_work(busy);
+  return busy->source.allocate(size, busy->source.context);
+}
+
+/**
+ * Give a block another size. The other thread works at the moment when the old block
+ * is freed, and before anybody knows that.
+ *
+ * @param void *block
+ *   The block, whose bytes are lost.
+ * @param size_t size
+ *   The new size in bytes.
+ * @param void *context
+ *   The struct busy_source.
+ *
+ * @return void*
+ *   The new block, or NULL.
+ */
+static void *resize_busily(void *block, size_t size, void *context) {
+  struct busy_source *busy = context;
+  if (busy->is_refusing == 1) {
+    busy->is_refusing = 0;
+    let_other_thread_work(busy);
+    return NULL;
+  }
+  void *new_block = busy->source.allocate(size, busy->source.context);
+  if (new_block != NULL) {
+    busy->source.release(block, busy->source.context);
+    let_other_thread_work(busy);
+  }
+  return new_block;
+}
+
+/**
+ * Free a block. The other thread works before that or after it, but in both cases
+ * before anybody knows that the block is free.
+ *
+ * @param void *block
+ *   The block.
+ * @param void *context
+ *   The struct busy_source.
+ */
+static void free_busily(void *block, void *context) {
+  struct busy_source *busy = context;
+  if (busy->is_late == 0) {
+    let_other_thread_work(busy);
+  }
+  busy->source.release(block, busy->source.context);
+  let_other_thread_work(busy);
+}
+
+/** {@inheritdoc} */
+struct allocator start_busy_source(struct busy_source *busy, const struct allocator *source) {
+  memset(busy, 0, sizeof(*busy));
+  busy->source = *source;
+  struct allocator functions = {allocate_busily, resize_busily, free_busily, busy};
+  return functions;
+}
+
+/** {@inheritdoc} */
+size_t free_busy_blocks(struct busy_source *busy) {
+  size_t freed_count = 0;
+  for (size_t i = 0; i < BUSY_BLOCK_COUNT; i++) {
+    if (busy->blocks[i] != NULL) {
+      busy->front.release(busy->blocks[i], busy->front.context);
+      busy->blocks[i] = NULL;
+      freed_count++;
+    }
+  }
+  return freed_count;
+}

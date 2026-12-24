@@ -76,7 +76,7 @@ static int test_all(unsigned char *memory, unsigned char *counted_memory) {
   start_failures += allocator_arena_start(&arena, memory, ARENA_SIZE);
   start_failures += allocator_arena_start(&counted_arena, counted_memory, ARENA_SIZE);
   struct allocator counted_functions = allocator_arena_functions(&counted_arena);
-  start_failures += allocator_counter_start(&arena_counter, &counted_functions);
+  start_failures += allocator_counter_start_measuring(&arena_counter, &counted_functions);
   if (start_failures > 0) {
     return unit_test_report("the allocators", 0, "all of them start");
   }
@@ -87,15 +87,16 @@ static int test_all(unsigned char *memory, unsigned char *counted_memory) {
   int failure_count = test_allocator(plain, "malloc()");
   failure_count += test_allocator(&counter_functions, "the counter");
   failure_count += test_allocator(&arena_functions, "the arena");
-  failure_count += test_allocator(&arena_counter_functions, "a counter on an arena");
+  failure_count += test_allocator(&arena_counter_functions, "a counter on an arena, which measures");
 
   // Everything was freed, so each arena is one free piece again.
   size_t block_count = allocator_counter_blocks(&counter);
   size_t arena_block_count = allocator_counter_blocks(&arena_counter);
+  size_t arena_bytes = allocator_counter_bytes(&arena_counter);
   void *largest = arena_functions.allocate(ARENA_SIZE - 16, &arena);
   void *counted_largest = counted_functions.allocate(ARENA_SIZE - 16, &counted_arena);
   failure_count += unit_test_report("the counter", block_count == 0, "no block is left");
-  failure_count += unit_test_report("a counter on an arena", arena_block_count == 0, "no block is left");
+  failure_count += unit_test_report("a counter on an arena", arena_block_count == 0 && arena_bytes == 0, "no block and no byte is left");
   failure_count += unit_test_report("the arena", largest != NULL, "one block fills it at the end");
   failure_count += unit_test_report("the arena behind the counter", counted_largest != NULL, "one block fills it at the end");
   return failure_count;

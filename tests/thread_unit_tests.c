@@ -24,7 +24,7 @@ static int test_counter(void) {
   struct allocator_counter counter;
   struct allocator_counter expected_counter;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_counter_start(&counter, plain);
+  int start_failures = allocator_counter_start_measuring(&counter, plain);
   start_failures += allocator_counter_start(&expected_counter, plain);
   if (start_failures > 0) {
     return unit_test_report("the counter", 0, "two of them start");
@@ -40,9 +40,10 @@ static int test_counter(void) {
   size_t call_count = allocator_counter_calls(&counter);
   size_t expected_call_count = allocator_counter_calls(&expected_counter);
   size_t block_count = allocator_counter_blocks(&counter);
+  size_t bytes = allocator_counter_bytes(&counter);
   int failure_count = unit_test_report("the counter", wrong_count == 0, "eight threads at once lose no byte");
   failure_count += unit_test_report("the counter", call_count == expected_call_count, "it counts every call of eight threads");
-  failure_count += unit_test_report("the counter", block_count == 0, "no block of eight threads is left");
+  failure_count += unit_test_report("the counter", block_count == 0 && bytes == 0, "no block of eight threads is left, and no byte");
   return failure_count;
 }
 

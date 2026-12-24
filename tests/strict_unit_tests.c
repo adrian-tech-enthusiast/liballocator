@@ -423,6 +423,29 @@ static int test_same_address(void) {
 }
 
 /**
+ * Write behind a block that is never freed. Nobody looks at it again but the end.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_damaged_block_left(void) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
+  unsigned char *block = setup.functions.allocate(10, setup.functions.context);
+  if (block == NULL) {
+    return failure_count + 1;
+  }
+  block[10] ^= 1;
+  allocator_strict_finish(&setup.strict);
+  size_t behind_count = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND];
+  size_t left_count = setup.finding_counts[ALLOCATOR_BLOCK_LEFT];
+  failure_count += unit_test_report("a damaged block that is left", behind_count == 1 && left_count == 1, "both mistakes are told at the end");
+  setup.functions.release(block, setup.functions.context);
+  failure_count += finish_setup(&setup, 2, "a damaged block that is left");
+  return failure_count;
+}
+
+/**
  * Make a mistake without a function that is told.
  *
  * @return int
@@ -455,6 +478,7 @@ int run_strict_unit_tests(void) {
   failure_count += test_largest_sizes();
   failure_count += test_free_during_free();
   failure_count += test_same_address();
+  failure_count += test_damaged_block_left();
   failure_count += test_without_report();
   if (failure_count > 0) {
     return EXIT_FAILURE;
