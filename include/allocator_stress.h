@@ -48,33 +48,6 @@
 #include <stdint.h>
 
 /**
- * What a job says about itself.
- */
-enum allocator_job_result {
-
-  /**
-   * It did its work, and its result is right.
-   */
-  ALLOCATOR_JOB_DONE = 0,
-
-  /**
-   * It noticed that there was no memory, and freed what it had.
-   */
-  ALLOCATOR_JOB_FAILED = 1,
-
-  /**
-   * Its result is wrong.
-   */
-  ALLOCATOR_JOB_WRONG = 2
-};
-
-/**
- * A job: it asks for memory, frees all of it, and compares its result with the right
- * one. It does the same in each call.
- */
-typedef enum allocator_job_result (*allocator_job)(void *context);
-
-/**
  * What fails in a round.
  */
 enum allocator_round_kind {

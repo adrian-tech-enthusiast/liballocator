@@ -1,6 +1,6 @@
 /**
  * @file allocator_type.h
- * @brief The type of an allocator, without the functions of allocator.h.
+ * @brief The types that several headers share: an allocator, and a job of a test.
  *
  * The other headers include this one, and a program needs none of its own. The
  * counter and the arena leave allocator.h to the program, because for gcc's
@@ -54,5 +54,33 @@ struct allocator {
    */
   void *context;
 };
+
+/**
+ * What a job says about itself.
+ */
+enum allocator_job_result {
+
+  /**
+   * It did its work, and its result is right.
+   */
+  ALLOCATOR_JOB_DONE = 0,
+
+  /**
+   * It noticed that there was no memory, and freed what it had.
+   */
+  ALLOCATOR_JOB_FAILED = 1,
+
+  /**
+   * Its result is wrong.
+   */
+  ALLOCATOR_JOB_WRONG = 2
+};
+
+/**
+ * A job, for allocator_counter_fail_each() and allocator_stress_run(): it asks for
+ * memory, frees all of it, and compares its result with the right one. It does the
+ * same in each call.
+ */
+typedef enum allocator_job_result (*allocator_job)(void *context);
 
 #endif // ALLOCATOR_TYPE_H

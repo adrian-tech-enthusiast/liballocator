@@ -18,7 +18,7 @@
  *   refuse a request cleanly before the system has no memory left.
  *
  * The counts, the bytes and the limits are right with several threads. A test that
- * makes a call fail runs on one thread, or another call would be the n-th each
+ * makes a chosen call fail runs on one thread, or another call would be the n-th each
  * time.
  *
  * Each call costs some nanoseconds more than without the counter. All threads change
@@ -125,6 +125,35 @@ struct allocator_counter {
    * @var atomic_size_t peak.
    */
   atomic_size_t peak;
+};
+
+/**
+ * What allocator_counter_fail_each() has seen.
+ */
+struct allocator_counter_report {
+
+  /**
+   * How many requests failed, each one in a round of its own. When it is 0, the job
+   * asked this counter for nothing.
+   *
+   * @var size_t failed_count.
+   */
+  size_t failed_count;
+
+  /**
+   * How many rounds ended in the wrong way. 0 is what a test wants.
+   *
+   * @var size_t wrong_count.
+   */
+  size_t wrong_count;
+
+  /**
+   * The first of these rounds, or 0. In round n, the job's n-th request fails, so
+   * allocator_counter_fail_once() with this number brings it back.
+   *
+   * @var size_t first_wrong.
+   */
+  size_t first_wrong;
 };
 
 /**
@@ -264,6 +293,37 @@ void allocator_counter_fail_once(struct allocator_counter *counter, size_t call_
  *   fails.
  */
 void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_number);
+
+/**
+ * Run a job again and again, and let each of its requests for memory fail in turn: the
+ * first one in round 1, the second one in round 2, and so on. In the last round, the
+ * job asks for less often than that, so it has all its memory. This ends also when the
+ * job never succeeds.
+ *
+ * A round is wrong
+ * - when a request failed, and the job gives something else than ALLOCATOR_JOB_FAILED;
+ * - when none failed, and the job gives something else than ALLOCATOR_JOB_DONE;
+ * - when a block is left that wasn't there before the round.
+ *
+ * Afterwards no call fails any more, also when one was to fail before. The job may use
+ * several threads, but no other thread may use the counter during the run.
+ * allocator_stress_run() tries more ways to fail, and takes longer.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, from which the job gets its memory.
+ * @param allocator_job job
+ *   The job.
+ * @param void *context
+ *   Handed to it as it is.
+ * @param size_t most_rounds
+ *   The most rounds, above the number of requests that the job makes. It ends a job that
+ *   asks more often each time. A run that needs more has one wrong round more, because
+ *   the job never had all its memory.
+ *
+ * @return struct allocator_counter_report
+ *   What it has seen. Without a counter or a job nothing runs, and `wrong_count` is 1.
+ */
+struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job job, void *context, size_t most_rounds);
 
 /**
  * Make no call fail any more.
