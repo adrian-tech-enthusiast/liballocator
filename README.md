@@ -19,9 +19,9 @@ program can replace. It stands before the memory functions of C
   from one array of a fixed size.
 - **A pool** gives and frees blocks of one size in the same few steps, however many there are. Several
   pools behind each other serve several sizes.
-- **For tests:** a counter says how many blocks are left, and makes a chosen call fail. A strict
-  allocator brings mistakes to light that `malloc()` hides, and one call runs a job under every way that
-  memory can fail.
+- **For tests:** a counter says how many blocks are left, makes a chosen call fail, or lets each one fail in
+  turn. A strict allocator brings mistakes to light that `malloc()` hides, and one call runs a job under
+  every way that memory can fail.
 - **The worst case is known before the start:** the counter measures the most bytes that a program has in
   use at the same time, and can set a limit for them.
 - **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and Valgrind
@@ -54,14 +54,14 @@ You need a C compiler, such as `gcc` or `clang`.
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
-version 1.3.0:
+version 1.4.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v1.3.0
+   VERSION=v1.4.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
-   for header in allocator allocator_type allocator_size allocator_block_table allocator_counter allocator_strict allocator_stress allocator_arena allocator_analyzer; do
+   for header in allocator allocator_type allocator_size allocator_block_table allocator_counter allocator_strict allocator_stress allocator_arena allocator_pool allocator_analyzer; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -230,7 +230,7 @@ free
 ### A test for "no memory left"
 
 `malloc()` almost never fails, so what a program does then is rarely tested. With the counter, a test
-makes each call fail in turn, and sees whether a block is left:
+makes each request fail in turn, and sees whether the program notices it and leaves no block:
 
 ```c
 #include <stdio.h>
@@ -254,6 +254,13 @@ static int use_two_blocks(void) {
   return 0;
 }
 
+// The job of the test: it calls the function, and says how that ended.
+static enum allocator_job_result try_two_blocks(void *context) {
+  (void)context;
+  int status = use_two_blocks();
+  return status == 0 ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_FAILED;
+}
+
 int main(void) {
   // NULL: the blocks come from malloc().
   struct allocator_counter counter;
@@ -265,27 +272,27 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  // The first call fails, then the second one, and so on, until none is left to fail.
-  size_t failing_call = 1;
-  allocator_counter_fail_once(&counter, failing_call);
-  while (use_two_blocks() != 0) {
-    printf("Call %zu failed: %zu blocks are left.\n", failing_call, allocator_counter_blocks(&counter));
-    failing_call++;
-    allocator_counter_fail_once(&counter, failing_call);
-  }
-  return EXIT_SUCCESS;
+  // One request fails in each round, and none in the last one. 100 rounds are the limit.
+  struct allocator_counter_report report = allocator_counter_fail_each(&counter, try_two_blocks, NULL, 100);
+  printf("%zu requests failed in turn, and %zu rounds were wrong.\n", report.failed_count, report.wrong_count);
+  return report.wrong_count == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
 
 It prints:
 
 ```
-Call 1 failed: 0 blocks are left.
-Call 2 failed: 0 blocks are left.
+2 requests failed in turn, and 0 rounds were wrong.
 ```
 
-`allocator_counter_fail_from()` makes all later calls fail too, and `allocator_counter_fail_none()`
-ends it.
+- **A round is wrong** when a request failed and the job doesn't say so, when none failed and the job isn't
+  done, or when a block is left. `first_wrong` has the number of the first one.
+- **The job can look at more,** such as the message of the program or its files. It gives
+  `ALLOCATOR_JOB_WRONG` when something isn't right.
+- **It always ends,** also when the job never succeeds, or asks for more memory each time.
+- **To let one request fail alone,** there is `allocator_counter_fail_once()`.
+  `allocator_counter_fail_from()` makes all later ones fail too, and `allocator_counter_fail_none()` ends
+  both.
 
 ### How much memory does a program need at most?
 
@@ -746,7 +753,8 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 [`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h),
 [`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h),
 [`allocator_arena.h`](include/allocator_arena.h) or [`allocator_pool.h`](include/allocator_pool.h).
-`struct allocator` stands in [`allocator_type.h`](include/allocator_type.h), which six of them include:
+`struct allocator` and the type of a job stand in [`allocator_type.h`](include/allocator_type.h), which six
+of them include:
 
 | Function | What it does |
 |---|---|
@@ -761,6 +769,7 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
 | `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
 | `allocator_counter_fail_none()` | makes no call fail any more |
+| `allocator_counter_fail_each()` | runs a job again and again, and lets each of its requests fail in turn |
 | `allocator_counter_start_measuring()` | starts a counter that knows the size of each block |
 | `allocator_counter_bytes()`, `allocator_counter_peak()` | give the bytes in use, and the most at any time |
 | `allocator_counter_limit_total()` | sets how many bytes may be in use |

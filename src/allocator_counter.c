@@ -382,6 +382,81 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
   set_failures(counter, call_number, 1);
 }
 
+/**
+ * Run one round of allocator_counter_fail_each(), and look how it ended.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param allocator_job job
+ *   The job.
+ * @param void *context
+ *   What the job gets.
+ * @param size_t round
+ *   The round, which is also the request that has to fail.
+ * @param int *has_failed
+ *   Receives 1 when the job made that request; otherwise 0.
+ *
+ * @return int
+ *   1 when the round ended as it must; otherwise 0.
+ */
+static int play_round(struct allocator_counter *counter, allocator_job job, void *context, size_t round, int *has_failed) {
+  size_t calls_before = allocator_counter_calls(counter);
+  size_t blocks_before = allocator_counter_blocks(counter);
+  allocator_counter_fail_once(counter, round);
+  enum allocator_job_result result = job(context);
+  size_t call_count = allocator_counter_calls(counter) - calls_before;
+  size_t blocks_after = allocator_counter_blocks(counter);
+  enum allocator_job_result expected = ALLOCATOR_JOB_DONE;
+  *has_failed = call_count >= round;
+  if (*has_failed == 1) {
+    expected = ALLOCATOR_JOB_FAILED;
+  }
+  return result == expected && blocks_after <= blocks_before;
+}
+
+/**
+ * Note a round that ended in the wrong way.
+ *
+ * @param struct allocator_counter_report *report
+ *   The report.
+ * @param size_t round
+ *   The round.
+ */
+static void note_wrong_round(struct allocator_counter_report *report, size_t round) {
+  report->wrong_count++;
+  if (report->first_wrong == 0) {
+    report->first_wrong = round;
+  }
+}
+
+/** {@inheritdoc} */
+struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job job, void *context, size_t most_rounds) {
+  struct allocator_counter_report report = {0, 0, 0};
+  if (counter == NULL || job == NULL) {
+    report.wrong_count = 1;
+    return report;
+  }
+  size_t round = 1;
+  int has_failed = 1;
+  while (has_failed == 1 && round <= most_rounds) {
+    int is_right = play_round(counter, job, context, round, &has_failed);
+    if (is_right == 0) {
+      note_wrong_round(&report, round);
+    }
+    if (has_failed == 1) {
+      report.failed_count++;
+      round++;
+    }
+  }
+  allocator_counter_fail_none(counter);
+
+  // The limit came first, so the job never had all its memory.
+  if (has_failed == 1) {
+    note_wrong_round(&report, round);
+  }
+  return report;
+}
+
 /** {@inheritdoc} */
 void allocator_counter_fail_none(struct allocator_counter *counter) {
   atomic_store(&counter->last_failure, 0);
