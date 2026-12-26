@@ -410,7 +410,8 @@ enum allocator_job_result allocator_stress_play(struct allocator_stress *stress,
   enum allocator_job_result result = job(context);
   stress->is_running = 0;
 
-  allocator_strict_finish(&stress->strict);
+  // Its return is a count; what the round is judged by is the finding it reports, in stress->finding.
+  (void)allocator_strict_finish(&stress->strict);
   find_left_block(stress);
   return result;
 }

@@ -411,7 +411,8 @@ size_t allocator_strict_check(struct allocator_strict *strict) {
 
 /** {@inheritdoc} */
 size_t allocator_strict_finish(struct allocator_strict *strict) {
-  allocator_strict_check(strict);
+  // Its return is the count in strict->mistake_count, which this function reads again below.
+  (void)allocator_strict_check(strict);
   give_back_oldest(strict, 0);
 
   // What is left now was never freed.
