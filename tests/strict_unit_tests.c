@@ -79,6 +79,13 @@ struct strict_setup {
   size_t last_request_number;
 
   /**
+   * The mistake of the last finding.
+   *
+   * @var enum allocator_mistake last_mistake.
+   */
+  enum allocator_mistake last_mistake;
+
+  /**
    * A block that is freed once more while a mistake is told, or NULL.
    *
    * @var void *block_to_free.
@@ -99,6 +106,7 @@ static void count_finding(const struct allocator_finding *finding, void *context
   struct strict_setup *setup = context;
   setup->finding_counts[finding->mistake]++;
   setup->last_request_number = finding->request_number;
+  setup->last_mistake = finding->mistake;
   void *block = setup->block_to_free;
   if (block != NULL) {
     setup->block_to_free = NULL;
@@ -168,6 +176,7 @@ static const struct kept_case kept_cases[] = {
 static int start_setup(struct strict_setup *setup, size_t kept_size) {
   memset(setup->finding_counts, 0, sizeof(setup->finding_counts));
   setup->last_request_number = 0;
+  setup->last_mistake = ALLOCATOR_NO_MISTAKE;
   setup->block_to_free = NULL;
   struct allocator counting;
   int counter_status = start_plain_counter(&setup->counter, &counting);
@@ -265,6 +274,29 @@ static int test_near_bytes(void) {
   failure_count += unit_test_report("a byte near a block", wrong_count == 0 && is_right_kind, "each one is told once");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2 * NEAR_BYTES, "nothing near a block is told a second time");
+  return failure_count;
+}
+
+/**
+ * Write on both sides of a block, and look for both mistakes at once.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_both_sides(void) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
+  unsigned char *block = setup.functions.allocate(13, setup.functions.context);
+  if (block == NULL) {
+    return failure_count + unit_test_report("a write on both sides of a block", 0, "there is a block");
+  }
+  unsigned char *before = block - 1;
+  before[0] ^= 1;
+  block[13] ^= 1;
+  size_t mistake_count = allocator_strict_check(&setup.strict);
+  failure_count += unit_test_report("a write on both sides of a block", mistake_count == 2 && setup.last_mistake == ALLOCATOR_WRITTEN_BEHIND, "the one before it is told first");
+  setup.functions.release(block, setup.functions.context);
+  failure_count += finish_setup(&setup, 2, "a write on both sides of a block is told once");
   return failure_count;
 }
 
@@ -716,6 +748,7 @@ int run_strict_unit_tests(void) {
   }
   int failure_count = test_start();
   failure_count += test_near_bytes();
+  failure_count += test_both_sides();
   failure_count += test_freed_bytes();
   failure_count += test_kept_blocks();
   failure_count += test_no_memory(allocator_counter_fail_once, "one request fails");
