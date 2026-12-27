@@ -1,3 +1,8 @@
+/**
+ * @file double_free.c
+ * @brief A planted mistake: a block is freed twice.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 

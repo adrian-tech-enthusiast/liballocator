@@ -1,3 +1,8 @@
+/**
+ * @file counter_unit_tests.c
+ * @brief The tests of what the counter counts, and which calls it makes fail.
+ */
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

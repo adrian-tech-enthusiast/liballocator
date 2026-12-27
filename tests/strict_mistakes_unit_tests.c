@@ -1,3 +1,8 @@
+/**
+ * @file strict_mistakes_unit_tests.c
+ * @brief The tests of every mistake that the strict allocator finds.
+ */
+
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>

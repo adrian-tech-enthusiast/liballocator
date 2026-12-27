@@ -1,11 +1,11 @@
-#ifndef MARKED_BLOCK_H
-#define MARKED_BLOCK_H
-
 /**
  * @file marked_block.h
  * @brief A block whose bytes all hold the same value, so that a test sees each one that
  *   gets lost.
  */
+
+#ifndef MARKED_BLOCK_H
+#define MARKED_BLOCK_H
 
 #include <stddef.h>
 

@@ -1,3 +1,8 @@
+/**
+ * @file locked_arena.h
+ * @brief An arena with a lock around it, for a program with several threads.
+ */
+
 #ifndef LOCKED_ARENA_H
 #define LOCKED_ARENA_H
 

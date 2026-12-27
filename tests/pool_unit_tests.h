@@ -1,3 +1,8 @@
+/**
+ * @file pool_unit_tests.h
+ * @brief The tests of the pool.
+ */
+
 #ifndef POOL_UNIT_TESTS_H
 #define POOL_UNIT_TESTS_H
 

@@ -1,3 +1,8 @@
+/**
+ * @file stress_unit_tests.c
+ * @brief The tests of the stress allocator.
+ */
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

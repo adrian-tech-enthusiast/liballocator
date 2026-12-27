@@ -1,3 +1,8 @@
+/**
+ * @file strict_mistakes_unit_tests.h
+ * @brief The tests of every mistake that the strict allocator finds.
+ */
+
 #ifndef STRICT_MISTAKES_UNIT_TESTS_H
 #define STRICT_MISTAKES_UNIT_TESTS_H
 

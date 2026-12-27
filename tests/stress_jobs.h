@@ -1,3 +1,8 @@
+/**
+ * @file stress_jobs.h
+ * @brief Right and wrong jobs for the stress allocator.
+ */
+
 #ifndef STRESS_JOBS_H
 #define STRESS_JOBS_H
 

@@ -1,3 +1,8 @@
+/**
+ * @file size_unit_tests.c
+ * @brief The tests of sizes that are multiplied and added.
+ */
+
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -206,8 +211,5 @@ static int test_powers(void) {
 int run_size_unit_tests(void) {
   int failure_count = test_edges();
   failure_count += test_powers();
-  if (failure_count > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

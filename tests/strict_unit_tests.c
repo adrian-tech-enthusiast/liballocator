@@ -1,3 +1,9 @@
+/**
+ * @file strict_unit_tests.c
+ * @brief The tests of the strict allocator on right programs, at its limits and without
+ *   memory.
+ */
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>

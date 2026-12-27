@@ -1,3 +1,8 @@
+/**
+ * @file number_list_unit_tests.c
+ * @brief The tests of the list of numbers.
+ */
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <prng.h>
@@ -115,14 +120,14 @@ static int test_sum(void) {
  */
 static int test_no_first_memory(void) {
   struct allocator_counter counter;
+  struct allocator functions;
   struct allocator_number_list list;
-  const struct allocator *plain = plain_allocator();
-  int start_status = allocator_counter_start(&counter, plain);
-  struct allocator functions = allocator_counter_functions(&counter);
+  int start_status = start_plain_counter(&counter, &functions);
   allocator_number_list_start(&list);
   allocator_counter_fail_once(&counter, 1);
   int status = allocator_number_list_add(&list, 5, &functions);
   int is_empty = list.count == 0 && list.numbers == NULL;
+  allocator_number_list_free(&list, &functions);
   return unit_test_report("a list without memory", start_status == 0 && status == 1 && is_empty, "the first number is refused");
 }
 
@@ -134,10 +139,9 @@ static int test_no_first_memory(void) {
  */
 static int test_full_list(void) {
   struct allocator_counter counter;
+  struct allocator functions;
   struct allocator_number_list list;
-  const struct allocator *plain = plain_allocator();
-  int failed_count = allocator_counter_start(&counter, plain);
-  struct allocator functions = allocator_counter_functions(&counter);
+  int failed_count = start_plain_counter(&counter, &functions);
   allocator_number_list_start(&list);
   for (size_t i = 0; i < 64; i++) {
     failed_count += allocator_number_list_insert(&list, 2 * i, &functions);
@@ -163,10 +167,9 @@ static int test_full_list(void) {
  */
 static int test_largest_list(void) {
   struct allocator_counter counter;
+  struct allocator functions;
   struct allocator_number_list list = {NULL, SIZE_MAX / 2, SIZE_MAX / 2};
-  const struct allocator *plain = plain_allocator();
-  int start_status = allocator_counter_start(&counter, plain);
-  struct allocator functions = allocator_counter_functions(&counter);
+  int start_status = start_plain_counter(&counter, &functions);
   int status = allocator_number_list_add(&list, 1, &functions);
   size_t call_count = allocator_counter_calls(&counter);
   return unit_test_report("the largest list", start_status == 0 && status == 1 && call_count == 0, "the source is never asked");

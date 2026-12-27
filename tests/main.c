@@ -1,4 +1,9 @@
-#include <stdlib.h>
+/**
+ * @file main.c
+ * @brief The test program: every group of unit tests.
+ */
+
+#include <test.h>
 #include "arena_unit_tests.h"
 #include "block_table_unit_tests.h"
 #include "counter_unit_tests.h"
@@ -16,33 +21,32 @@
 #include "thread_unit_tests.h"
 
 /**
- * Run every unit test.
+ * The groups of tests, in the order in which they run.
+ */
+static const struct unit_test_group groups[] = {
+  {"allocator_set(), first of all: it sets the allocator that the others use", run_set_unit_tests},
+  {"the three functions on every allocator", run_every_allocator_unit_tests},
+  {"the counter", run_counter_unit_tests},
+  {"the arena", run_arena_unit_tests},
+  {"several threads", run_thread_unit_tests},
+  {"the sizes", run_size_unit_tests},
+  {"the table of blocks", run_block_table_unit_tests},
+  {"the mistakes that the strict allocator finds", run_strict_mistakes_unit_tests},
+  {"the strict allocator", run_strict_unit_tests},
+  {"a counter that measures", run_measure_unit_tests},
+  {"the stress allocator", run_stress_unit_tests},
+  {"the lists of numbers", run_number_list_unit_tests},
+  {"the pool", run_pool_unit_tests},
+  {"allocator_make_room()", run_make_room_unit_tests},
+  {"calls with NULL", run_null_unit_tests},
+};
+
+/**
+ * Run every unit test. Each group counts its own blocks.
  *
  * @return int
  *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  // First of all: it sets the allocator that the others use.
-  int statuses[15];
-  statuses[0] = run_set_unit_tests();
-  statuses[1] = run_every_allocator_unit_tests();
-  statuses[2] = run_counter_unit_tests();
-  statuses[3] = run_arena_unit_tests();
-  statuses[4] = run_thread_unit_tests();
-  statuses[5] = run_size_unit_tests();
-  statuses[6] = run_block_table_unit_tests();
-  statuses[7] = run_strict_mistakes_unit_tests();
-  statuses[8] = run_strict_unit_tests();
-  statuses[9] = run_measure_unit_tests();
-  statuses[10] = run_stress_unit_tests();
-  statuses[11] = run_number_list_unit_tests();
-  statuses[12] = run_pool_unit_tests();
-  statuses[13] = run_make_room_unit_tests();
-  statuses[14] = run_null_unit_tests();
-  for (int i = 0; i < 15; i++) {
-    if (statuses[i] == EXIT_FAILURE) {
-      return EXIT_FAILURE;
-    }
-  }
-  return EXIT_SUCCESS;
+  return unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]), NULL, NULL);
 }

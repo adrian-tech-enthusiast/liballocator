@@ -1,3 +1,8 @@
+/**
+ * @file read_past_end.c
+ * @brief A planted mistake: a number behind the end of a block is read.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 
@@ -15,5 +20,5 @@ int main(void) {
   numbers[3] = 1;
   int result = numbers[4];
   allocator_free(numbers);
-  return result == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (result == 1) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

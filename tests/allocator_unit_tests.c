@@ -1,3 +1,8 @@
+/**
+ * @file allocator_unit_tests.c
+ * @brief The tests of the three functions that give, resize and free blocks.
+ */
+
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>

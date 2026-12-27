@@ -1,3 +1,8 @@
+/**
+ * @file stress_jobs.c
+ * @brief Right and wrong jobs for the stress allocator.
+ */
+
 #include <string.h>
 #include "stress_jobs.h"
 

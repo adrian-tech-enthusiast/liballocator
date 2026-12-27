@@ -1,11 +1,11 @@
-#ifndef BLOCK_STEPS_H
-#define BLOCK_STEPS_H
-
 /**
  * @file block_steps.h
  * @brief Allocate, resize and free blocks by a table, and compare where each one starts
  *   with a place that was worked out by hand.
  */
+
+#ifndef BLOCK_STEPS_H
+#define BLOCK_STEPS_H
 
 #include <stddef.h>
 #include <stdint.h>

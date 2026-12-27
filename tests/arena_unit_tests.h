@@ -1,3 +1,8 @@
+/**
+ * @file arena_unit_tests.h
+ * @brief The tests of the arena.
+ */
+
 #ifndef ARENA_UNIT_TESTS_H
 #define ARENA_UNIT_TESTS_H
 

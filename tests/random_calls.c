@@ -1,3 +1,8 @@
+/**
+ * @file random_calls.c
+ * @brief Random calls to the chosen allocator.
+ */
+
 #include <prng.h>
 #include "../include/allocator.h"
 #include "marked_block.h"

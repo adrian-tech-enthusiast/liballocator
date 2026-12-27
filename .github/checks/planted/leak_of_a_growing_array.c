@@ -1,3 +1,8 @@
+/**
+ * @file leak_of_a_growing_array.c
+ * @brief A planted mistake: an array that has grown is never freed.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 

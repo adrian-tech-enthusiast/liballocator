@@ -1,34 +1,44 @@
+/**
+ * @file unset.c
+ * @brief A program without an allocator, in a library without malloc().
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
 #include <allocator_counter.h>
 
 /**
+ * Print what one check gave.
+ *
+ * @param int is_passed
+ *   1 when it passed; otherwise 0.
+ * @param const char *name
+ *   What was checked.
+ *
+ * @return int
+ *   0 when it passed; otherwise 1.
+ */
+static int report(int is_passed, const char *name) {
+  const char *word = (is_passed == 1) ? "Passed" : "Failed";
+  printf("[%s] %s.\n", word, name);
+  return (is_passed == 1) ? 0 : 1;
+}
+
+/**
  * Ask for a block without an allocator, and start a counter without a source, in
  * a library that was built without malloc().
  *
  * @return int
- *   EXIT_SUCCESS when both are refused; otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS when all of it is refused; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  void *block = allocator_allocate(1, 1);
-  if (block != NULL) {
-    printf("[Failed] allocator_allocate(): there is a block, and nobody set an allocator.\n");
-    return EXIT_FAILURE;
-  }
-  printf("[Passed] allocator_allocate(): no block without an allocator.\n");
   struct allocator_counter counter;
+  void *block = allocator_allocate(1, 1);
   int start_status = allocator_counter_start(&counter, NULL);
-  if (start_status != 1) {
-    printf("[Failed] allocator_counter_start(): a counter started without a source.\n");
-    return EXIT_FAILURE;
-  }
-  printf("[Passed] allocator_counter_start(): no counter without a source.\n");
   int install_status = allocator_counter_install(&counter);
-  if (install_status != 1) {
-    printf("[Failed] allocator_counter_install(): a counter is in place without a source.\n");
-    return EXIT_FAILURE;
-  }
-  printf("[Passed] allocator_counter_install(): no counter without a source.\n");
-  return EXIT_SUCCESS;
+  int failure_count = report(block == NULL, "allocator_allocate(): no block without an allocator");
+  failure_count += report(start_status == 1, "allocator_counter_start(): no counter without a source");
+  failure_count += report(install_status == 1, "allocator_counter_install(): no counter without a source");
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

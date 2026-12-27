@@ -1,10 +1,10 @@
-#ifndef ARENA_CALLS_H
-#define ARENA_CALLS_H
-
 /**
  * @file arena_calls.h
  * @brief Random calls in arenas that are just as large as they need.
  */
+
+#ifndef ARENA_CALLS_H
+#define ARENA_CALLS_H
 
 #include <stddef.h>
 

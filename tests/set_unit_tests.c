@@ -1,3 +1,8 @@
+/**
+ * @file set_unit_tests.c
+ * @brief The tests of allocator_set(), and of what an allocator is asked for.
+ */
+
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,7 +12,7 @@
 #include "set_unit_tests.h"
 
 /**
- * One call of a function of the recorder.
+ * An allocator that writes each call down.
  */
 struct recorder {
 
@@ -20,7 +25,7 @@ struct recorder {
 
   /**
    * The function of the last call: 'a' for allocate, 'r' for resize and 'f'
-   * for free.
+   * for free. '-' for no call.
    *
    * @var char function.
    */
@@ -46,6 +51,93 @@ struct recorder {
    * @var void *answer.
    */
   void *answer;
+};
+
+/**
+ * A call of a program, and what the allocator has to be asked for.
+ */
+struct call_case {
+
+  /**
+   * What is checked.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * What the program calls: 'a' for allocator_allocate(), 'z' for
+   * allocator_allocate_zeroed(), 'r' for allocator_resize() and 'f' for allocator_free().
+   *
+   * @var char function.
+   */
+  char function;
+
+  /**
+   * 1 when it hands in a block; 0 for NULL, or when the function takes none.
+   *
+   * @var int has_block.
+   */
+  int has_block;
+
+  /**
+   * The number of items.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * The size of one item.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+
+  /**
+   * The function that the allocator has to be asked for, as in the recorder.
+   *
+   * @var char asked_function.
+   */
+  char asked_function;
+
+  /**
+   * The size that it has to be asked for.
+   *
+   * @var size_t asked_size.
+   */
+  size_t asked_size;
+
+  /**
+   * 1 when the allocator has a block for the call; 0 when it gives NULL.
+   *
+   * @var int has_answer.
+   */
+  int has_answer;
+};
+
+/**
+ * The calls. Where the library refuses one, the allocator would have a block: so the
+ * program gets it when the library asks.
+ */
+static const struct call_case call_cases[] = {
+  {"a block of 3 items of 4 bytes is one of 12 bytes", 'a', 0, 3, 4, 'a', 12, 1},
+  {"with every byte 0, it is one of 12 bytes too", 'z', 0, 3, 4, 'a', 12, 1},
+  {"5 items of 4 bytes for a block are 20 bytes", 'r', 1, 5, 4, 'r', 20, 1},
+  {"a new size for NULL is a new block", 'r', 0, 2, 4, 'a', 8, 1},
+  {"a block to free arrives", 'f', 1, 0, 0, 'f', 0, 0},
+  {"a block of one byte less than SIZE_MAX", 'a', 0, SIZE_MAX - 1, 1, 'a', SIZE_MAX - 1, 0},
+  {"the same block with every byte 0", 'z', 0, 1, SIZE_MAX - 1, 'a', SIZE_MAX - 1, 0},
+  {"one byte less than SIZE_MAX for a block", 'r', 1, 1, SIZE_MAX - 1, 'r', SIZE_MAX - 1, 0},
+  {"a product above SIZE_MAX", 'a', 0, SIZE_MAX / 2 + 1, 2, '-', 0, 1},
+  {"SIZE_MAX items of one byte", 'a', 0, SIZE_MAX, 1, '-', 0, 1},
+  {"a product above SIZE_MAX, with every byte 0", 'z', 0, SIZE_MAX / 2 + 1, 2, '-', 0, 1},
+  {"SIZE_MAX items of one byte, with every byte 0", 'z', 0, SIZE_MAX, 1, '-', 0, 1},
+  {"no items, with every byte 0", 'z', 0, 0, 2, '-', 0, 1},
+  {"a product above SIZE_MAX for a block", 'r', 1, SIZE_MAX / 2 + 1, 2, '-', 0, 1},
+  {"one item of SIZE_MAX bytes for a block", 'r', 1, 1, SIZE_MAX, '-', 0, 1},
+  {"no items for a block", 'r', 1, 0, 2, '-', 0, 1},
+  {"NULL to free", 'f', 0, 0, 0, '-', 0, 1},
 };
 
 /**
@@ -107,27 +199,95 @@ static void record_free(void *block, void *context) {
 }
 
 /**
- * Check that one more call arrived, and was the expected one.
+ * Start a recorder, and let the library ask it for its blocks.
  *
  * @param struct recorder *recorder
- *   The recorder. Its count of calls starts again.
- * @param char function
- *   The function that has to be called.
+ *   The recorder.
+ * @param void *answer
+ *   What its calls give back, or NULL.
+ */
+static void choose_recorder(struct recorder *recorder, void *answer) {
+  recorder->call_count = 0;
+  recorder->function = '-';
+  recorder->block = NULL;
+  recorder->size = 0;
+  recorder->answer = answer;
+  struct allocator recording = {record_allocate, record_resize, record_free, recorder};
+  choose_allocator(&recording);
+}
+
+/**
+ * Make one call of the table.
+ *
+ * @param const struct call_case *test
+ *   The call.
+ * @param void *block
+ *   The block that it hands in, or NULL.
+ *
+ * @return void*
+ *   What the program gets, or NULL.
+ */
+static void *make_call(const struct call_case *test, void *block) {
+  switch (test->function) {
+    case 'a':
+      return allocator_allocate(test->count, test->size);
+    case 'z':
+      return allocator_allocate_zeroed(test->count, test->size);
+    case 'r':
+      return allocator_resize(block, test->count, test->size);
+    default:
+      allocator_free(block);
+      return NULL;
+  }
+}
+
+/**
+ * Tell whether the recorder got the call that a program's call has to lead to.
+ *
+ * @param const struct recorder *recorder
+ *   The recorder.
+ * @param const struct call_case *test
+ *   The call of the program.
  * @param const void *block
- *   The block that it has to get.
- * @param size_t size
- *   The size that it has to get.
- * @param const char *name
- *   What is checked.
+ *   The block that it handed in, or NULL.
  *
  * @return int
- *   0 when it was so; otherwise 1.
+ *   1 when it did; otherwise 0.
  */
-static int check_call(struct recorder *recorder, char function, const void *block, size_t size, const char *name) {
-  int is_one_call = recorder->call_count == 1 && recorder->function == function;
-  int has_arguments = recorder->block == block && recorder->size == size;
-  recorder->call_count = 0;
-  return unit_test_report("what the allocator is asked for", is_one_call && has_arguments, name);
+static int is_right_request(const struct recorder *recorder, const struct call_case *test, const void *block) {
+  if (test->asked_function == '-') {
+    return recorder->call_count == 0;
+  }
+  if (recorder->call_count != 1 || recorder->function != test->asked_function) {
+    return 0;
+  }
+  return recorder->block == block && recorder->size == test->asked_size;
+}
+
+/**
+ * Make one call of the table, and compare what the allocator is asked for, and what the
+ * program gets.
+ *
+ * @param const struct call_case *test
+ *   The call.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_call(const struct call_case *test) {
+  int item = 0;
+  unsigned char room[32];
+  struct recorder recorder;
+  void *block = (test->has_block == 1) ? &item : NULL;
+  void *answer = (test->has_answer == 1) ? room : NULL;
+  choose_recorder(&recorder, answer);
+  void *result = make_call(test, block);
+  choose_allocator(NULL);
+  void *expected_result = (test->asked_function != '-') ? answer : NULL;
+  int is_right = is_right_request(&recorder, test, block);
+  int failure_count = unit_test_report("what the allocator is asked for", is_right, test->name);
+  failure_count += unit_test_report("the program gets the allocator's block, or NULL", result == expected_result, test->name);
+  return failure_count;
 }
 
 /**
@@ -149,24 +309,37 @@ static int check_set(const struct allocator *allocator, int expected_status, con
 }
 
 /**
- * Try the allocators that are refused, and then set the one of the tests.
+ * Try the allocators that are refused: each one lacks one thing.
+ *
+ * @param const struct allocator *own
+ *   An allocator that lacks nothing.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_set(void) {
-  // Each one lacks one thing.
-  struct allocator own = *chosen_allocator();
-  struct allocator without_allocate = own;
+static int test_refused_allocators(const struct allocator *own) {
+  struct allocator without_allocate = *own;
   without_allocate.allocate = NULL;
-  struct allocator without_resize = own;
+  struct allocator without_resize = *own;
   without_resize.resize = NULL;
-  struct allocator without_release = own;
+  struct allocator without_release = *own;
   without_release.release = NULL;
   int failure_count = check_set(NULL, 1, "NULL is refused");
   failure_count += check_set(&without_allocate, 1, "one that can't allocate is refused");
   failure_count += check_set(&without_resize, 1, "one that can't resize is refused");
   failure_count += check_set(&without_release, 1, "one that can't free is refused");
+  return failure_count;
+}
+
+/**
+ * Set the allocator of the tests, after some that are refused.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_set(void) {
+  struct allocator own = *chosen_allocator();
+  int failure_count = test_refused_allocators(&own);
 
   // What was refused so far, and a request for nothing, close nothing.
   void *nothing = allocator_allocate(0, 1);
@@ -175,7 +348,7 @@ static int test_set(void) {
   failure_count += check_set(&own, 1, "a second one is refused");
 
   // The library has a copy, so this changes nothing: every later test needs it.
-  own = without_allocate;
+  own.allocate = NULL;
   return failure_count;
 }
 
@@ -188,74 +361,30 @@ static int test_set(void) {
  */
 static int test_zeroed_block(void) {
   unsigned char bytes[7];
+  struct recorder recorder;
   memset(bytes, 0xA5, sizeof(bytes));
-  struct recorder recorder = {.answer = bytes};
-  struct allocator recording = {record_allocate, record_resize, record_free, &recorder};
-  choose_allocator(&recording);
+  choose_recorder(&recorder, bytes);
   void *plain = allocator_allocate(3, 2);
-  int failure_count = check_call(&recorder, 'a', NULL, 6, "3 items of 2 bytes are 6 bytes");
-  failure_count += unit_test_report("allocator_allocate()", plain == bytes && bytes[0] == 0xA5, "the bytes stay as the allocator gives them");
-
+  int failure_count = unit_test_report("allocator_allocate()", plain == bytes && bytes[0] == 0xA5, "the bytes stay as the allocator gives them");
   void *zeroed = allocator_allocate_zeroed(3, 2);
-  failure_count += check_call(&recorder, 'a', NULL, 6, "with every byte 0, they are 6 bytes too, asked for once");
-  const unsigned char expected[7] = {0, 0, 0, 0, 0, 0, 0xA5};
-  int is_right = memcmp(bytes, expected, sizeof(bytes)) == 0;
-  failure_count += unit_test_report("allocator_allocate_zeroed()", zeroed == bytes && is_right, "every byte is 0, and the one behind the block stays");
   choose_allocator(NULL);
+  const unsigned char expected[7] = {0, 0, 0, 0, 0, 0, 0xA5};
+  int difference = memcmp(bytes, expected, sizeof(bytes));
+  failure_count += unit_test_report("allocator_allocate_zeroed()", zeroed == bytes && difference == 0, "every byte is 0, and the one behind the block stays");
   return failure_count;
 }
 
 /**
- * Look at what an allocator is asked for.
+ * Make each call of the table.
  *
  * @return int
  *   The number of tests that failed.
  */
 static int test_calls(void) {
-  int item = 0;
-  int other_item = 0;
-  struct recorder recorder = {.answer = &item};
-  struct allocator recording = {record_allocate, record_resize, record_free, &recorder};
-  choose_allocator(&recording);
-
-  void *block = allocator_allocate(3, 4);
-  int failure_count = check_call(&recorder, 'a', NULL, 12, "a block of 3 items of 4 bytes is one of 12 bytes");
-  recorder.answer = &other_item;
-  void *resized = allocator_resize(block, 5, 4);
-  failure_count += check_call(&recorder, 'r', &item, 20, "5 items of 4 bytes for the same block are 20 bytes");
-  void *first = allocator_resize(NULL, 2, 4);
-  failure_count += check_call(&recorder, 'a', NULL, 8, "a new size for NULL is a new block");
-  allocator_free(&item);
-  failure_count += check_call(&recorder, 'f', &item, 0, "a block to free arrives");
-  failure_count += unit_test_report("allocator_allocate()", block == &item, "the caller gets the allocator's block");
-  failure_count += unit_test_report("allocator_resize()", resized == &other_item, "the caller gets the new address");
-  failure_count += unit_test_report("allocator_resize(NULL)", first == &other_item, "the caller gets the new block");
-
-  // The largest product is asked for.
-  recorder.answer = NULL;
-  void *largest = allocator_allocate(SIZE_MAX - 1, 1);
-  failure_count += check_call(&recorder, 'a', NULL, SIZE_MAX - 1, "a block of one byte less than SIZE_MAX");
-  void *resized_largest = allocator_resize(&item, 1, SIZE_MAX - 1);
-  failure_count += check_call(&recorder, 'r', &item, SIZE_MAX - 1, "one byte less than SIZE_MAX for the same block");
-  failure_count += unit_test_report("allocator_allocate()", largest == NULL, "the caller gets NULL when there is no block");
-  failure_count += unit_test_report("allocator_resize()", resized_largest == NULL, "the caller gets NULL when there is no block");
-
-  void *no_zeroed = allocator_allocate_zeroed(1, SIZE_MAX - 1);
-  failure_count += check_call(&recorder, 'a', NULL, SIZE_MAX - 1, "the same block with every byte 0");
-  failure_count += unit_test_report("allocator_allocate_zeroed()", no_zeroed == NULL, "the caller gets NULL when there is no block");
-
-  // What is refused never arrives.
-  allocator_allocate(SIZE_MAX / 2 + 1, 2);
-  allocator_allocate_zeroed(SIZE_MAX / 2 + 1, 2);
-  allocator_allocate_zeroed(SIZE_MAX, 1);
-  allocator_allocate_zeroed(0, 2);
-  allocator_resize(&item, SIZE_MAX / 2 + 1, 2);
-  allocator_allocate(SIZE_MAX, 1);
-  allocator_resize(&item, 1, SIZE_MAX);
-  allocator_resize(&item, 0, 2);
-  allocator_free(NULL);
-  failure_count += unit_test_report("what the allocator is asked for", recorder.call_count == 0, "never a wrong size, or NULL to free");
-  choose_allocator(NULL);
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(call_cases) / sizeof(call_cases[0]); i++) {
+    failure_count += test_call(&call_cases[i]);
+  }
   return failure_count;
 }
 
@@ -264,8 +393,5 @@ int run_set_unit_tests(void) {
   int failure_count = test_set();
   failure_count += test_calls();
   failure_count += test_zeroed_block();
-  if (failure_count > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

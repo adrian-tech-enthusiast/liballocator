@@ -1,3 +1,8 @@
+/**
+ * @file write_past_end.c
+ * @brief A planted mistake: a number is written behind the end of a block.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 

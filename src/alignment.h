@@ -1,10 +1,10 @@
-#ifndef ALIGNMENT_H
-#define ALIGNMENT_H
-
 /**
  * @file alignment.h
  * @brief Where a block may start, for the library only.
  */
+
+#ifndef ALIGNMENT_H
+#define ALIGNMENT_H
 
 #include <stddef.h>
 

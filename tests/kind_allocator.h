@@ -1,3 +1,8 @@
+/**
+ * @file kind_allocator.h
+ * @brief An allocator that hides every mistake.
+ */
+
 #ifndef KIND_ALLOCATOR_H
 #define KIND_ALLOCATOR_H
 

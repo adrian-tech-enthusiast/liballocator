@@ -1,3 +1,8 @@
+/**
+ * @file analyzer_main.c
+ * @brief A program that uses each function of allocator_analyzer.h.
+ */
+
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -48,13 +53,12 @@ static int test_list(void) {
 }
 
 /**
- * Run the functions that gcc's analyzer reads, once each: what they show it has
- * to be right too.
+ * Give a block another size.
  *
  * @return int
- *   EXIT_SUCCESS when they gave their blocks; otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS when there is a block of each size; otherwise EXIT_FAILURE.
  */
-int main(void) {
+static int test_resize(void) {
   int *numbers = allocator_allocate(2, sizeof(int));
   if (numbers == NULL) {
     return EXIT_FAILURE;
@@ -69,16 +73,38 @@ int main(void) {
   more_numbers[2] = 3;
   printf("%d %d %d\n", more_numbers[0], more_numbers[1], more_numbers[2]);
   allocator_free(more_numbers);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Take a block with every byte 0.
+ *
+ * @return int
+ *   EXIT_SUCCESS when there is one; otherwise EXIT_FAILURE.
+ */
+static int test_zeroed(void) {
   int *sums = allocator_allocate_zeroed(2, sizeof(int));
   if (sums == NULL) {
     return EXIT_FAILURE;
   }
   printf("%d %d\n", sums[0], sums[1]);
   allocator_free(sums);
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Run the functions that gcc's analyzer reads, once each: what they show it has
+ * to be right too.
+ *
+ * @return int
+ *   EXIT_SUCCESS when they gave their blocks; otherwise EXIT_FAILURE.
+ */
+int main(void) {
+  int resize_status = test_resize();
+  int zeroed_status = test_zeroed();
   int list_status = test_list();
-  if (list_status != EXIT_SUCCESS) {
-    return EXIT_FAILURE;
-  }
   int huge_status = test_huge_list();
-  return huge_status;
+  int is_right = resize_status == EXIT_SUCCESS && zeroed_status == EXIT_SUCCESS;
+  is_right = is_right != 0 && list_status == EXIT_SUCCESS && huge_status == EXIT_SUCCESS;
+  return (is_right != 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

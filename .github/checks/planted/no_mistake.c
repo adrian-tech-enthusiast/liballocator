@@ -1,3 +1,8 @@
+/**
+ * @file no_mistake.c
+ * @brief No mistake: one block with two sizes.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 
@@ -21,5 +26,5 @@ int main(void) {
   more_numbers[399] = more_numbers[3];
   int result = more_numbers[399];
   allocator_free(more_numbers);
-  return result == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (result == 1) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -1,3 +1,8 @@
+/**
+ * @file read_before_set.c
+ * @brief A planted mistake: a number is read before anybody set it.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 

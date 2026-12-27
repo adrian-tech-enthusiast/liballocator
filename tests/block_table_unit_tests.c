@@ -1,3 +1,8 @@
+/**
+ * @file block_table_unit_tests.c
+ * @brief The tests of the table that knows the size of each block.
+ */
+
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>

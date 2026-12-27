@@ -1,10 +1,10 @@
-#ifndef NULL_UNIT_TESTS_H
-#define NULL_UNIT_TESTS_H
-
 /**
  * @file null_unit_tests.h
  * @brief The tests for NULL in place of an allocator, the same for all of them.
  */
+
+#ifndef NULL_UNIT_TESTS_H
+#define NULL_UNIT_TESTS_H
 
 /**
  * Call every function that takes an allocator of this library with NULL.

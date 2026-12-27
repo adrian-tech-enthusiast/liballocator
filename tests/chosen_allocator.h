@@ -1,10 +1,10 @@
-#ifndef CHOSEN_ALLOCATOR_H
-#define CHOSEN_ALLOCATOR_H
-
 /**
  * @file chosen_allocator.h
  * @brief The allocator of the test program, behind which each test chooses its own.
  */
+
+#ifndef CHOSEN_ALLOCATOR_H
+#define CHOSEN_ALLOCATOR_H
 
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"

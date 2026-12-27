@@ -1,3 +1,8 @@
+/**
+ * @file growing_arrays.c
+ * @brief No mistake: two arrays that grow.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 
@@ -33,5 +38,5 @@ static int grow_array(void) {
 int main(void) {
   int first_status = grow_array();
   int second_status = grow_array();
-  return first_status + second_status == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (first_status + second_status == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

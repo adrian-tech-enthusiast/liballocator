@@ -1,3 +1,8 @@
+/**
+ * @file leak_behind_other_headers.c
+ * @brief A planted mistake: a block is never freed, and other headers come first.
+ */
+
 #include <stdlib.h>
 #include <allocator_arena.h>
 #include <allocator_counter.h>

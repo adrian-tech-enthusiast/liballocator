@@ -1,3 +1,8 @@
+/**
+ * @file size_unit_tests.h
+ * @brief The tests of sizes that are multiplied and added.
+ */
+
 #ifndef SIZE_UNIT_TESTS_H
 #define SIZE_UNIT_TESTS_H
 
