@@ -16,6 +16,8 @@ program can replace. It stands before the memory functions of C
   be too short. Two more functions work out a size that has several parts.
 - **An array that grows:** one call makes room for the next item, and doubles the array when it is
   full.
+- **Two blocks that overlap** are found with one call, before a result is written over a value that is
+  still needed.
 - **`allocator_free()` leaves `errno` as it was,** whatever the allocator behind it does. So you can
   free your memory first, and then say why a file couldn't be opened.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
@@ -840,6 +842,7 @@ which six of them include:
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_make_room()` | makes room for one more item in an array that grows |
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
+| `allocator_blocks_overlap()` | tells whether two blocks share a byte |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_start()` | starts a counter in front of another allocator |
