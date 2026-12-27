@@ -21,6 +21,7 @@
  * - **It hides mistakes.** AddressSanitizer and Valgrind see one array. Look for
  *   such mistakes without the pool.
  * - **The rule about types** is broken, as allocator_arena.h explains.
+ * - **What NULL and SIZE_MAX mean** stands in allocator_type.h, for all headers.
  *
  * @see https://arxiv.org/abs/2210.16471
  *   Ben Kenwright, "Fast Efficient Fixed-Size Memory Pool: No Loops and No
@@ -94,7 +95,8 @@ struct allocator_pool {
 };
 
 /**
- * Start a pool, with all of its blocks free.
+ * Start a pool, with all of its blocks free. A request above the size of its blocks
+ * fails, unless allocator_pool_set_larger() names an allocator for it.
  *
  * @param struct allocator_pool *pool
  *   The pool.
@@ -107,15 +109,28 @@ struct allocator_pool {
  *   doesn't start at such a multiple loses the bytes before the first one.
  * @param size_t block_size
  *   The largest request that the pool gives, in bytes. 0 is refused.
- * @param const struct allocator *larger
- *   Gets each request above block_size: the next pool, or any other allocator. It
- *   is copied. NULL when such requests have to fail.
  *
  * @return int
- *   0 when it is started. 1 when the pool or the array is NULL, when the array is
- *   too small for one block, or when larger lacks a function.
+ *   0 when it is started. 1 when the pool or the array is NULL, or when the array is
+ *   too small for one block.
  */
-int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size, size_t block_size, const struct allocator *larger);
+int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size, size_t block_size);
+
+/**
+ * Set the allocator that gets each request above the size of the pool's blocks: the
+ * next pool, or any other one. It is set once, before the pool gives its first block,
+ * because a block has to go back to the allocator that gave it.
+ *
+ * @param struct allocator_pool *pool
+ *   The pool, which was started.
+ * @param const struct allocator *larger
+ *   The allocator, which is copied.
+ *
+ * @return int
+ *   0 when it is set. 1 when it is NULL, lacks a function or is the pool itself, when
+ *   another one is set, or when the pool has given a block.
+ */
+int allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger);
 
 /**
  * Give what allocator_set() needs to put a pool in place. It is also what the pool
@@ -142,7 +157,7 @@ struct allocator allocator_pool_functions(struct allocator_pool *pool);
  * @return size_t
  *   The number of blocks, in use or not. Those of the larger one don't count.
  */
-size_t allocator_pool_blocks(const struct allocator_pool *pool);
+size_t allocator_pool_capacity(const struct allocator_pool *pool);
 
 /**
  * Tell how many blocks of a pool were in use at the same time, at most: that many
@@ -154,6 +169,6 @@ size_t allocator_pool_blocks(const struct allocator_pool *pool);
  * @return size_t
  *   The number of blocks. Those of the larger one don't count.
  */
-size_t allocator_pool_peak(const struct allocator_pool *pool);
+size_t allocator_pool_needed_blocks(const struct allocator_pool *pool);
 
 #endif // ALLOCATOR_POOL_H

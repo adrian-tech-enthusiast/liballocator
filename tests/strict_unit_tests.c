@@ -105,7 +105,8 @@ static int start_setup(struct strict_setup *setup, size_t kept_size) {
   const struct allocator *plain = plain_allocator();
   int counter_status = allocator_counter_start(&setup->counter, plain);
   struct allocator counting = allocator_counter_functions(&setup->counter);
-  int strict_status = allocator_strict_start(&setup->strict, &counting, kept_size, count_finding, setup);
+  int strict_status = allocator_strict_start(&setup->strict, &counting, kept_size);
+  allocator_strict_set_report(&setup->strict, count_finding, setup);
   setup->functions = allocator_strict_functions(&setup->strict);
   return unit_test_report("the strict allocator", counter_status == 0 && strict_status == 0, "it starts");
 }
@@ -142,8 +143,8 @@ static int test_start(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator without_resize = *plain;
   without_resize.resize = NULL;
-  int strict_status = allocator_strict_start(NULL, plain, 0, NULL, NULL);
-  int source_status = allocator_strict_start(&strict, &without_resize, 0, NULL, NULL);
+  int strict_status = allocator_strict_start(NULL, plain, 0);
+  int source_status = allocator_strict_start(&strict, &without_resize, 0);
   int failure_count = unit_test_report("allocator_strict_start()", strict_status == 1, "no strict allocator is refused");
   failure_count += unit_test_report("allocator_strict_start()", source_status == 1, "a source that can't resize is refused");
   return failure_count;
@@ -395,7 +396,7 @@ static int test_same_address(void) {
   struct allocator pieces = allocator_arena_functions(&arena);
   start_failures += allocator_counter_start(&counter, &pieces);
   struct allocator counting = allocator_counter_functions(&counter);
-  start_failures += allocator_strict_start(&strict, &counting, 0, NULL, NULL);
+  start_failures += allocator_strict_start(&strict, &counting, 0);
   struct allocator functions = allocator_strict_functions(&strict);
   void *first_block = functions.allocate(50, functions.context);
   void *second_block = functions.allocate(50, functions.context);
@@ -446,6 +447,32 @@ static int test_damaged_block_left(void) {
 }
 
 /**
+ * End twice while a block is left, as after each group of tests, and then with one more.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_second_end(void) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
+  void *first_block = setup.functions.allocate(10, setup.functions.context);
+  size_t first_count = allocator_strict_finish(&setup.strict);
+  size_t second_count = allocator_strict_finish(&setup.strict);
+  void *second_block = setup.functions.allocate(10, setup.functions.context);
+  size_t third_count = allocator_strict_finish(&setup.strict);
+  size_t told_count = setup.finding_counts[ALLOCATOR_BLOCK_LEFT];
+  if (first_block == NULL || second_block == NULL) {
+    return failure_count + 1;
+  }
+  failure_count += unit_test_report("a second end", first_count == 1 && second_count == 1, "a block that is left counts once");
+  failure_count += unit_test_report("a second end", third_count == 2 && told_count == 2, "a block that is left later counts too");
+  setup.functions.release(first_block, setup.functions.context);
+  setup.functions.release(second_block, setup.functions.context);
+  failure_count += finish_setup(&setup, 2, "a second end");
+  return failure_count;
+}
+
+/**
  * Make a mistake without a function that is told.
  *
  * @return int
@@ -454,7 +481,7 @@ static int test_damaged_block_left(void) {
 static int test_without_report(void) {
   struct allocator_strict strict;
   const struct allocator *plain = plain_allocator();
-  int start_status = allocator_strict_start(&strict, plain, 0, NULL, NULL);
+  int start_status = allocator_strict_start(&strict, plain, 0);
   struct allocator functions = allocator_strict_functions(&strict);
   int unknown_block = 0;
   functions.release(&unknown_block, functions.context);
@@ -479,6 +506,7 @@ int run_strict_unit_tests(void) {
   failure_count += test_free_during_free();
   failure_count += test_same_address();
   failure_count += test_damaged_block_left();
+  failure_count += test_second_end();
   failure_count += test_without_report();
   if (failure_count > 0) {
     return EXIT_FAILURE;

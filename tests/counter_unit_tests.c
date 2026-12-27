@@ -438,7 +438,7 @@ static const struct round_case round_cases[] = {
   {"three blocks", {.block_count = 3}, 100, {3, 0, 0}, 4},
   {"three blocks, and just enough rounds", {.block_count = 3}, 4, {3, 0, 0}, 4},
   {"three blocks, and one round too few", {.block_count = 3}, 3, {3, 1, 4}, 3},
-  {"no block", {.block_count = 0}, 100, {0, 0, 0}, 1},
+  {"no block: its memory comes from elsewhere", {.block_count = 0}, 100, {0, 1, 1}, 1},
   {"no round", {.block_count = 3}, 0, {0, 1, 1}, 0},
   {"it does its work without the second block", {.block_count = 3, .spare_block = 2}, 100, {3, 1, 2}, 4},
   {"it does its work without the second block, and has one round too few", {.block_count = 3, .spare_block = 2}, 3, {3, 2, 2}, 3},

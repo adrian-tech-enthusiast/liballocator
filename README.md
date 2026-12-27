@@ -124,7 +124,7 @@ A new block holds bytes that nobody set, as with `malloc()`. Give each value its
 
 `allocator_allocate()` checks the product of its two numbers. When one of them is a result itself, such
 as threads times rows, work it out with `allocator_size.h`. A step that doesn't fit gives `SIZE_MAX`, and
-so does every step after it. No block has this size, so one look at the end is enough:
+so does every sum or product after it. No block has this size, so one look at the end is enough:
 
 ```c
 #include <stdio.h>
@@ -162,9 +162,47 @@ Too many threads: no block.
 ```
 
 - **For a message of your own,** compare the result with `SIZE_MAX` from `<stdint.h>`.
-- **A 0 is no mistake here:** its product is 0, and `allocator_allocate()` refuses it.
+- **A 0 is no mistake here:** its product is 0, also with a number that didn't fit, because a table
+  without a row needs no byte. `allocator_allocate()` refuses a block of 0 bytes.
 - **Don't subtract from a result, or divide it,** before the block is there. It would no longer be
   `SIZE_MAX`.
+
+### An array that grows
+
+When nobody knows how many items will come, `allocator_make_room()` makes room for one more. The array
+starts as `NULL` with a capacity of 0, and doubles each time it is full:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+
+int main(void) {
+  int *squares = NULL;
+  size_t capacity = 0;
+  for (size_t count = 0; count < 100; count++) {
+    int *larger = allocator_make_room(squares, count, &capacity, sizeof(int));
+    if (larger == NULL) {
+      allocator_free(squares);
+      return EXIT_FAILURE;
+    }
+    squares = larger;
+    squares[count] = (int)(count * count);
+  }
+  printf("The last one is %d, and there is room for %zu.\n", squares[99], capacity);
+  allocator_free(squares);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```
+The last one is 9801, and there is room for 128.
+```
+
+Without memory, it gives `NULL`, and the array and its capacity are as they were. So keep the old address
+until you have the new one.
 
 ### Your own allocator
 
@@ -262,13 +300,9 @@ static enum allocator_job_result try_two_blocks(void *context) {
 }
 
 int main(void) {
-  // NULL: the blocks come from malloc().
+  // From here on, each block goes through the counter. It comes from malloc().
   struct allocator_counter counter;
-  if (allocator_counter_start(&counter, NULL) != 0) {
-    return EXIT_FAILURE;
-  }
-  struct allocator counting = allocator_counter_functions(&counter);
-  if (allocator_set(&counting) != 0) {
+  if (allocator_counter_install(&counter) != 0) {
     return EXIT_FAILURE;
   }
 
@@ -287,6 +321,7 @@ It prints:
 
 - **A round is wrong** when a request failed and the job doesn't say so, when none failed and the job isn't
   done, or when a block is left. `first_wrong` has the number of the first one.
+- **A job that asks for nothing is wrong too:** its memory comes from elsewhere, and nothing was tested.
 - **The job can look at more,** such as the message of the program or its files. It gives
   `ALLOCATOR_JOB_WRONG` when something isn't right.
 - **It always ends,** also when the job never succeeds, or asks for more memory each time.
@@ -367,7 +402,7 @@ With that limit: the same job gives 0, and a larger one 1.
   others. Without one, the system may end the whole process when no memory is left.
 - **The peak counts what the program asks for.** `malloc()` needs some more: a few bytes for each block,
   and the old block beside the new one while it moves a block to its new size. For an array of a fixed
-  size, `allocator_arena_peak()` gives the number with all of that.
+  size, `allocator_arena_needed_size()` gives the number with all of that.
 - **Memory in small pieces:** after a long time, a device can have enough free memory in total, but no
   large piece. `allocator_counter_limit_block()` brings that up in a test. It refuses each block above a
   size, and gives the smaller ones.
@@ -431,9 +466,10 @@ static void use_two_blocks(void) {
 int main(void) {
   // NULL: the blocks come from malloc(). A million bytes of freed blocks are kept back.
   static struct allocator_strict strict;
-  if (allocator_strict_start(&strict, NULL, 1000000, show_mistake, stdout) != 0) {
+  if (allocator_strict_start(&strict, NULL, 1000000) != 0) {
     return EXIT_FAILURE;
   }
+  allocator_strict_set_report(&strict, show_mistake, stdout);
   struct allocator unkind = allocator_strict_functions(&strict);
   if (allocator_set(&unkind) != 0) {
     return EXIT_FAILURE;
@@ -519,8 +555,8 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  // At most 1000 rounds of each kind. The random ones start from the number 1.
-  struct allocator_stress_report report = allocator_stress_run(&stress, join_texts, NULL, 1000, 1);
+  // At most 1000 rounds of each kind.
+  struct allocator_stress_report report = allocator_stress_run(&stress, join_texts, NULL, 1000);
   if (report.problem == ALLOCATOR_STRESS_BLOCK_LEFT) {
     struct allocator_finding block = report.finding;
     printf("A block is left: %zu bytes from request %zu.\n", block.size, block.request_number);
@@ -563,6 +599,9 @@ These are the rounds. Each of them runs without and with the strict allocator:
 - **`done_count`** says in how many rounds the job did its work although a request failed. Some jobs have
   a second way without that memory. For one that has none, a number above 0 means that it hides a
   failure.
+- **`problem_count`** is 0 only when rounds were played and nothing is wrong. A run that couldn't start, or
+  whose job never asked for memory, counts as one problem, `ALLOCATOR_STRESS_NOT_RUN`.
+- **The random rounds** are the same in each run. `allocator_stress_set_seed()` gives other ones.
 - **How long it takes** is up to you: a kind with more rounds than you allow is tested evenly, from its
   first round to its last one, and `left_out_count` says how many are missing at least.
 
@@ -603,7 +642,7 @@ int main(void) {
     return EXIT_FAILURE;
   }
   allocator_free(numbers);
-  printf("An array of %zu bytes is enough.\n", allocator_arena_peak(&arena));
+  printf("An array of %zu bytes is enough.\n", allocator_arena_needed_size(&arena));
   return EXIT_SUCCESS;
 }
 ```
@@ -659,13 +698,17 @@ int main(void) {
   static _Alignas(max_align_t) unsigned char large_memory[10 * 512];
   static struct allocator_pool small_pool;
   static struct allocator_pool large_pool;
-  if (allocator_pool_start(&large_pool, large_memory, sizeof(large_memory), 512, NULL) != 0) {
+  if (allocator_pool_start(&large_pool, large_memory, sizeof(large_memory), 512) != 0) {
+    return EXIT_FAILURE;
+  }
+
+  if (allocator_pool_start(&small_pool, small_memory, sizeof(small_memory), 32) != 0) {
     return EXIT_FAILURE;
   }
 
   // The small pool hands on what is too large for it.
   struct allocator large_blocks = allocator_pool_functions(&large_pool);
-  if (allocator_pool_start(&small_pool, small_memory, sizeof(small_memory), 32, &large_blocks) != 0) {
+  if (allocator_pool_set_larger(&small_pool, &large_blocks) != 0) {
     return EXIT_FAILURE;
   }
   struct allocator blocks = allocator_pool_functions(&small_pool);
@@ -683,8 +726,8 @@ int main(void) {
   }
   allocator_free(numbers);
   allocator_free(line);
-  printf("Small blocks: %zu of %zu.\n", allocator_pool_peak(&small_pool), allocator_pool_blocks(&small_pool));
-  printf("Large blocks: %zu of %zu.\n", allocator_pool_peak(&large_pool), allocator_pool_blocks(&large_pool));
+  printf("Small blocks: %zu of %zu.\n", allocator_pool_needed_blocks(&small_pool), allocator_pool_capacity(&small_pool));
+  printf("Large blocks: %zu of %zu.\n", allocator_pool_needed_blocks(&large_pool), allocator_pool_capacity(&large_pool));
   return EXIT_SUCCESS;
 }
 ```
@@ -697,7 +740,7 @@ Large blocks: 1 of 10.
 ```
 
 - **An empty pool gives nothing,** also when the next one has blocks left. So you can plan each pool
-  alone, and `allocator_pool_peak()` tells how many blocks it needs. When that is the number of all its
+  alone, and `allocator_pool_needed_blocks()` tells how many blocks it needs. When that is the number of all its
   blocks, the pool may have been too small.
 - **A block that grows** stays where it is as long as it fits, and then moves to the next pool. One that
   shrinks never moves.
@@ -714,7 +757,7 @@ Large blocks: 1 of 10.
 | **Lost memory** | a little for each block | 16 bytes before each block, and the gaps between blocks | the rest of each block that the request doesn't fill |
 | **It can fail although enough bytes are free** | rarely | yes, when they are in several places | yes, when the pool of that size is empty |
 | **Several threads** | yes | with your own lock | with your own lock |
-| **How full is it?** | the counter: `allocator_counter_peak()` | `allocator_arena_peak()`, `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | `allocator_pool_peak()` |
+| **How full is it?** | the counter: `allocator_counter_peak()` | `allocator_arena_needed_size()`, `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | `allocator_pool_needed_blocks()` |
 
 When `allocator_arena_free_bytes()` gives much more than `allocator_arena_largest_block()`, the free
 bytes of the arena are in many places.
@@ -722,7 +765,7 @@ bytes of the arena are in many places.
 ### gcc's static analyzer
 
 `gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
-other functions. `allocator_analyzer.h` shows it what the four functions do. For that check, and only
+other functions. `allocator_analyzer.h` shows it what the functions for blocks do. For that check, and only
 there, let it take the place of `allocator.h`, with a file in a folder of its own:
 
 ```bash
@@ -753,8 +796,8 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 [`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h),
 [`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h),
 [`allocator_arena.h`](include/allocator_arena.h) or [`allocator_pool.h`](include/allocator_pool.h).
-`struct allocator` and the type of a job stand in [`allocator_type.h`](include/allocator_type.h), which six
-of them include:
+`struct allocator`, the type of a job, and what `NULL` and `SIZE_MAX` mean in all of them stand in
+[`allocator_type.h`](include/allocator_type.h), which six of them include:
 
 | Function | What it does |
 |---|---|
@@ -762,8 +805,10 @@ of them include:
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_allocate_zeroed()` | does the same, with every byte 0 |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
+| `allocator_make_room()` | makes room for one more item in an array that grows |
 | `allocator_free()` | frees a block |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
+| `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_start()` | starts a counter in front of another allocator |
 | `allocator_counter_functions()` | gives the counter as an allocator |
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
@@ -775,20 +820,23 @@ of them include:
 | `allocator_counter_limit_total()` | sets how many bytes may be in use |
 | `allocator_counter_limit_block()` | sets how large one block may be |
 | `allocator_strict_start()` | starts a strict allocator in front of another one |
+| `allocator_strict_set_report()` | sets the function that is told each mistake |
 | `allocator_strict_functions()` | gives the strict allocator as an allocator |
 | `allocator_strict_check()` | looks at every block now, and gives the number of mistakes |
 | `allocator_strict_finish()` | does the same at the end, and tells which blocks are left |
 | `allocator_stress_start()` | starts a stress allocator in front of another one |
+| `allocator_stress_set_seed()` | sets where the random rounds start |
 | `allocator_stress_functions()` | gives the stress allocator as an allocator |
 | `allocator_stress_run()` | runs a job under every way that memory can fail |
 | `allocator_stress_repeat()` | runs it in one round alone |
 | `allocator_arena_start()` | starts an arena in an array |
 | `allocator_arena_functions()` | gives the arena as an allocator |
-| `allocator_arena_peak()` | tells how large the array has to be |
+| `allocator_arena_needed_size()` | tells how large the array has to be |
 | `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | tell how many bytes are free, and how large one new block can be |
 | `allocator_pool_start()` | starts a pool in an array |
+| `allocator_pool_set_larger()` | sets the allocator for the requests that are too large for its blocks |
 | `allocator_pool_functions()` | gives the pool as an allocator |
-| `allocator_pool_blocks()`, `allocator_pool_peak()` | tell how many blocks a pool has, and how many it needs |
+| `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` | tell how many blocks a pool has, and how many it needs |
 
 ## Contributing
 

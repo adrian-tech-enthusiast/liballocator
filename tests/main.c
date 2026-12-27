@@ -3,7 +3,9 @@
 #include "block_table_unit_tests.h"
 #include "counter_unit_tests.h"
 #include "every_allocator_unit_tests.h"
+#include "make_room_unit_tests.h"
 #include "measure_unit_tests.h"
+#include "null_unit_tests.h"
 #include "number_list_unit_tests.h"
 #include "pool_unit_tests.h"
 #include "set_unit_tests.h"
@@ -21,7 +23,7 @@
  */
 int main(void) {
   // First of all: it sets the allocator that the others use.
-  int statuses[13];
+  int statuses[15];
   statuses[0] = run_set_unit_tests();
   statuses[1] = run_every_allocator_unit_tests();
   statuses[2] = run_counter_unit_tests();
@@ -35,7 +37,9 @@ int main(void) {
   statuses[10] = run_stress_unit_tests();
   statuses[11] = run_number_list_unit_tests();
   statuses[12] = run_pool_unit_tests();
-  for (int i = 0; i < 13; i++) {
+  statuses[13] = run_make_room_unit_tests();
+  statuses[14] = run_null_unit_tests();
+  for (int i = 0; i < 15; i++) {
     if (statuses[i] == EXIT_FAILURE) {
       return EXIT_FAILURE;
     }

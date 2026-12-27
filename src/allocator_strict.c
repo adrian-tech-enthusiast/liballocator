@@ -513,14 +513,14 @@ static void *resize_strictly(void *block, size_t size, void *context) {
 }
 
 /** {@inheritdoc} */
-int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size, allocator_report report, void *context) {
+int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size) {
   const struct allocator *chosen_source = allocator_source_or_default(source);
   if (strict == NULL || chosen_source == NULL) {
     return 1;
   }
   strict->source = *chosen_source;
-  strict->report = report;
-  strict->context = context;
+  strict->report = NULL;
+  strict->context = NULL;
   allocator_block_table_start(&strict->table);
   strict->kept_size = kept_size;
   strict->kept_bytes = 0;
@@ -532,13 +532,28 @@ int allocator_strict_start(struct allocator_strict *strict, const struct allocat
 }
 
 /** {@inheritdoc} */
+void allocator_strict_set_report(struct allocator_strict *strict, allocator_report report, void *context) {
+  if (strict == NULL) {
+    return;
+  }
+  strict->report = report;
+  strict->context = context;
+}
+
+/** {@inheritdoc} */
 struct allocator allocator_strict_functions(struct allocator_strict *strict) {
+  if (strict == NULL) {
+    return allocator_without_functions();
+  }
   struct allocator functions = {allocate_strictly, resize_strictly, free_strictly, strict};
   return functions;
 }
 
 /** {@inheritdoc} */
 size_t allocator_strict_check(struct allocator_strict *strict) {
+  if (strict == NULL) {
+    return SIZE_MAX;
+  }
   for (size_t i = 0; i < strict->table.capacity; i++) {
     const struct allocator_block_record *record = &strict->table.records[i];
     if (record->block != NULL) {
@@ -549,15 +564,16 @@ size_t allocator_strict_check(struct allocator_strict *strict) {
 }
 
 /**
- * Tell every block that is in the table.
+ * Tell every block that is in the table, unless an earlier call told it.
  *
  * @param struct allocator_strict *strict
  *   The strict allocator, which keeps no freed block back any more.
  */
 static void allocator_strict_tell_left_blocks(struct allocator_strict *strict) {
   for (size_t i = 0; i < strict->table.capacity; i++) {
-    const struct allocator_block_record *record = &strict->table.records[i];
-    if (record->block != NULL) {
+    struct allocator_block_record *record = &strict->table.records[i];
+    if (record->block != NULL && record->is_told == 0) {
+      record->is_told = 1;
       allocator_strict_tell(strict, ALLOCATOR_BLOCK_LEFT, record);
     }
   }
@@ -565,6 +581,10 @@ static void allocator_strict_tell_left_blocks(struct allocator_strict *strict) {
 
 /** {@inheritdoc} */
 size_t allocator_strict_finish(struct allocator_strict *strict) {
+  if (strict == NULL) {
+    return SIZE_MAX;
+  }
+
   // Its return is the count in strict->mistake_count, which this function reads again below.
   (void)allocator_strict_check(strict);
   allocator_strict_give_back_above(strict, 0);

@@ -118,11 +118,13 @@ static int test_pools(unsigned char *memory) {
   struct allocator_pool small_pool;
   struct allocator_pool middle_pool;
   struct allocator_pool large_pool;
-  int start_failures = allocator_pool_start(&large_pool, memory, 200000, 4000, NULL);
+  int start_failures = allocator_pool_start(&large_pool, memory, 200000, 4000);
   struct allocator large_functions = allocator_pool_functions(&large_pool);
-  start_failures += allocator_pool_start(&middle_pool, memory + 200000, 40000, 800, &large_functions);
+  start_failures += allocator_pool_start(&middle_pool, memory + 200000, 40000, 800);
+  start_failures += allocator_pool_set_larger(&middle_pool, &large_functions);
   struct allocator middle_functions = allocator_pool_functions(&middle_pool);
-  start_failures += allocator_pool_start(&small_pool, memory + 240000, 4000, 80, &middle_functions);
+  start_failures += allocator_pool_start(&small_pool, memory + 240000, 4000, 80);
+  start_failures += allocator_pool_set_larger(&small_pool, &middle_functions);
   if (start_failures > 0) {
     return unit_test_report("three pools", 0, "all of them start");
   }
@@ -145,10 +147,10 @@ static int test_strict(unsigned char *memory) {
   struct allocator_arena arena;
   struct allocator_strict arena_strict;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_strict_start(&strict, plain, KEPT_SIZE, NULL, NULL);
+  int start_failures = allocator_strict_start(&strict, plain, KEPT_SIZE);
   start_failures += allocator_arena_start(&arena, memory, ARENA_SIZE);
   struct allocator arena_functions = allocator_arena_functions(&arena);
-  start_failures += allocator_strict_start(&arena_strict, &arena_functions, KEPT_SIZE, NULL, NULL);
+  start_failures += allocator_strict_start(&arena_strict, &arena_functions, KEPT_SIZE);
   if (start_failures > 0) {
     return unit_test_report("the strict allocators", 0, "both of them start");
   }
@@ -176,7 +178,7 @@ static int test_stress(void) {
   struct allocator_strict strict;
   struct allocator_stress stress;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_strict_start(&strict, plain, KEPT_SIZE, NULL, NULL);
+  int start_failures = allocator_strict_start(&strict, plain, KEPT_SIZE);
   struct allocator strict_functions = allocator_strict_functions(&strict);
   start_failures += allocator_stress_start(&stress, &strict_functions);
   if (start_failures > 0) {

@@ -17,6 +17,8 @@
  * - **The limits** are for a finished program too, not only for its tests: it can
  *   refuse a request cleanly before the system has no memory left.
  *
+ * What NULL and SIZE_MAX mean stands in allocator_type.h, for all headers.
+ *
  * The counts, the bytes and the limits are right with several threads. A test that
  * makes a chosen call fail runs on one thread, or another call would be the n-th each
  * time.
@@ -133,8 +135,7 @@ struct allocator_counter {
 struct allocator_counter_report {
 
   /**
-   * How many requests failed, each one in a round of its own. When it is 0, the job
-   * asked this counter for nothing.
+   * How many requests failed, each one in a round of its own.
    *
    * @var size_t failed_count.
    */
@@ -169,6 +170,21 @@ struct allocator_counter_report {
  *   function, or when it is NULL in a build without malloc().
  */
 int allocator_counter_start(struct allocator_counter *counter, const struct allocator *source);
+
+/**
+ * Start a counter in front of malloc(), and set it as the allocator of the program. It
+ * is the first thing that a test does, because allocator_set() has to come before the
+ * first block.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ *
+ * @return int
+ *   0 when every block of the program goes through the counter from now on. 1 when the
+ *   counter is NULL, when allocator_set() refuses it, because an allocator is set or a
+ *   block was asked for already, or in a build without malloc().
+ */
+int allocator_counter_install(struct allocator_counter *counter);
 
 /**
  * Start a counter as allocator_counter_start() does, and let it know the size of
@@ -227,7 +243,7 @@ size_t allocator_counter_calls(const struct allocator_counter *counter);
  *   The counter.
  *
  * @return size_t
- *   The number of bytes; 0 when the counter doesn't measure.
+ *   The number of bytes; SIZE_MAX when the counter doesn't measure.
  */
 size_t allocator_counter_bytes(const struct allocator_counter *counter);
 
@@ -239,7 +255,7 @@ size_t allocator_counter_bytes(const struct allocator_counter *counter);
  *   The counter.
  *
  * @return size_t
- *   The number of bytes; 0 when the counter doesn't measure.
+ *   The number of bytes; SIZE_MAX when the counter doesn't measure.
  */
 size_t allocator_counter_peak(const struct allocator_counter *counter);
 
@@ -262,7 +278,8 @@ int allocator_counter_limit_total(struct allocator_counter *counter, size_t size
 /**
  * Let a request for a larger block fail from now on, and give the smaller ones. So a
  * test sees what a program does when there is enough memory, but only in small
- * pieces. A counter that doesn't measure can do this too.
+ * pieces. A block that gets smaller is refused too, when its new size is above the
+ * limit. A counter that doesn't measure can do this as well.
  *
  * @param struct allocator_counter *counter
  *   The counter.
@@ -303,7 +320,9 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
  * A round is wrong
  * - when a request failed, and the job gives something else than ALLOCATOR_JOB_FAILED;
  * - when none failed, and the job gives something else than ALLOCATOR_JOB_DONE;
- * - when a block is left that wasn't there before the round.
+ * - when a block is left that wasn't there before the round;
+ * - when it is the first one, and the job asks this counter for nothing: then its memory
+ *   comes from elsewhere, and nothing was tested.
  *
  * Afterwards no call fails any more, also when one was to fail before. The job may use
  * several threads, but no other thread may use the counter during the run.

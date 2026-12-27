@@ -77,6 +77,17 @@ int allocator_number_list_add(struct allocator_number_list *list, size_t number,
 int allocator_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source);
 
 /**
+ * Add up the numbers of a list.
+ *
+ * @param const struct allocator_number_list *list
+ *   The list.
+ *
+ * @return size_t
+ *   The sum; 0 for a list without a number.
+ */
+size_t allocator_number_list_sum(const struct allocator_number_list *list);
+
+/**
  * Give the memory of a list back. It is without a number then.
  *
  * @param struct allocator_number_list *list

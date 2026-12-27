@@ -13,7 +13,7 @@
 #include <stdlib.h>
 
 /**
- * Tells allocator.h that its four functions for blocks stand here.
+ * Tell allocator.h that its functions for blocks stand here.
  */
 #define ALLOCATOR_FOR_ANALYZER
 #include "allocator.h"
@@ -62,7 +62,40 @@ static inline void *allocator_allocate_zeroed(size_t count, size_t size) {
  *   The block with its new size, or NULL.
  */
 static inline void *allocator_resize(void *block, size_t count, size_t size) {
+  // After realloc() with NULL, the analyzer takes NULL for freed, and calls the next such
+  // request a double free.
+  if (block == NULL) {
+    return malloc(count * size);
+  }
   return realloc(block, count * size);
+}
+
+/**
+ * Make room for one more item in an array that grows, as allocator.h says.
+ *
+ * @param void *block
+ *   The array, or NULL.
+ * @param size_t count
+ *   The number of items in it.
+ * @param size_t *capacity
+ *   How many items it has room for.
+ * @param size_t size
+ *   The size of one item.
+ *
+ * @return void*
+ *   The array with room for one more item, or NULL.
+ */
+static inline void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
+  if (count < *capacity) {
+    return block;
+  }
+  size_t new_capacity = (*capacity == 0) ? 16 : *capacity * 2;
+  void *new_block = allocator_resize(block, new_capacity, size);
+  if (new_block == NULL) {
+    return NULL;
+  }
+  *capacity = new_capacity;
+  return new_block;
 }
 
 /**

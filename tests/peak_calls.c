@@ -15,7 +15,7 @@ size_t run_calls_in_peak(unsigned char *memory, uint64_t seed) {
   choose_allocator(&functions);
   size_t wrong_count = run_random_calls(seed, 500, 1000);
   choose_allocator(NULL);
-  size_t peak = allocator_arena_peak(&arena);
+  size_t peak = allocator_arena_needed_size(&arena);
   for (size_t offset = 0; offset < 16; offset++) {
     unsigned char *small_memory = allocator_allocate(peak + offset, 1);
     if (small_memory == NULL) {

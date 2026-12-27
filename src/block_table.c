@@ -160,6 +160,9 @@ static size_t block_table_reserve_or_tell_capacity(struct allocator_block_table 
  */
 static struct allocator_block_record *create_records(size_t capacity, const struct allocator *source) {
   size_t size = allocator_size_multiply(capacity, sizeof(struct allocator_block_record));
+  if (size == SIZE_MAX) {
+    return NULL;
+  }
   struct allocator_block_record *records = source->allocate(size, source->context);
   if (records == NULL) {
     return NULL;

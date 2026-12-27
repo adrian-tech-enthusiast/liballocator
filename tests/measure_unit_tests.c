@@ -315,7 +315,7 @@ static int test_without_measuring(void) {
   size_t peak = allocator_counter_peak(&counter);
   int failure_count = unit_test_report("allocator_counter_start_measuring()", refused_status == 1, "no counter is refused");
   failure_count += unit_test_report("a counter that doesn't measure", start_status == 0 && limit_status == 1 && block != NULL, "it has no limit for the total");
-  failure_count += unit_test_report("a counter that doesn't measure", bytes == 0 && peak == 0, "it knows no bytes");
+  failure_count += unit_test_report("a counter that doesn't measure", bytes == SIZE_MAX && peak == SIZE_MAX, "it knows no bytes");
   if (block != NULL) {
     functions.release(block, functions.context);
   }
@@ -379,7 +379,7 @@ static int test_unknown_block(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_strict strict;
   struct allocator_counter counter;
-  int start_failures = allocator_strict_start(&strict, plain, 0, NULL, NULL);
+  int start_failures = allocator_strict_start(&strict, plain, 0);
   struct allocator strict_functions = allocator_strict_functions(&strict);
   start_failures += allocator_counter_start_measuring(&counter, &strict_functions);
   struct allocator functions = allocator_counter_functions(&counter);
