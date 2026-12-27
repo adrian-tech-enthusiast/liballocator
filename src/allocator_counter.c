@@ -358,20 +358,21 @@ static void free_and_count(void *block, void *context) {
 /**
  * Choose where the blocks of a counter come from.
  *
- * @param const struct allocator_counter *counter
+ * @param struct allocator_counter *counter
  *   The counter that has to start.
  * @param const struct allocator *source
  *   The source that the caller wants, or NULL for malloc().
  *
  * @return const struct allocator*
  *   The source. NULL when the counter can't start: it is NULL itself, the source lacks a
- *   function, or malloc() isn't in this build.
+ *   function or is the counter, or malloc() isn't in this build.
  */
-static const struct allocator *counter_choose_source(const struct allocator_counter *counter, const struct allocator *source) {
+static const struct allocator *counter_choose_source(struct allocator_counter *counter, const struct allocator *source) {
   if (counter == NULL) {
     return NULL;
   }
-  return allocator_source_or_default(source);
+  struct allocator own_functions = allocator_counter_functions(counter);
+  return allocator_source_or_default(source, &own_functions);
 }
 
 /** {@inheritdoc} */

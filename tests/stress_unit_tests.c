@@ -1004,12 +1004,15 @@ static int test_start(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator without_release = *plain;
   without_release.release = NULL;
+  struct allocator own_functions = allocator_stress_functions(&stress);
   int no_stress_status = allocator_stress_start(NULL, plain);
   int source_status = allocator_stress_start(&stress, &without_release);
+  int own_status = allocator_stress_start(&stress, &own_functions);
   int right_status = allocator_stress_start(&stress, plain);
   int failure_count = unit_test_report("allocator_stress_start()", no_stress_status == 1, "no stress allocator is refused");
   failure_count += unit_test_report("allocator_stress_start()", source_status == 1, "a source that can't free is refused");
-  failure_count += unit_test_report("allocator_stress_start()", right_status == 0, "it starts after two refusals");
+  failure_count += unit_test_report("allocator_stress_start()", own_status == 1, "the stress allocator itself is refused as its source");
+  failure_count += unit_test_report("allocator_stress_start()", right_status == 0, "it starts after three refusals");
   return failure_count;
 }
 

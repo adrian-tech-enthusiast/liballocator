@@ -219,7 +219,7 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
 /**
  * Tell whether a pool can hand its larger requests to an allocator from now on.
  *
- * @param const struct allocator_pool *pool
+ * @param struct allocator_pool *pool
  *   The pool, or NULL.
  * @param const struct allocator *larger
  *   The allocator, or NULL.
@@ -227,16 +227,12 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
  * @return int
  *   1 when it can; otherwise 0.
  */
-static int pool_larger_is_allowed(const struct allocator_pool *pool, const struct allocator *larger) {
-  if (pool == NULL || !allocator_is_complete(larger)) {
+static int pool_larger_is_allowed(struct allocator_pool *pool, const struct allocator *larger) {
+  if (pool == NULL || pool->larger.allocate != NULL || pool->given_count > 0) {
     return 0;
   }
-
-  // A pool that asks itself would never come to an end.
-  if (larger->context == pool) {
-    return 0;
-  }
-  return pool->larger.allocate == NULL && pool->given_count == 0;
+  struct allocator own_functions = allocator_pool_functions(pool);
+  return allocator_can_stand_behind(larger, &own_functions);
 }
 
 /** {@inheritdoc} */

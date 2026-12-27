@@ -401,12 +401,14 @@ static int test_set_larger(void) {
   int null_status = allocator_pool_set_larger(&pool, NULL);
   int incomplete_status = allocator_pool_set_larger(&pool, &incomplete);
   int own_status = allocator_pool_set_larger(&pool, &own_functions);
-  int right_status = allocator_pool_set_larger(&pool, plain);
+  struct allocator other_functions = *plain;
+  other_functions.context = &pool;
+  int right_status = allocator_pool_set_larger(&pool, &other_functions);
   int second_status = allocator_pool_set_larger(&pool, plain);
   int failure_count = unit_test_report("allocator_pool_set_larger()", null_status == 1, "no allocator is refused");
   failure_count += unit_test_report("allocator_pool_set_larger()", incomplete_status == 1, "one that can't free is refused");
   failure_count += unit_test_report("allocator_pool_set_larger()", own_status == 1, "the pool itself is refused");
-  failure_count += unit_test_report("allocator_pool_set_larger()", start_status == 0 && right_status == 0, "a whole one is set after all that");
+  failure_count += unit_test_report("allocator_pool_set_larger()", start_status == 0 && right_status == 0, "other functions with the pool as their context are set after all that");
   failure_count += unit_test_report("allocator_pool_set_larger()", second_status == 1, "a second one is refused");
   return failure_count;
 }

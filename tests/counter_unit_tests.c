@@ -115,6 +115,28 @@ static int test_start(void) {
 }
 
 /**
+ * Start counters on their own functions, which would ask themselves without end, and on
+ * other functions with the same context: a program may have the counter as the first field
+ * of a struct of its own.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_own_functions(void) {
+  struct allocator_counter counter;
+  struct allocator own_functions = allocator_counter_functions(&counter);
+  struct allocator other_functions = *plain_allocator();
+  other_functions.context = &counter;
+  int own_status = allocator_counter_start(&counter, &own_functions);
+  int measuring_status = allocator_counter_start_measuring(&counter, &own_functions);
+  int other_status = allocator_counter_start(&counter, &other_functions);
+  int failure_count = unit_test_report("allocator_counter_start()", own_status == 1, "the counter itself is refused as its source");
+  failure_count += unit_test_report("allocator_counter_start_measuring()", measuring_status == 1, "the counter itself is refused as its source");
+  failure_count += unit_test_report("allocator_counter_start()", other_status == 0, "other functions with the counter as their context are taken");
+  return failure_count;
+}
+
+/**
  * Start a counter on C's own functions, and choose it for the blocks of a test.
  *
  * @param struct allocator_counter *counter
@@ -569,6 +591,7 @@ static int test_rounds(void) {
 /** {@inheritdoc} */
 int run_counter_unit_tests(void) {
   int failure_count = test_start();
+  failure_count += test_own_functions();
   failure_count += test_failing_source();
   failure_count += test_counts();
   failure_count += test_failures();
