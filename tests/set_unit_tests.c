@@ -3,6 +3,7 @@
  * @brief The tests of allocator_set(), and of what an allocator is asked for.
  */
 
+#include <errno.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -183,7 +184,7 @@ static void *record_resize(void *block, size_t size, void *context) {
 }
 
 /**
- * Write down that a block is to be freed.
+ * Write down that a block is to be freed, and change errno, as an allocator may.
  *
  * @param void *block
  *   The block.
@@ -196,6 +197,7 @@ static void record_free(void *block, void *context) {
   recorder->function = 'f';
   recorder->block = block;
   recorder->size = 0;
+  errno = EINVAL;
 }
 
 /**
@@ -372,6 +374,23 @@ static int test_zeroed_block(void) {
 }
 
 /**
+ * Free a block with an allocator that changes errno: the program finds it as it was.
+ *
+ * @return int
+ *   0 when the test passed; otherwise 1.
+ */
+static int test_error_number(void) {
+  int item = 0;
+  struct recorder recorder;
+  choose_recorder(&recorder, NULL);
+  errno = ENOENT;
+  allocator_free(&item);
+  int error_number = errno;
+  choose_allocator(NULL);
+  return unit_test_report("allocator_free()", recorder.call_count == 1 && error_number == ENOENT, "errno stays, although the allocator changes it");
+}
+
+/**
  * Make each call of the table.
  *
  * @return int
@@ -394,5 +413,6 @@ int run_set_unit_tests(void) {
   }
   failure_count += test_calls();
   failure_count += test_zeroed_block();
+  failure_count += test_error_number();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

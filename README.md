@@ -16,6 +16,8 @@ program can replace. It stands before the memory functions of C
   be too short. Two more functions work out a size that has several parts.
 - **An array that grows:** one call makes room for the next item, and doubles the array when it is
   full.
+- **`allocator_free()` leaves `errno` as it was,** whatever the allocator behind it does. So you can
+  free your memory first, and then say why a file couldn't be opened.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
 - **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
   from one array of a fixed size.
@@ -36,6 +38,7 @@ program can replace. It stands before the memory functions of C
 | Source | What the library takes from it | Where |
 |---|---|---|
 | [ISO/IEC 9899:2011](https://www.iso.org/standard/57853.html), "Programming languages - C", sections 7.22.3.3 to 7.22.3.5 | what `free()`, `malloc()` and `realloc()` may do: a new block holds any bytes, a new size may move it, and a freed one may not be used | `allocator_strict_functions()` |
+| [POSIX.1-2024](https://pubs.opengroup.org/onlinepubs/9799919799/functions/free.html), `free()` | freeing a block doesn't change `errno` | `allocator_free()` |
 | [How SQLite Is Tested](https://www.sqlite.org/testing.html), section 3.1, "Out-Of-Memory Testing" | a job runs again and again, and each time a later request fails: once alone, and once with all after it | `allocator_stress_run()` |
 | [Fast splittable pseudorandom number generators](https://doi.org/10.1145/2660193.2660195), Steele, Lea and Flood, 2014, with the [reference code](https://prng.di.unimi.it/splitmix64.c) of Sebastiano Vigna | SplitMix64, the generator that says which requests fail in a random round | `allocator_stress_run()` |
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
@@ -836,7 +839,7 @@ which six of them include:
 | `allocator_allocate_zeroed()` | does the same, with every byte 0 |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_make_room()` | makes room for one more item in an array that grows |
-| `allocator_free()` | frees a block |
+| `allocator_free()` | frees a block, and leaves `errno` as it was |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_start()` | starts a counter in front of another allocator |

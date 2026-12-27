@@ -3,6 +3,7 @@
  * @brief The calls of a program, and the one allocator that they all go to.
  */
 
+#include <errno.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
@@ -158,5 +159,9 @@ void allocator_free(void *block) {
     return;
   }
   const struct allocator *allocator = current_allocator();
+
+  // The allocator may change errno, and the caller may still need it.
+  int error_number = errno;
   allocator->release(block, allocator->context);
+  errno = error_number;
 }

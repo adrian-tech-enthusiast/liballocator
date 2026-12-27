@@ -122,7 +122,8 @@ void *allocator_resize(void *block, size_t count, size_t size);
 void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t size);
 
 /**
- * Free a block.
+ * Free a block. errno stays as it was, also when the allocator behind it changes it. So
+ * a program can free its memory first, and then say why a file couldn't be opened.
  *
  * @param void *block
  *   A block of this library, or NULL to do nothing.
