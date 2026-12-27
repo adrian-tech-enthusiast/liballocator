@@ -169,9 +169,8 @@ static int start_setup(struct strict_setup *setup, size_t kept_size) {
   memset(setup->finding_counts, 0, sizeof(setup->finding_counts));
   setup->last_request_number = 0;
   setup->block_to_free = NULL;
-  const struct allocator *plain = plain_allocator();
-  int counter_status = allocator_counter_start(&setup->counter, plain);
-  struct allocator counting = allocator_counter_functions(&setup->counter);
+  struct allocator counting;
+  int counter_status = start_plain_counter(&setup->counter, &counting);
   int strict_status = allocator_strict_start(&setup->strict, &counting, kept_size);
   allocator_strict_set_report(&setup->strict, count_finding, setup);
   setup->functions = allocator_strict_functions(&setup->strict);
@@ -609,16 +608,16 @@ static int start_strict_arena(struct strict_arena *all) {
 static int test_same_address(void) {
   struct strict_arena all;
   int start_failures = start_strict_arena(&all);
+  if (start_failures > 0) {
+    return unit_test_report("an address that is given again", 0, "all of them start");
+  }
   struct allocator functions = allocator_strict_functions(&all.strict);
   void *first_block = functions.allocate(50, functions.context);
   void *second_block = functions.allocate(50, functions.context);
-  if (start_failures > 0 || first_block == NULL || second_block == NULL) {
-    return unit_test_report("an address that is given again", 0, "it starts with two blocks");
-  }
   uintptr_t first_address = (uintptr_t)first_block;
   functions.release(first_block, functions.context);
   void *third_block = functions.allocate(50, functions.context);
-  int failure_count = unit_test_report("an address that is given again", (uintptr_t)third_block == first_address, "the arena gives it");
+  int failure_count = unit_test_report("an address that is given again", third_block != NULL && (uintptr_t)third_block == first_address, "the arena gives it");
   functions.release(second_block, functions.context);
 
   // While the third block is in use, the arena has given it and the table.
@@ -696,8 +695,25 @@ static int test_without_report(void) {
   return unit_test_report("without a function that is told", start_status == 0 && mistake_count == 1, "the mistake is counted");
 }
 
+/**
+ * Start a strict allocator as the other tests of this group do.
+ *
+ * @return int
+ *   0 when it starts; otherwise 1, and none of them can run.
+ */
+static int test_right_start(void) {
+  struct allocator_strict strict;
+  const struct allocator *plain = plain_allocator();
+  int status = allocator_strict_start(&strict, plain, 0);
+  return unit_test_report("allocator_strict_start()", status == 0, "a right start");
+}
+
 /** {@inheritdoc} */
 int run_strict_unit_tests(void) {
+  int start_failures = test_right_start();
+  if (start_failures > 0) {
+    return EXIT_FAILURE;
+  }
   int failure_count = test_start();
   failure_count += test_near_bytes();
   failure_count += test_freed_bytes();

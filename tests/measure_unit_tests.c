@@ -613,6 +613,22 @@ static int test_without_measuring(void) {
 }
 
 /**
+ * Give an address that is no block another size, and free it.
+ *
+ * @param const struct allocator *functions
+ *   The allocator that has never given it.
+ *
+ * @return void*
+ *   What the allocator gives for the new size, or NULL.
+ */
+static void *use_unknown_address(const struct allocator *functions) {
+  int number = 0;
+  void *resized = functions->resize(&number, 100, functions->context);
+  functions->release(&number, functions->context);
+  return resized;
+}
+
+/**
  * Hand a counter an address that it never gave. Its source has to say what is wrong.
  *
  * @return int
@@ -625,14 +641,15 @@ static int test_unknown_block(void) {
   int start_failures = allocator_strict_start(&strict, plain, 0);
   struct allocator strict_functions = allocator_strict_functions(&strict);
   start_failures += allocator_counter_start_measuring(&counter, &strict_functions);
+  if (start_failures > 0) {
+    return unit_test_report("an address that is no block", 0, "both of them start");
+  }
   struct allocator functions = allocator_counter_functions(&counter);
   void *block = functions.allocate(10, functions.context);
-  if (start_failures > 0 || block == NULL) {
+  if (block == NULL) {
     return unit_test_report("an address that is no block", 0, "there is a block beside it");
   }
-  int number = 0;
-  void *resized = functions.resize(&number, 100, functions.context);
-  functions.release(&number, functions.context);
+  void *resized = use_unknown_address(&functions);
   size_t bytes = allocator_counter_bytes(&counter);
   functions.release(block, functions.context);
   size_t mistake_count = allocator_strict_finish(&strict);
@@ -811,8 +828,11 @@ static int test_full_table(void) {
   int start_failures = allocator_counter_start(&small_source, plain);
   struct allocator small_functions = allocator_counter_functions(&small_source);
   start_failures += start_busy_counter(&measured, &small_functions);
+  if (start_failures > 0) {
+    return unit_test_report("a full table", 0, "both of them start");
+  }
   void *block = measured.functions.allocate(10, measured.functions.context);
-  if (start_failures > 0 || block == NULL) {
+  if (block == NULL) {
     return unit_test_report("a full table", 0, "there is a block");
   }
 
@@ -896,8 +916,25 @@ static int test_threads(void) {
   return failure_count;
 }
 
+/**
+ * Start a counter that measures as the other tests of this group do.
+ *
+ * @return int
+ *   0 when it starts; otherwise 1, and none of them can run.
+ */
+static int test_right_start(void) {
+  struct allocator_counter counter;
+  const struct allocator *plain = plain_allocator();
+  int status = allocator_counter_start_measuring(&counter, plain);
+  return unit_test_report("allocator_counter_start_measuring()", status == 0, "a right start");
+}
+
 /** {@inheritdoc} */
 int run_measure_unit_tests(void) {
+  int start_failures = test_right_start();
+  if (start_failures > 0) {
+    return EXIT_FAILURE;
+  }
   int failure_count = test_by_hand();
   failure_count += test_limit_at_peak();
   failure_count += test_script(&scripts[0]);

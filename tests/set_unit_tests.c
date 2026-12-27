@@ -311,13 +311,11 @@ static int check_set(const struct allocator *allocator, int expected_status, con
 /**
  * Try the allocators that are refused: each one lacks one thing.
  *
- * @param const struct allocator *own
- *   An allocator that lacks nothing.
- *
  * @return int
  *   The number of tests that failed.
  */
-static int test_refused_allocators(const struct allocator *own) {
+static int test_refused_allocators(void) {
+  const struct allocator *own = chosen_allocator();
   struct allocator without_allocate = *own;
   without_allocate.allocate = NULL;
   struct allocator without_resize = *own;
@@ -339,11 +337,10 @@ static int test_refused_allocators(const struct allocator *own) {
  */
 static int test_set(void) {
   struct allocator own = *chosen_allocator();
-  int failure_count = test_refused_allocators(&own);
 
   // What was refused so far, and a request for nothing, close nothing.
   void *nothing = allocator_allocate(0, 1);
-  failure_count += unit_test_report("allocator_allocate()", nothing == NULL, "no items are refused before an allocator is set");
+  int failure_count = unit_test_report("allocator_allocate()", nothing == NULL, "no items are refused before an allocator is set");
   failure_count += check_set(&own, 0, "a whole one is set after all that");
   failure_count += check_set(&own, 1, "a second one is refused");
 
@@ -390,7 +387,11 @@ static int test_calls(void) {
 
 /** {@inheritdoc} */
 int run_set_unit_tests(void) {
-  int failure_count = test_set();
+  int failure_count = test_refused_allocators();
+  int set_failures = test_set();
+  if (set_failures > 0) {
+    return EXIT_FAILURE;  // The calls would go to malloc(), which takes no address of a variable.
+  }
   failure_count += test_calls();
   failure_count += test_zeroed_block();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

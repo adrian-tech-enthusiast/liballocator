@@ -639,8 +639,25 @@ static int test_strict(void) {
   return failure_count;
 }
 
+/**
+ * Start a pool as the other tests of this group do.
+ *
+ * @return int
+ *   0 when it starts; otherwise 1, and none of them can run.
+ */
+static int test_right_start(void) {
+  _Alignas(16) unsigned char memory[32];
+  struct allocator_pool pool;
+  int status = allocator_pool_start(&pool, memory, sizeof(memory), 16);
+  return unit_test_report("allocator_pool_start()", status == 0, "a right start");
+}
+
 /** {@inheritdoc} */
 int run_pool_unit_tests(void) {
+  int start_failures = test_right_start();
+  if (start_failures > 0) {
+    return EXIT_FAILURE;
+  }
   int failure_count = test_start();
   failure_count += test_set_larger();
   failure_count += test_late_larger();
