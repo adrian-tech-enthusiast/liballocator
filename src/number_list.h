@@ -1,6 +1,12 @@
 #ifndef NUMBER_LIST_H
 #define NUMBER_LIST_H
 
+/**
+ * @file number_list.h
+ * @brief A list of numbers for the library only, in memory from a source that the caller
+ * names.
+ */
+
 #include <stddef.h>
 #include "../include/allocator_type.h"
 
