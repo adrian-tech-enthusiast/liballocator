@@ -71,7 +71,7 @@ static int is_apart_from_earlier(const struct allocator_block *blocks, size_t in
   const struct allocator_block *block = &blocks[index];
   for (size_t i = 0; i < index; i++) {
     int is_one_written = block->is_written != 0 || blocks[i].is_written != 0;
-    if (is_one_written == 1 && blocks_share_byte(block, &blocks[i])) {
+    if (is_one_written != 0 && blocks_share_byte(block, &blocks[i])) {
       return 0;
     }
   }

@@ -1,6 +1,7 @@
 /**
  * @file block_table.c
- * @brief A hash table from the address of a block to its record, with a lock for the threads.
+ * @brief A hash table from the address of a block to its record, with a lock for the threads. The
+ *   counter that measures, the strict and the stress allocator find their blocks with it.
  */
 
 #include <stdint.h>
@@ -103,7 +104,7 @@ static size_t count_steps(const struct allocator_block_table *table, size_t from
 }
 
 /** {@inheritdoc} */
-void allocator_block_table_start(struct allocator_block_table *table) {
+void allocator_internal_block_table_start(struct allocator_block_table *table) {
   table->records = NULL;
   table->capacity = 0;
   table->reserved_count = 0;
@@ -111,7 +112,7 @@ void allocator_block_table_start(struct allocator_block_table *table) {
 }
 
 /** {@inheritdoc} */
-void allocator_block_table_lock(struct allocator_block_table *table) {
+void allocator_internal_block_table_lock(struct allocator_block_table *table) {
   int is_taken = atomic_flag_test_and_set(&table->lock);
   while (is_taken != 0) {
     let_others_work();
@@ -120,7 +121,7 @@ void allocator_block_table_lock(struct allocator_block_table *table) {
 }
 
 /** {@inheritdoc} */
-void allocator_block_table_unlock(struct allocator_block_table *table) {
+void allocator_internal_block_table_unlock(struct allocator_block_table *table) {
   atomic_flag_clear(&table->lock);
 }
 
@@ -135,7 +136,7 @@ void allocator_block_table_unlock(struct allocator_block_table *table) {
  */
 static size_t block_table_reserve_or_tell_capacity(struct allocator_block_table *table) {
   size_t wanted_capacity = 0;
-  allocator_block_table_lock(table);
+  allocator_internal_block_table_lock(table);
   if (table->capacity == 0) {
     wanted_capacity = FIRST_CAPACITY;
   } else if (table->reserved_count == table->capacity / PLACES_PER_BLOCK) {
@@ -143,7 +144,7 @@ static size_t block_table_reserve_or_tell_capacity(struct allocator_block_table 
   } else {
     table->reserved_count++;
   }
-  allocator_block_table_unlock(table);
+  allocator_internal_block_table_unlock(table);
   return wanted_capacity;
 }
 
@@ -190,7 +191,7 @@ static void block_table_move_records(struct allocator_block_table *table, struct
   table->capacity = capacity;
   for (size_t i = 0; i < old_capacity; i++) {
     if (old_records[i].block != NULL) {
-      allocator_block_table_put(table, &old_records[i]);
+      allocator_internal_block_table_put(table, &old_records[i]);
     }
   }
 }
@@ -211,12 +212,12 @@ static void block_table_move_records(struct allocator_block_table *table, struct
  */
 static struct allocator_block_record *block_table_replace_records(struct allocator_block_table *table, struct allocator_block_record *records, size_t capacity) {
   struct allocator_block_record *unused_records = records;
-  allocator_block_table_lock(table);
+  allocator_internal_block_table_lock(table);
   if (table->capacity < capacity) {
     unused_records = table->records;
     block_table_move_records(table, records, capacity);
   }
-  allocator_block_table_unlock(table);
+  allocator_internal_block_table_unlock(table);
   return unused_records;
 }
 
@@ -246,7 +247,7 @@ static int block_table_grow(struct allocator_block_table *table, size_t capacity
 }
 
 /** {@inheritdoc} */
-int allocator_block_table_reserve(struct allocator_block_table *table, const struct allocator *source) {
+int allocator_internal_block_table_reserve(struct allocator_block_table *table, const struct allocator *source) {
   size_t wanted_capacity = block_table_reserve_or_tell_capacity(table);
   while (wanted_capacity != 0) {
     int status = block_table_grow(table, wanted_capacity, source);
@@ -261,36 +262,36 @@ int allocator_block_table_reserve(struct allocator_block_table *table, const str
 }
 
 /** {@inheritdoc} */
-void allocator_block_table_give_back(struct allocator_block_table *table, const struct allocator *source) {
+void allocator_internal_block_table_give_back(struct allocator_block_table *table, const struct allocator *source) {
   struct allocator_block_record *unused_records = NULL;
-  allocator_block_table_lock(table);
+  allocator_internal_block_table_lock(table);
   table->reserved_count--;
   if (table->reserved_count == 0) {
     unused_records = table->records;
     table->records = NULL;
     table->capacity = 0;
   }
-  allocator_block_table_unlock(table);
+  allocator_internal_block_table_unlock(table);
   if (unused_records != NULL) {
     source->release(unused_records, source->context);
   }
 }
 
 /** {@inheritdoc} */
-void *allocator_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size) {
-  int status = allocator_block_table_reserve(table, source);
+void *allocator_internal_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size) {
+  int status = allocator_internal_block_table_reserve(table, source);
   if (status != 0) {
     return NULL;
   }
   void *block = owner->allocate(size, owner->context);
   if (block == NULL) {
-    allocator_block_table_give_back(table, source);
+    allocator_internal_block_table_give_back(table, source);
   }
   return block;
 }
 
 /** {@inheritdoc} */
-void allocator_block_table_put(struct allocator_block_table *table, const struct allocator_block_record *record) {
+void allocator_internal_block_table_put(struct allocator_block_table *table, const struct allocator_block_record *record) {
   size_t place = first_place(table, record->block);
   while (table->records[place].block != NULL) {
     place = next_place(table, place);
@@ -299,7 +300,7 @@ void allocator_block_table_put(struct allocator_block_table *table, const struct
 }
 
 /** {@inheritdoc} */
-struct allocator_block_record *allocator_block_table_find(const struct allocator_block_table *table, const void *block) {
+struct allocator_block_record *allocator_internal_block_table_find(const struct allocator_block_table *table, const void *block) {
   if (table->capacity == 0) {
     return NULL;
   }
@@ -314,7 +315,7 @@ struct allocator_block_record *allocator_block_table_find(const struct allocator
 }
 
 /** {@inheritdoc} */
-struct allocator_block_record allocator_block_table_take(struct allocator_block_table *table, struct allocator_block_record *found) {
+struct allocator_block_record allocator_internal_block_table_take(struct allocator_block_table *table, const struct allocator_block_record *found) {
   struct allocator_block_record record = *found;
 
   // A search stops at an empty place. So each record behind this one moves into
@@ -336,13 +337,13 @@ struct allocator_block_record allocator_block_table_take(struct allocator_block_
 }
 
 /** {@inheritdoc} */
-struct allocator_block_record allocator_block_table_remove(struct allocator_block_table *table, const void *block) {
+struct allocator_block_record allocator_internal_block_table_remove(struct allocator_block_table *table, const void *block) {
   struct allocator_block_record record = {.block = NULL};
-  allocator_block_table_lock(table);
-  struct allocator_block_record *found = allocator_block_table_find(table, block);
+  allocator_internal_block_table_lock(table);
+  struct allocator_block_record *found = allocator_internal_block_table_find(table, block);
   if (found != NULL) {
-    record = allocator_block_table_take(table, found);
+    record = allocator_internal_block_table_take(table, found);
   }
-  allocator_block_table_unlock(table);
+  allocator_internal_block_table_unlock(table);
   return record;
 }

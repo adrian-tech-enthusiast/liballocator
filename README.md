@@ -943,6 +943,42 @@ which six of them include:
 | `allocator_pool_functions()` | gives the pool as an allocator |
 | `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` | tell how many blocks a pool has, and how many it needs |
 
+## How it is built
+
+Every allocator is a `struct allocator`: three functions that allocate, resize and free, and a
+context that they get. Most of them have another one behind them, the source, and hand each request
+on to it. So a program can put them in front of each other, and `malloc()` stands at the end:
+
+| Part | Files in `src/` |
+|---|---|
+| **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `default_allocator.c` is the one of a program that sets none: `malloc()` |
+| **Helpers for a caller** | `allocator_size.c` works sizes out, and `allocator_overlap.c` tells whether blocks share a byte |
+| **The counter** | `allocator_counter.c` counts the requests and refuses chosen ones, `allocator_counter_sizes.c` measures the blocks, and `allocator_counter_rounds.c` lets each request of a job fail in turn |
+| **The strict allocator** | `allocator_strict.c` takes the requests, `allocator_strict_marks.c` fills the blocks and looks at them, and `allocator_strict_kept_blocks.c` keeps the freed ones |
+| **The stress allocator** | `allocator_stress.c` knows which rounds there are, `allocator_stress_round.c` plays one, `allocator_stress_requests.c` decides which request fails, and `allocator_stress_report.c` says what a round has shown |
+| **An array of the program** | `allocator_arena.c` cuts blocks of any size out of it, and `allocator_pool.c` blocks of one size. They have no source. `alignment.c` finds the first place for a block |
+| **What several of them need** | `complete_allocator.c` chooses the source, `block_table.c` knows every block with its size, `number_list.c` keeps numbers, and `capacity.c` says how an array grows |
+
+A request goes this way in a test that has installed a counter:
+
+1. `allocator_allocate()` multiplies the number of items by their size, and refuses a 0 and a
+   product that is too large.
+2. It asks the allocator that is set, which is the counter.
+3. The counter counts the request. When this is the one that has to fail, it gives `NULL`.
+4. Otherwise it asks its source, which is `malloc()`, and hands the block back.
+
+The functions with `internal` in their names are for these files only.
+
+## From version 2 to version 3
+
+Two types have new names. A program that only hands its function over doesn't name them, so it
+compiles as before:
+
+| Version 2 | Version 3 |
+|---|---|
+| `allocator_job` | `allocator_job_function` |
+| `allocator_report` | `allocator_report_function` |
+
 ## From version 1 to version 2
 
 The four functions for blocks work as before, bit for bit. The compiler reports each of these calls:

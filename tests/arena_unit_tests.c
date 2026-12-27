@@ -399,7 +399,7 @@ static int count_unaligned_blocks(unsigned char *memory) {
   struct allocator functions = allocator_arena_functions(&arena);
   int wrong_count = 0;
   for (size_t size = 1; size <= 40; size++) {
-    void *block = functions.allocate(size, functions.context);
+    const void *block = functions.allocate(size, functions.context);
     if (block == NULL || (uintptr_t)block % 16 != 0) {
       wrong_count++;
     }

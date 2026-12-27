@@ -19,7 +19,7 @@ static void let_other_thread_work(struct busy_source *busy) {
   for (size_t i = 0; i < asked_count; i++) {
     busy->blocks[i] = busy->front.allocate(busy->asked_size, busy->front.context);
     busy->last_address = (uintptr_t)busy->blocks[i];
-    if (busy->is_giving_back == 1 && busy->blocks[i] != NULL) {
+    if (busy->is_giving_back != 0 && busy->blocks[i] != NULL) {
       busy->front.release(busy->blocks[i], busy->front.context);
       busy->blocks[i] = NULL;
     }
@@ -63,7 +63,7 @@ static void *allocate_busily(size_t size, void *context) {
  */
 static void *resize_busily(void *block, size_t size, void *context) {
   struct busy_source *busy = context;
-  if (busy->is_refusing == 1) {
+  if (busy->is_refusing != 0) {
     busy->is_refusing = 0;
     let_other_thread_work(busy);
     return NULL;

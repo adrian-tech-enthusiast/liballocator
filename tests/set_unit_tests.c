@@ -280,12 +280,12 @@ static int test_call(const struct call_case *test) {
   int item = 0;
   unsigned char room[32];
   struct recorder recorder;
-  void *block = (test->has_block == 1) ? &item : NULL;
-  void *answer = (test->has_answer == 1) ? room : NULL;
+  void *block = (test->has_block != 0) ? &item : NULL;
+  void *answer = (test->has_answer != 0) ? room : NULL;
   choose_recorder(&recorder, answer);
-  void *result = make_call(test, block);
+  const void *result = make_call(test, block);
   choose_allocator(NULL);
-  void *expected_result = (test->asked_function != '-') ? answer : NULL;
+  const void *expected_result = (test->asked_function != '-') ? answer : NULL;
   int is_right = is_right_request(&recorder, test, block);
   int failure_count = unit_test_report("what the allocator is asked for", is_right, test->name);
   failure_count += unit_test_report("the program gets the allocator's block, or NULL", result == expected_result, test->name);
@@ -341,7 +341,7 @@ static int test_set(void) {
   struct allocator own = *chosen_allocator();
 
   // What was refused so far, and a request for nothing, close nothing.
-  void *nothing = allocator_allocate(0, 1);
+  const void *nothing = allocator_allocate(0, 1);
   int failure_count = unit_test_report("allocator_allocate()", nothing == NULL, "no items are refused before an allocator is set");
   failure_count += check_set(&own, 0, "a whole one is set after all that");
   failure_count += check_set(&own, 1, "a second one is refused");
@@ -363,9 +363,9 @@ static int test_zeroed_block(void) {
   struct recorder recorder;
   memset(bytes, 0xA5, sizeof(bytes));
   choose_recorder(&recorder, bytes);
-  void *plain = allocator_allocate(3, 2);
+  const void *plain = allocator_allocate(3, 2);
   int failure_count = unit_test_report("allocator_allocate()", plain == bytes && bytes[0] == 0xA5, "the bytes stay as the allocator gives them");
-  void *zeroed = allocator_allocate_zeroed(3, 2);
+  const void *zeroed = allocator_allocate_zeroed(3, 2);
   choose_allocator(NULL);
   const unsigned char expected[7] = {0, 0, 0, 0, 0, 0, 0xA5};
   int difference = memcmp(bytes, expected, sizeof(bytes));

@@ -338,7 +338,7 @@ static int test_failing_source(void) {
   }
   struct allocator functions = allocator_counter_functions(&counter);
   allocator_counter_fail_once(&source, 1);
-  void *missing = functions.allocate(1, functions.context);
+  const void *missing = functions.allocate(1, functions.context);
   int failure_count = unit_test_report("a source without memory", missing == NULL, "the caller gets NULL");
   failure_count += check_counts(&counter, 0, 1, "a block that isn't there doesn't count");
   failure_count += check_counts(&source, 0, 1, "the source was asked");
@@ -460,10 +460,10 @@ static enum allocator_job_result play_round_job(void *context) {
   if (missing_block == 0 || missing_block != job->leaking_block) {
     free_round_blocks(job);
   }
-  if (missing_block > 0 && job->is_wrong_without_memory == 1) {
+  if (missing_block > 0 && job->is_wrong_without_memory != 0) {
     return ALLOCATOR_JOB_WRONG;
   }
-  return (missing_block > 0 || job->is_always_failing == 1) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
+  return (missing_block > 0 || job->is_always_failing != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
 }
 
 /**
@@ -683,7 +683,7 @@ static int test_freed_twice(size_t block_count, const char *name) {
   struct allocator functions = allocator_counter_functions(&counter);
   size_t given_count = 0;
   for (size_t i = 0; i < block_count; i++) {
-    void *block = functions.allocate(1, functions.context);
+    const void *block = functions.allocate(1, functions.context);
     given_count += (block == NULL) ? 0 : 1;
   }
   const struct allocator_counter_report expected = {1, 1, 2};

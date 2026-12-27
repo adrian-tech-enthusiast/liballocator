@@ -512,11 +512,11 @@ static int test_request_numbers(void) {
   struct strict_setup setup;
   int failure_count = start_setup(&setup, 0);
   int number = 0;
-  void *unknown_block = setup.functions.resize(&number, 1, setup.functions.context);
+  const void *unknown_block = setup.functions.resize(&number, 1, setup.functions.context);
   allocator_counter_fail_from(&setup.counter, 1);
-  void *refused_block = setup.functions.allocate(1, setup.functions.context);
+  const void *refused_block = setup.functions.allocate(1, setup.functions.context);
   allocator_counter_fail_none(&setup.counter);
-  void *huge_block = setup.functions.allocate(SIZE_MAX - 1, setup.functions.context);
+  const void *huge_block = setup.functions.allocate(SIZE_MAX - 1, setup.functions.context);
   void *block = setup.functions.allocate(1, setup.functions.context);
   if (block == NULL) {
     return failure_count + unit_test_report("the number of a request", 0, "there is a block");
@@ -540,15 +540,15 @@ static int test_request_numbers(void) {
 static int test_largest_sizes(void) {
   struct strict_setup setup;
   int failure_count = start_setup(&setup, 0);
-  void *largest_block = setup.functions.allocate(SIZE_MAX - 1, setup.functions.context);
-  void *large_block = setup.functions.allocate(SIZE_MAX - GUARDS_SIZE, setup.functions.context);
+  const void *largest_block = setup.functions.allocate(SIZE_MAX - 1, setup.functions.context);
+  const void *large_block = setup.functions.allocate(SIZE_MAX - GUARDS_SIZE, setup.functions.context);
   size_t call_count = allocator_counter_calls(&setup.counter);
   int is_refused = largest_block == NULL && large_block == NULL && call_count == 0;
   failure_count += unit_test_report("a size that is too large with the guards", is_refused, "the source is never asked");
 
   // One byte less fits. The first request is the one for the table.
   allocator_counter_fail_once(&setup.counter, 2);
-  void *fitting_block = setup.functions.allocate(SIZE_MAX - GUARDS_SIZE - 1, setup.functions.context);
+  const void *fitting_block = setup.functions.allocate(SIZE_MAX - GUARDS_SIZE - 1, setup.functions.context);
   call_count = allocator_counter_calls(&setup.counter);
   failure_count += unit_test_report("the largest size that fits", fitting_block == NULL && call_count == 2, "the source is asked");
   failure_count += finish_setup(&setup, 0, "the largest sizes");
@@ -749,10 +749,10 @@ static int test_new_size_of_no_block(void) {
     return failure_count + unit_test_report("another size", 0, "there is a block");
   }
   setup.functions.release(block, setup.functions.context);
-  void *after_free = setup.functions.resize(block, 5, setup.functions.context);
+  const void *after_free = setup.functions.resize(block, 5, setup.functions.context);
   failure_count += unit_test_report("another size", after_free == NULL, "a block that was freed gives NULL");
   int number = 0;
-  void *unknown = setup.functions.resize(&number, 5, setup.functions.context);
+  const void *unknown = setup.functions.resize(&number, 5, setup.functions.context);
   failure_count += unit_test_report("another size", unknown == NULL, "an address that is no block gives NULL");
   return failure_count + finish_setup(&setup, 2, "another size of no block");
 }

@@ -129,7 +129,7 @@ struct allocator_finding {
  * Gets each finding, at the moment when it is found. With several threads, two
  * calls can come at the same time. It must not call the functions of this library.
  */
-typedef void (*allocator_report)(const struct allocator_finding *finding, void *context);
+typedef void (*allocator_report_function)(const struct allocator_finding *finding, void *context);
 
 /**
  * A strict allocator. The program declares one, and it has to stay as long as the
@@ -147,9 +147,9 @@ struct allocator_strict {
   /**
    * Gets each finding, or NULL.
    *
-   * @var allocator_report report.
+   * @var allocator_report_function report.
    */
-  allocator_report report;
+  allocator_report_function report;
 
   /**
    * Handed to it as it is.
@@ -241,12 +241,12 @@ int allocator_strict_start(struct allocator_strict *strict, const struct allocat
  *
  * @param struct allocator_strict *strict
  *   The strict allocator, which was started.
- * @param allocator_report report
+ * @param allocator_report_function report
  *   The function. NULL: the mistakes are only counted.
  * @param void *context
  *   Handed to it as it is.
  */
-void allocator_strict_set_report(struct allocator_strict *strict, allocator_report report, void *context);
+void allocator_strict_set_report(struct allocator_strict *strict, allocator_report_function report, void *context);
 
 /**
  * Give what allocator_set() needs to put a strict allocator in place.

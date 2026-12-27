@@ -1,0 +1,112 @@
+/**
+ * @file allocator_stress_requests.h
+ * @brief The requests of a job in a round, for the library only.
+ */
+
+#ifndef ALLOCATOR_STRESS_REQUESTS_H
+#define ALLOCATOR_STRESS_REQUESTS_H
+
+#include <stddef.h>
+#include "../include/allocator_stress.h"
+#include "number_list.h"
+
+/**
+ * What the first round writes down for the others.
+ */
+struct allocator_stress_lists {
+
+  /**
+   * Each size that the job asks for, once, from the smallest to the largest.
+   *
+   * @var struct allocator_number_list sizes.
+   */
+  struct allocator_number_list sizes;
+
+  /**
+   * Each new peak of the job, from the smallest to the largest.
+   *
+   * @var struct allocator_number_list peaks.
+   */
+  struct allocator_number_list peaks;
+
+  /**
+   * For each round in which one request fails: how many requests come after it.
+   *
+   * @var struct allocator_number_list later_counts.
+   */
+  struct allocator_number_list later_counts;
+
+  /**
+   * 1 when there was no memory for a number; otherwise 0.
+   *
+   * @var int is_incomplete.
+   */
+  int is_incomplete;
+};
+
+/**
+ * One request of the job.
+ */
+struct stress_request {
+
+  /**
+   * Its number since the start of the round, from 1.
+   *
+   * @var size_t number.
+   */
+  size_t number;
+
+  /**
+   * The size of the block until now in bytes; 0 for a new one.
+   *
+   * @var size_t old_size.
+   */
+  size_t old_size;
+
+  /**
+   * The size that it asks for in bytes.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+};
+
+/**
+ * Count a request. In a round, the strict allocator counts it with the same number.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ *
+ * @return size_t
+ *   Its number since the start of the round.
+ */
+size_t allocator_internal_stress_count_request(struct allocator_stress *stress);
+
+/**
+ * Decide whether a request has to fail, and count it as chosen then. Outside of a round,
+ * none has to.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param const struct stress_request *request
+ *   The request.
+ *
+ * @return int
+ *   1 when it has to fail; otherwise 0.
+ */
+int allocator_internal_stress_choose_request(struct allocator_stress *stress, const struct stress_request *request);
+
+/**
+ * Write down what a request did, for the end of the round and for later rounds.
+ * Outside of a round, nothing is written down.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param const struct stress_request *request
+ *   The request.
+ * @param const void *block
+ *   The block that it got, or NULL.
+ */
+void allocator_internal_stress_note_request(struct allocator_stress *stress, const struct stress_request *request, const void *block);
+
+#endif // ALLOCATOR_STRESS_REQUESTS_H

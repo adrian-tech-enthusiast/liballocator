@@ -1,6 +1,7 @@
 /**
  * @file allocator.c
- * @brief The calls of a program, and the one allocator that they all go to.
+ * @brief The calls of a program, and the one allocator that they all go to. A size that doesn't fit
+ *   is refused here, so no allocator sees it.
  */
 
 #include <errno.h>
@@ -37,7 +38,7 @@ static const struct allocator *current_allocator(void) {
   if (own_allocator.allocate != NULL) {
     return &own_allocator;
   }
-  return allocator_default();
+  return allocator_internal_default();
 }
 
 /**
@@ -57,7 +58,7 @@ static int is_valid_size(size_t byte_count) {
 
 /** {@inheritdoc} */
 int allocator_set(const struct allocator *allocator) {
-  if (!allocator_is_complete(allocator)) {
+  if (!allocator_internal_is_complete(allocator)) {
     return 1;
   }
 
@@ -144,7 +145,7 @@ void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t si
   if (count < *capacity) {
     return block;
   }
-  size_t new_capacity = allocator_next_capacity(*capacity);
+  size_t new_capacity = allocator_internal_next_capacity(*capacity);
   void *new_block = allocator_resize(block, new_capacity, size);
   if (new_block == NULL) {
     return NULL;

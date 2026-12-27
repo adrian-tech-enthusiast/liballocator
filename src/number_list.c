@@ -1,6 +1,7 @@
 /**
  * @file number_list.c
- * @brief A list of numbers that doubles its memory when it is full.
+ * @brief A list of numbers that doubles its memory when it is full. A stress run writes into it
+ *   what its first rounds show.
  */
 
 #include <stdint.h>
@@ -44,7 +45,7 @@ static int number_list_make_room(struct allocator_number_list *list, const struc
   if (list->count < list->capacity) {
     return 0;
   }
-  size_t capacity = allocator_next_capacity(list->capacity);
+  size_t capacity = allocator_internal_next_capacity(list->capacity);
   size_t size = allocator_size_multiply(capacity, sizeof(*list->numbers));
   if (size == SIZE_MAX) {
     return 1;
@@ -86,14 +87,14 @@ static size_t number_list_find_place(const struct allocator_number_list *list, s
 }
 
 /** {@inheritdoc} */
-void allocator_number_list_start(struct allocator_number_list *list) {
+void allocator_internal_number_list_start(struct allocator_number_list *list) {
   list->numbers = NULL;
   list->count = 0;
   list->capacity = 0;
 }
 
 /** {@inheritdoc} */
-int allocator_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source) {
+int allocator_internal_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source) {
   int status = number_list_make_room(list, source);
   if (status != 0) {
     return 1;
@@ -104,7 +105,7 @@ int allocator_number_list_add(struct allocator_number_list *list, size_t number,
 }
 
 /** {@inheritdoc} */
-int allocator_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source) {
+int allocator_internal_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source) {
   size_t place = number_list_find_place(list, number);
   if (place < list->count && list->numbers[place] == number) {
     return 0;
@@ -121,7 +122,7 @@ int allocator_number_list_insert(struct allocator_number_list *list, size_t numb
 }
 
 /** {@inheritdoc} */
-size_t allocator_number_list_sum(const struct allocator_number_list *list) {
+size_t allocator_internal_number_list_sum(const struct allocator_number_list *list) {
   size_t sum = 0;
   for (size_t i = 0; i < list->count; i++) {
     sum += list->numbers[i];
@@ -130,9 +131,9 @@ size_t allocator_number_list_sum(const struct allocator_number_list *list) {
 }
 
 /** {@inheritdoc} */
-void allocator_number_list_free(struct allocator_number_list *list, const struct allocator *source) {
+void allocator_internal_number_list_free(struct allocator_number_list *list, const struct allocator *source) {
   if (list->numbers != NULL) {
     source->release(list->numbers, source->context);
   }
-  allocator_number_list_start(list);
+  allocator_internal_number_list_start(list);
 }

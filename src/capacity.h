@@ -17,6 +17,6 @@
  * @return size_t
  *   Twice as many, or 16 for the first block; SIZE_MAX when that doesn't fit.
  */
-size_t allocator_next_capacity(size_t capacity);
+size_t allocator_internal_next_capacity(size_t capacity);
 
 #endif // CAPACITY_H

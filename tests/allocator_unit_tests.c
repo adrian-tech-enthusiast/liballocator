@@ -198,8 +198,8 @@ static int test_refused_sizes(void) {
   if (numbers == NULL) {
     return unit_test_report("allocator_resize()", 0, "a block for sizes that are refused");
   }
-  void *empty = allocator_resize(numbers, 0, sizeof(int));
-  void *too_large = allocator_resize(numbers, SIZE_MAX / 2 + 2, 2);
+  const void *empty = allocator_resize(numbers, 0, sizeof(int));
+  const void *too_large = allocator_resize(numbers, SIZE_MAX / 2 + 2, 2);
   int is_unchanged = has_numbers(numbers, NUMBER_COUNT);
   allocator_free(numbers);
   int failure_count = unit_test_report("allocator_resize()", empty == NULL, "no items are refused");
@@ -288,7 +288,7 @@ static int test_right_steps(void) {
 
   // 16 without the check.
   size_t too_many_rows = allocator_size_multiply(SIZE_MAX / 4 + 2, 8);
-  void *resized = allocator_resize(block, too_many_rows, 2);
+  const void *resized = allocator_resize(block, too_many_rows, 2);
   failure_count += unit_test_report("allocator_resize()", resized == NULL && block[35] == 7, "a step that doesn't fit leaves the block");
   allocator_free(block);
   return failure_count;

@@ -337,7 +337,7 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
  *
  * @param struct allocator_counter *counter
  *   The counter, from which the job gets its memory.
- * @param allocator_job job
+ * @param allocator_job_function job
  *   The job.
  * @param void *context
  *   Handed to it as it is.
@@ -349,7 +349,7 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
  * @return struct allocator_counter_report
  *   What it has seen. Without a counter or a job nothing runs, and `wrong_count` is 1.
  */
-struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job job, void *context, size_t most_rounds);
+struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds);
 
 /**
  * Make no call fail because of its number any more. The limits stay.

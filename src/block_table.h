@@ -63,7 +63,7 @@ struct allocator_block_record {
  * @param struct allocator_block_table *table
  *   The table.
  */
-void allocator_block_table_start(struct allocator_block_table *table);
+void allocator_internal_block_table_start(struct allocator_block_table *table);
 
 /**
  * Wait until no other thread has the lock, and take it. It is never held while an
@@ -73,7 +73,7 @@ void allocator_block_table_start(struct allocator_block_table *table);
  * @param struct allocator_block_table *table
  *   The table.
  */
-void allocator_block_table_lock(struct allocator_block_table *table);
+void allocator_internal_block_table_lock(struct allocator_block_table *table);
 
 /**
  * Give the lock back.
@@ -81,13 +81,13 @@ void allocator_block_table_lock(struct allocator_block_table *table);
  * @param struct allocator_block_table *table
  *   The table.
  */
-void allocator_block_table_unlock(struct allocator_block_table *table);
+void allocator_internal_block_table_unlock(struct allocator_block_table *table);
 
 /**
  * Reserve a place for one more block, and make the table larger when it has to
  * be. The caller doesn't have the lock.
  *
- * A place stays reserved until allocator_block_table_give_back(), also while its
+ * A place stays reserved until allocator_internal_block_table_give_back(), also while its
  * record is taken out. So a record can always be put back.
  *
  * @param struct allocator_block_table *table
@@ -98,7 +98,7 @@ void allocator_block_table_unlock(struct allocator_block_table *table);
  * @return int
  *   0 when the place is reserved; 1 when there is no memory for a larger table.
  */
-int allocator_block_table_reserve(struct allocator_block_table *table, const struct allocator *source);
+int allocator_internal_block_table_reserve(struct allocator_block_table *table, const struct allocator *source);
 
 /**
  * Give up a reserved place that holds no record. With the last one, the memory
@@ -109,7 +109,7 @@ int allocator_block_table_reserve(struct allocator_block_table *table, const str
  * @param const struct allocator *source
  *   Where the memory of the table came from.
  */
-void allocator_block_table_give_back(struct allocator_block_table *table, const struct allocator *source);
+void allocator_internal_block_table_give_back(struct allocator_block_table *table, const struct allocator *source);
 
 /**
  * Reserve a place, and get a block for it. The caller doesn't have the lock.
@@ -126,7 +126,7 @@ void allocator_block_table_give_back(struct allocator_block_table *table, const 
  * @return void*
  *   The block, which has no record yet; NULL when there is no memory.
  */
-void *allocator_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size);
+void *allocator_internal_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size);
 
 /**
  * Put a record into a reserved place. The caller has the lock.
@@ -136,7 +136,7 @@ void *allocator_block_table_get_block(struct allocator_block_table *table, const
  * @param const struct allocator_block_record *record
  *   The record, which is copied.
  */
-void allocator_block_table_put(struct allocator_block_table *table, const struct allocator_block_record *record);
+void allocator_internal_block_table_put(struct allocator_block_table *table, const struct allocator_block_record *record);
 
 /**
  * Find the record of a block. The caller has the lock. The address is compared
@@ -151,21 +151,21 @@ void allocator_block_table_put(struct allocator_block_table *table, const struct
  *   The record in the table, valid until the lock is given back; NULL when there
  *   is none.
  */
-struct allocator_block_record *allocator_block_table_find(const struct allocator_block_table *table, const void *block);
+struct allocator_block_record *allocator_internal_block_table_find(const struct allocator_block_table *table, const void *block);
 
 /**
  * Take a record out. Its place stays reserved. The caller has the lock.
  *
  * @param struct allocator_block_table *table
  *   The table.
- * @param struct allocator_block_record *found
- *   The record in the table, as allocator_block_table_find() gave it. Afterwards
+ * @param const struct allocator_block_record *found
+ *   The record in the table, as allocator_internal_block_table_find() gave it. Afterwards
  *   another record can stand there.
  *
  * @return struct allocator_block_record
  *   A copy of the record.
  */
-struct allocator_block_record allocator_block_table_take(struct allocator_block_table *table, struct allocator_block_record *found);
+struct allocator_block_record allocator_internal_block_table_take(struct allocator_block_table *table, const struct allocator_block_record *found);
 
 /**
  * Look a block up, and take its record out. Its place stays reserved. The caller
@@ -179,6 +179,6 @@ struct allocator_block_record allocator_block_table_take(struct allocator_block_
  * @return struct allocator_block_record
  *   The record; its block is NULL, and its size 0, when there is none.
  */
-struct allocator_block_record allocator_block_table_remove(struct allocator_block_table *table, const void *block);
+struct allocator_block_record allocator_internal_block_table_remove(struct allocator_block_table *table, const void *block);
 
 #endif // BLOCK_TABLE_H

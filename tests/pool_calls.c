@@ -380,7 +380,7 @@ static size_t check_end(struct three_pools *all, size_t pool_index) {
 
   // One request more than there are blocks: the last one gets nothing.
   for (size_t i = 0; i <= BLOCK_COUNT; i++) {
-    unsigned char *bytes = all->functions.allocate(block_sizes[pool_index], all->functions.context);
+    const unsigned char *bytes = all->functions.allocate(block_sizes[pool_index], all->functions.context);
     wrong_count += check_answer(all, bytes, block_sizes[pool_index]);
   }
   return wrong_count;

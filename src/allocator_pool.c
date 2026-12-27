@@ -187,7 +187,7 @@ static size_t pool_block_units(size_t size) {
  *   The number of blocks; the first one starts at the first address that is aligned.
  */
 static size_t pool_count_blocks(const void *memory, size_t size, size_t block_units) {
-  size_t skipped_size = allocator_skipped_size(memory);
+  size_t skipped_size = allocator_internal_skipped_size(memory);
   if (size < skipped_size) {
     return 0;
   }
@@ -206,13 +206,13 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
     return 1;
   }
   unsigned char *bytes = memory;
-  pool->memory = bytes + allocator_skipped_size(memory);
+  pool->memory = bytes + allocator_internal_skipped_size(memory);
   pool->largest_request = block_size;
   pool->block_size = block_units * ALLOCATOR_ALIGNMENT;
   pool->block_count = block_count;
   pool->given_count = 0;
   pool->free_block = NULL;
-  pool->larger = allocator_without_functions();
+  pool->larger = allocator_internal_without_functions();
   return 0;
 }
 
@@ -258,7 +258,7 @@ static int pool_larger_is_allowed(const struct allocator_pool *pool, const struc
   if (pool == NULL || pool->larger.allocate != NULL || pool->given_count > 0) {
     return 0;
   }
-  return allocator_is_complete(larger) && !pool_stands_in_row(pool, larger);
+  return allocator_internal_is_complete(larger) && !pool_stands_in_row(pool, larger);
 }
 
 /** {@inheritdoc} */
@@ -273,7 +273,7 @@ int allocator_pool_set_larger(struct allocator_pool *pool, const struct allocato
 /** {@inheritdoc} */
 struct allocator allocator_pool_functions(struct allocator_pool *pool) {
   if (pool == NULL) {
-    return allocator_without_functions();
+    return allocator_internal_without_functions();
   }
   struct allocator functions = {allocate_in_pool, resize_in_pool, free_in_pool, pool};
   return functions;
