@@ -1,22 +1,43 @@
+/**
+ * @file allocator_counter.c
+ * @brief An allocator that counts the blocks of another one, measures them, and refuses
+ * the requests that a test chooses.
+ */
+
 #include <stdint.h>
 #include "../include/allocator_counter.h"
+#include "../include/allocator_size.h"
 #include "block_table.h"
 #include "complete_allocator.h"
 
 /**
- * Count a call that asks for memory, and tell whether it has to fail: because of its
- * number, or because of the size of the block.
+ * Count a call that asks for memory.
  *
  * @param struct allocator_counter *counter
  *   The counter.
+ *
+ * @return size_t
+ *   The number of the call, from 1.
+ */
+static size_t counter_count_call(struct allocator_counter *counter) {
+  return atomic_fetch_add(&counter->call_count, 1) + 1;
+}
+
+/**
+ * Tell whether a call has to fail: because of its number, or because of the size of
+ * its block.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter.
+ * @param size_t call
+ *   The number of the call.
  * @param size_t size
  *   The size of the block in bytes.
  *
  * @return int
  *   1 when it has to fail; otherwise 0.
  */
-static int count_call(struct allocator_counter *counter, size_t size) {
-  size_t call = atomic_fetch_add(&counter->call_count, 1) + 1;
+static int counter_has_to_refuse(const struct allocator_counter *counter, size_t call, size_t size) {
   size_t first_failure = atomic_load(&counter->first_failure);
   size_t last_failure = atomic_load(&counter->last_failure);
   size_t block_limit = atomic_load(&counter->block_limit);
@@ -25,8 +46,27 @@ static int count_call(struct allocator_counter *counter, size_t size) {
 }
 
 /**
+ * Tell whether more bytes are within the limit. The caller has the lock.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter.
+ * @param size_t size
+ *   The number of bytes.
+ *
+ * @return int
+ *   1 when they are; otherwise 0. A limit that was set later can be below the bytes that
+ *   are claimed already.
+ */
+static int counter_has_room(const struct allocator_counter *counter, size_t size) {
+  if (counter->claimed_bytes > counter->total_limit) {
+    return 0;
+  }
+  return size <= counter->total_limit - counter->claimed_bytes;
+}
+
+/**
  * Claim bytes, when they are within the limit. They are claimed before the source is
- * asked, so two threads can't pass the limit together. The caller has the lock.
+ * asked, so two threads can't pass the limit together.
  *
  * @param struct allocator_counter *counter
  *   The counter.
@@ -34,48 +74,71 @@ static int count_call(struct allocator_counter *counter, size_t size) {
  *   The number of bytes.
  *
  * @return int
- *   1 when they are claimed; otherwise 0.
+ *   0 when they are claimed; 1 when they are above the limit.
  */
-static int claim_bytes(struct allocator_counter *counter, size_t size) {
-  if (counter->claimed_bytes > counter->total_limit) {
-    return 0;
+static int counter_claim(struct allocator_counter *counter, size_t size) {
+  int status = 1;
+  allocator_block_table_lock(&counter->table);
+  if (counter_has_room(counter, size)) {
+    counter->claimed_bytes += size;
+    status = 0;
   }
-  if (size > counter->total_limit - counter->claimed_bytes) {
-    return 0;
-  }
-  counter->claimed_bytes += size;
-  return 1;
+  allocator_block_table_unlock(&counter->table);
+  return status;
 }
 
 /**
- * Note that bytes are in use that were claimed before, and look whether that is a new
- * peak. The caller has the lock.
+ * Give claimed bytes up, because the source had none.
  *
  * @param struct allocator_counter *counter
  *   The counter.
  * @param size_t size
  *   The number of bytes.
  */
-static void use_claimed_bytes(struct allocator_counter *counter, size_t size) {
-  size_t bytes = atomic_load(&counter->bytes) + size;
+static void counter_give_up_claim(struct allocator_counter *counter, size_t size) {
+  allocator_block_table_lock(&counter->table);
+  counter->claimed_bytes -= size;
+  allocator_block_table_unlock(&counter->table);
+}
+
+/**
+ * Measure a block that has another size now. The bytes that it grows by were claimed
+ * before. The caller has the lock.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param size_t old_size
+ *   Its size until now in bytes; 0 for a new block.
+ * @param size_t size
+ *   Its new size; 0 for a block that is freed.
+ */
+static void counter_change_bytes(struct allocator_counter *counter, size_t old_size, size_t size) {
+  size_t bytes = atomic_load(&counter->bytes) - old_size + size;
   atomic_store(&counter->bytes, bytes);
   if (bytes > atomic_load(&counter->peak)) {
     atomic_store(&counter->peak, bytes);
   }
+  if (size < old_size) {
+    counter->claimed_bytes -= old_size - size;
+  }
 }
 
 /**
- * Note that bytes are no longer in use. The caller has the lock.
+ * Write a new block down, and measure it.
  *
  * @param struct allocator_counter *counter
  *   The counter.
+ * @param void *block
+ *   The block. Its place in the table is reserved, and its bytes are claimed.
  * @param size_t size
- *   The number of bytes.
+ *   The size in bytes.
  */
-static void give_up_bytes(struct allocator_counter *counter, size_t size) {
-  size_t bytes = atomic_load(&counter->bytes) - size;
-  atomic_store(&counter->bytes, bytes);
-  counter->claimed_bytes -= size;
+static void counter_record_block(struct allocator_counter *counter, void *block, size_t size) {
+  struct allocator_block_record record = {.block = block, .size = size};
+  allocator_block_table_lock(&counter->table);
+  allocator_block_table_put(&counter->table, &record);
+  counter_change_bytes(counter, 0, size);
+  allocator_block_table_unlock(&counter->table);
 }
 
 /**
@@ -89,40 +152,79 @@ static void give_up_bytes(struct allocator_counter *counter, size_t size) {
  * @return void*
  *   The source's block, or NULL.
  */
-static void *allocate_and_measure(struct allocator_counter *counter, size_t size) {
-  allocator_block_table_lock(&counter->table);
-  int is_claimed = claim_bytes(counter, size);
-  allocator_block_table_unlock(&counter->table);
-  if (is_claimed == 0) {
+static void *counter_allocate_measured(struct allocator_counter *counter, size_t size) {
+  int status = counter_claim(counter, size);
+  if (status != 0) {
     return NULL;
   }
-  void *block = NULL;
-  int reserve_status = allocator_block_table_reserve(&counter->table, &counter->source);
-  if (reserve_status == 0) {
-    block = counter->source.allocate(size, counter->source.context);
+  void *block = allocator_block_table_get_block(&counter->table, &counter->source, &counter->source, size);
+  if (block == NULL) {
+    counter_give_up_claim(counter, size);
+    return NULL;
   }
-
-  allocator_block_table_lock(&counter->table);
-  if (block != NULL) {
-    struct allocator_block_record record = {block, size, 0, 0, NULL};
-    allocator_block_table_put(&counter->table, &record);
-    use_claimed_bytes(counter, size);
-  } else {
-    counter->claimed_bytes -= size;
-  }
-  allocator_block_table_unlock(&counter->table);
-  if (block == NULL && reserve_status == 0) {
-    allocator_block_table_give_back(&counter->table, &counter->source);
-  }
+  counter_record_block(counter, block, size);
   return block;
+}
+
+/**
+ * Let the source give a block another size, when the bytes that it grows by are within
+ * the limit.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, which measures.
+ * @param const struct allocator_block_record *record
+ *   The block.
+ * @param size_t size
+ *   The new size in bytes.
+ *
+ * @return void*
+ *   The source's block, or NULL, and then the old one is as it was.
+ */
+static void *counter_resize_within_limit(struct allocator_counter *counter, const struct allocator_block_record *record, size_t size) {
+  // A block that doesn't grow is never refused, also above the limit.
+  if (size <= record->size) {
+    return counter->source.resize(record->block, size, counter->source.context);
+  }
+  size_t added_size = size - record->size;
+  int status = counter_claim(counter, added_size);
+  if (status != 0) {
+    return NULL;
+  }
+  void *new_block = counter->source.resize(record->block, size, counter->source.context);
+  if (new_block == NULL) {
+    counter_give_up_claim(counter, added_size);
+  }
+  return new_block;
+}
+
+/**
+ * Put a record back that was taken out for a resize, and measure the block.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param struct allocator_block_record *record
+ *   The record.
+ * @param void *new_block
+ *   The block that the source gave, or NULL when the old one is as it was.
+ * @param size_t size
+ *   The size of the new block in bytes.
+ */
+static void counter_put_back(struct allocator_counter *counter, struct allocator_block_record *record, void *new_block, size_t size) {
+  allocator_block_table_lock(&counter->table);
+  if (new_block != NULL) {
+    counter_change_bytes(counter, record->size, size);
+    record->block = new_block;
+    record->size = size;
+  }
+  allocator_block_table_put(&counter->table, record);
+  allocator_block_table_unlock(&counter->table);
 }
 
 /**
  * Give a block another size, and measure it.
  *
- * The record is taken out before the source is asked: as soon as the source has moved
- * the block, another thread can get the old address. The place of the record stays
- * reserved, so it can always be put back.
+ * Its record is taken out before the source is asked: as soon as the source has moved
+ * the block, another thread can get the old address.
  *
  * @param struct allocator_counter *counter
  *   The counter, which measures.
@@ -134,43 +236,14 @@ static void *allocate_and_measure(struct allocator_counter *counter, size_t size
  * @return void*
  *   The source's block, or NULL, and then the old one is as it was.
  */
-static void *resize_and_measure(struct allocator_counter *counter, void *block, size_t size) {
-  allocator_block_table_lock(&counter->table);
-  struct allocator_block_record *found = allocator_block_table_find(&counter->table, block);
-  if (found == NULL) {
-    allocator_block_table_unlock(&counter->table);
+static void *counter_resize_measured(struct allocator_counter *counter, void *block, size_t size) {
+  struct allocator_block_record record = allocator_block_table_remove(&counter->table, block);
+  if (record.block == NULL) {
+    // The block isn't from this counter, so there is nothing to measure.
     return counter->source.resize(block, size, counter->source.context);
   }
-  size_t added_size = 0;
-  size_t removed_size = 0;
-  if (size > found->size) {
-    added_size = size - found->size;
-  } else {
-    removed_size = found->size - size;
-  }
-
-  // A block that doesn't grow is never refused, also above the limit.
-  int is_claimed = added_size == 0 || claim_bytes(counter, added_size);
-  if (is_claimed == 0) {
-    allocator_block_table_unlock(&counter->table);
-    return NULL;
-  }
-  struct allocator_block_record record = allocator_block_table_take(&counter->table, found);
-  allocator_block_table_unlock(&counter->table);
-
-  void *new_block = counter->source.resize(block, size, counter->source.context);
-
-  allocator_block_table_lock(&counter->table);
-  if (new_block != NULL) {
-    use_claimed_bytes(counter, added_size);
-    give_up_bytes(counter, removed_size);
-    record.block = new_block;
-    record.size = size;
-  } else {
-    counter->claimed_bytes -= added_size;
-  }
-  allocator_block_table_put(&counter->table, &record);
-  allocator_block_table_unlock(&counter->table);
+  void *new_block = counter_resize_within_limit(counter, &record, size);
+  counter_put_back(counter, &record, new_block, size);
   return new_block;
 }
 
@@ -182,24 +255,36 @@ static void *resize_and_measure(struct allocator_counter *counter, void *block, 
  * @param void *block
  *   The block.
  */
-static void free_and_measure(struct allocator_counter *counter, void *block) {
-  struct allocator_block_record record = {block, 0, 0, 0, NULL};
-  allocator_block_table_lock(&counter->table);
-  struct allocator_block_record *found = allocator_block_table_find(&counter->table, block);
-  int is_known = found != NULL;
-  if (is_known == 1) {
-    record = allocator_block_table_take(&counter->table, found);
-  }
-  allocator_block_table_unlock(&counter->table);
+static void counter_free_measured(struct allocator_counter *counter, void *block) {
+  struct allocator_block_record record = allocator_block_table_remove(&counter->table, block);
 
   // The source has the bytes back first. Only then may another thread use them.
   counter->source.release(block, counter->source.context);
-  if (is_known == 1) {
-    allocator_block_table_lock(&counter->table);
-    give_up_bytes(counter, record.size);
-    allocator_block_table_unlock(&counter->table);
-    allocator_block_table_give_back(&counter->table, &counter->source);
+  if (record.block == NULL) {
+    return;
   }
+  allocator_block_table_lock(&counter->table);
+  counter_change_bytes(counter, record.size, 0);
+  allocator_block_table_unlock(&counter->table);
+  allocator_block_table_give_back(&counter->table, &counter->source);
+}
+
+/**
+ * Allocate a block, and measure it when the counter does that.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param size_t size
+ *   The size in bytes.
+ *
+ * @return void*
+ *   The source's block, or NULL.
+ */
+static void *counter_allocate(struct allocator_counter *counter, size_t size) {
+  if (counter->is_measuring == 0) {
+    return counter->source.allocate(size, counter->source.context);
+  }
+  return counter_allocate_measured(counter, size);
 }
 
 /**
@@ -215,16 +300,11 @@ static void free_and_measure(struct allocator_counter *counter, void *block) {
  */
 static void *allocate_and_count(size_t size, void *context) {
   struct allocator_counter *counter = context;
-  int has_to_fail = count_call(counter, size);
-  if (has_to_fail == 1) {
+  size_t call = counter_count_call(counter);
+  if (counter_has_to_refuse(counter, call, size)) {
     return NULL;
   }
-  void *block = NULL;
-  if (counter->is_measuring == 1) {
-    block = allocate_and_measure(counter, size);
-  } else {
-    block = counter->source.allocate(size, counter->source.context);
-  }
+  void *block = counter_allocate(counter, size);
   if (block != NULL) {
     atomic_fetch_add(&counter->block_count, 1);
   }
@@ -232,7 +312,7 @@ static void *allocate_and_count(size_t size, void *context) {
 }
 
 /**
- * Give a block another size. It stays one block.
+ * Give a block another size, and count the call. It stays one block.
  *
  * @param void *block
  *   The block.
@@ -246,14 +326,14 @@ static void *allocate_and_count(size_t size, void *context) {
  */
 static void *resize_and_count(void *block, size_t size, void *context) {
   struct allocator_counter *counter = context;
-  int has_to_fail = count_call(counter, size);
-  if (has_to_fail == 1) {
+  size_t call = counter_count_call(counter);
+  if (counter_has_to_refuse(counter, call, size)) {
     return NULL;
   }
-  if (counter->is_measuring == 1) {
-    return resize_and_measure(counter, block, size);
+  if (counter->is_measuring == 0) {
+    return counter->source.resize(block, size, counter->source.context);
   }
-  return counter->source.resize(block, size, counter->source.context);
+  return counter_resize_measured(counter, block, size);
 }
 
 /**
@@ -266,10 +346,10 @@ static void *resize_and_count(void *block, size_t size, void *context) {
  */
 static void free_and_count(void *block, void *context) {
   struct allocator_counter *counter = context;
-  if (counter->is_measuring == 1) {
-    free_and_measure(counter, block);
-  } else {
+  if (counter->is_measuring == 0) {
     counter->source.release(block, counter->source.context);
+  } else {
+    counter_free_measured(counter, block);
   }
   atomic_fetch_sub(&counter->block_count, 1);
 }
@@ -347,43 +427,66 @@ void allocator_counter_limit_block(struct allocator_counter *counter, size_t siz
 }
 
 /**
- * Make all calls between two numbers fail.
+ * Give the number of a call that comes later.
  *
- * @param struct allocator_counter *counter
+ * @param const struct allocator_counter *counter
  *   The counter.
  * @param size_t call_number
- *   The first one, counted from now on. 0, and a number that no program reaches,
- *   make no call fail.
- * @param int is_lasting
- *   1 when all later calls have to fail too; 0 for this one only.
+ *   Its number, counted from now on.
+ *
+ * @return size_t
+ *   Its number since the start of the counter. SIZE_MAX, which no program reaches, when
+ *   that doesn't fit, and for 0: no call has this number.
  */
-static void set_failures(struct allocator_counter *counter, size_t call_number, int is_lasting) {
+static size_t counter_later_call(const struct allocator_counter *counter, size_t call_number) {
+  if (call_number == 0) {
+    return SIZE_MAX;
+  }
   size_t call_count = atomic_load(&counter->call_count);
-  if (call_number == 0 || call_number > SIZE_MAX - call_count) {
-    allocator_counter_fail_none(counter);
-    return;
-  }
-  size_t first_failure = call_count + call_number;
-  size_t last_failure = first_failure;
-  if (is_lasting == 1) {
-    last_failure = SIZE_MAX;
-  }
-  atomic_store(&counter->first_failure, first_failure);
-  atomic_store(&counter->last_failure, last_failure);
+  return allocator_size_add(call_count, call_number);
 }
 
 /** {@inheritdoc} */
 void allocator_counter_fail_once(struct allocator_counter *counter, size_t call_number) {
-  set_failures(counter, call_number, 0);
+  size_t call = counter_later_call(counter, call_number);
+  atomic_store(&counter->first_failure, call);
+  atomic_store(&counter->last_failure, call);
 }
 
 /** {@inheritdoc} */
 void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_number) {
-  set_failures(counter, call_number, 1);
+  size_t first_call = counter_later_call(counter, call_number);
+  atomic_store(&counter->first_failure, first_call);
+  atomic_store(&counter->last_failure, SIZE_MAX);
+}
+
+/** {@inheritdoc} */
+void allocator_counter_fail_none(struct allocator_counter *counter) {
+  atomic_store(&counter->last_failure, 0);
 }
 
 /**
- * Run one round of allocator_counter_fail_each(), and look how it ended.
+ * What one round of allocator_counter_fail_each() has shown.
+ */
+struct counter_round {
+
+  /**
+   * 1 when the job made the request that had to fail; 0 when it made fewer.
+   *
+   * @var int has_failed.
+   */
+  int has_failed;
+
+  /**
+   * 1 when the job said so, and freed all its blocks; otherwise 0.
+   *
+   * @var int is_right.
+   */
+  int is_right;
+};
+
+/**
+ * Run a job once, while one of its requests fails.
  *
  * @param struct allocator_counter *counter
  *   The counter.
@@ -391,41 +494,57 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
  *   The job.
  * @param void *context
  *   What the job gets.
- * @param size_t round
- *   The round, which is also the request that has to fail.
- * @param int *has_failed
- *   Receives 1 when the job made that request; otherwise 0.
+ * @param size_t request
+ *   The number of the request, from 1.
  *
- * @return int
- *   1 when the round ended as it must; otherwise 0.
+ * @return struct counter_round
+ *   What the round has shown.
  */
-static int play_round(struct allocator_counter *counter, allocator_job job, void *context, size_t round, int *has_failed) {
+static struct counter_round counter_play_round(struct allocator_counter *counter, allocator_job job, void *context, size_t request) {
   size_t calls_before = allocator_counter_calls(counter);
   size_t blocks_before = allocator_counter_blocks(counter);
-  allocator_counter_fail_once(counter, round);
+  allocator_counter_fail_once(counter, request);
   enum allocator_job_result result = job(context);
   size_t call_count = allocator_counter_calls(counter) - calls_before;
   size_t blocks_after = allocator_counter_blocks(counter);
-  enum allocator_job_result expected = ALLOCATOR_JOB_DONE;
-  *has_failed = call_count >= round;
-  if (*has_failed == 1) {
-    expected = ALLOCATOR_JOB_FAILED;
-  }
-  return result == expected && blocks_after <= blocks_before;
+
+  int has_failed = call_count >= request;
+  enum allocator_job_result expected = (has_failed != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
+  int is_right = result == expected && blocks_after <= blocks_before;
+  return (struct counter_round){.has_failed = has_failed, .is_right = is_right};
 }
 
 /**
- * Note a round that ended in the wrong way.
+ * Write a round that ended in the wrong way into a report.
  *
  * @param struct allocator_counter_report *report
  *   The report.
- * @param size_t round
- *   The round.
+ * @param size_t number
+ *   The number of the round.
  */
-static void note_wrong_round(struct allocator_counter_report *report, size_t round) {
+static void report_add_wrong_round(struct allocator_counter_report *report, size_t number) {
   report->wrong_count++;
   if (report->first_wrong == 0) {
-    report->first_wrong = round;
+    report->first_wrong = number;
+  }
+}
+
+/**
+ * Write a round into a report.
+ *
+ * @param struct allocator_counter_report *report
+ *   The report.
+ * @param size_t number
+ *   The number of the round.
+ * @param struct counter_round round
+ *   What it has shown.
+ */
+static void report_add_round(struct allocator_counter_report *report, size_t number, struct counter_round round) {
+  if (round.is_right == 0) {
+    report_add_wrong_round(report, number);
+  }
+  if (round.has_failed != 0) {
+    report->failed_count++;
   }
 }
 
@@ -436,28 +555,18 @@ struct allocator_counter_report allocator_counter_fail_each(struct allocator_cou
     report.wrong_count = 1;
     return report;
   }
-  size_t round = 1;
-  int has_failed = 1;
-  while (has_failed == 1 && round <= most_rounds) {
-    int is_right = play_round(counter, job, context, round, &has_failed);
-    if (is_right == 0) {
-      note_wrong_round(&report, round);
-    }
-    if (has_failed == 1) {
-      report.failed_count++;
-      round++;
-    }
+
+  // The first round without a failure is the last one: the job had all its memory.
+  struct counter_round round = {.has_failed = 1};
+  for (size_t number = 1; round.has_failed != 0 && number <= most_rounds; number++) {
+    round = counter_play_round(counter, job, context, number);
+    report_add_round(&report, number, round);
   }
   allocator_counter_fail_none(counter);
 
   // The limit came first, so the job never had all its memory.
-  if (has_failed == 1) {
-    note_wrong_round(&report, round);
+  if (round.has_failed != 0) {
+    report_add_wrong_round(&report, most_rounds + 1);
   }
   return report;
-}
-
-/** {@inheritdoc} */
-void allocator_counter_fail_none(struct allocator_counter *counter) {
-  atomic_store(&counter->last_failure, 0);
 }

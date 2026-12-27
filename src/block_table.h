@@ -1,6 +1,11 @@
 #ifndef BLOCK_TABLE_H
 #define BLOCK_TABLE_H
 
+/**
+ * @file block_table.h
+ * @brief The functions of the table that knows every block of an allocator, for the library only.
+ */
+
 #include "../include/allocator_block_table.h"
 #include "../include/allocator_type.h"
 
@@ -100,6 +105,23 @@ int allocator_block_table_reserve(struct allocator_block_table *table, const str
 void allocator_block_table_give_back(struct allocator_block_table *table, const struct allocator *source);
 
 /**
+ * Reserve a place, and get a block for it. The caller doesn't have the lock.
+ *
+ * @param struct allocator_block_table *table
+ *   The table. Without a block, its place isn't reserved any more.
+ * @param const struct allocator *source
+ *   Where the memory of the table comes from.
+ * @param const struct allocator *owner
+ *   Where the block comes from.
+ * @param size_t size
+ *   The size of the block in bytes.
+ *
+ * @return void*
+ *   The block, which has no record yet; NULL when there is no memory.
+ */
+void *allocator_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size);
+
+/**
  * Put a record into a reserved place. The caller has the lock.
  *
  * @param struct allocator_block_table *table
@@ -137,5 +159,19 @@ struct allocator_block_record *allocator_block_table_find(const struct allocator
  *   A copy of the record.
  */
 struct allocator_block_record allocator_block_table_take(struct allocator_block_table *table, struct allocator_block_record *found);
+
+/**
+ * Look a block up, and take its record out. Its place stays reserved. The caller
+ * doesn't have the lock.
+ *
+ * @param struct allocator_block_table *table
+ *   The table.
+ * @param const void *block
+ *   The address, not NULL.
+ *
+ * @return struct allocator_block_record
+ *   The record; its block is NULL, and its size 0, when there is none.
+ */
+struct allocator_block_record allocator_block_table_remove(struct allocator_block_table *table, const void *block);
 
 #endif // BLOCK_TABLE_H

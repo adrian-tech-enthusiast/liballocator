@@ -1,3 +1,9 @@
+/**
+ * @file stress_round.c
+ * @brief The stress allocator: it refuses the requests that a round chooses, and writes
+ * down what the job did.
+ */
+
 #include <string.h>
 #include "../include/allocator_size.h"
 #include "block_table.h"
@@ -44,6 +50,33 @@ static void remember_finding(const struct allocator_finding *finding, void *cont
 }
 
 /**
+ * One request of the job.
+ */
+struct stress_request {
+
+  /**
+   * Its number since the start of the round, from 1.
+   *
+   * @var size_t number.
+   */
+  size_t number;
+
+  /**
+   * The size of the block until now in bytes; 0 for a new one.
+   *
+   * @var size_t old_size.
+   */
+  size_t old_size;
+
+  /**
+   * The size that it asks for in bytes.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+};
+
+/**
  * Count a request. In a round, the strict allocator counts it with the same number.
  *
  * @param struct allocator_stress *stress
@@ -52,15 +85,29 @@ static void remember_finding(const struct allocator_finding *finding, void *cont
  * @return size_t
  *   Its number since the start of the round.
  */
-static size_t count_request(struct allocator_stress *stress) {
+static size_t allocator_stress_count_request(struct allocator_stress *stress) {
   allocator_block_table_lock(&stress->table);
   stress->request_count++;
   size_t number = stress->request_count - stress->requests_before;
   allocator_block_table_unlock(&stress->table);
-  if (stress->is_running == 1) {
+  if (stress->is_running != 0) {
     stress->strict.request_count = number - 1;
   }
   return number;
+}
+
+/**
+ * Draw whether a request of a round with random failures fails.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator, whose generator goes on.
+ *
+ * @return int
+ *   1 when it has to fail; otherwise 0.
+ */
+static int allocator_stress_draw_failure(struct allocator_stress *stress) {
+  uint64_t random_number = next_random(&stress->random_state);
+  return random_number % stress->round.second == 0;
 }
 
 /**
@@ -68,56 +115,49 @@ static size_t count_request(struct allocator_stress *stress) {
  *
  * @param const struct allocator_stress *stress
  *   The stress allocator.
- * @param size_t old_size
- *   The size of the block in bytes, or 0 for a new one.
- * @param size_t size
- *   Its new size.
+ * @param const struct stress_request *request
+ *   The request.
  *
  * @return int
  *   1 when it does; otherwise 0, and always for a block that doesn't grow.
  */
-static int is_above_total(const struct allocator_stress *stress, size_t old_size, size_t size) {
-  size_t limit = allocator_size_add(stress->bytes_before, stress->round.first);
-  if (size <= old_size) {
+static int allocator_stress_is_above_total(const struct allocator_stress *stress, const struct stress_request *request) {
+  if (request->size <= request->old_size) {
     return 0;
   }
 
   // No request passes the limit, so the bytes in use are never above it.
-  return size - old_size > limit - stress->bytes;
+  size_t limit = allocator_size_add(stress->bytes_before, stress->round.first);
+  size_t added_size = request->size - request->old_size;
+  return added_size > limit - stress->bytes;
 }
 
 /**
- * Tell whether a request has to fail in this round.
+ * Decide by the kind of the round whether a request has to fail.
  *
  * @param struct allocator_stress *stress
- *   The stress allocator.
- * @param size_t number
- *   The number of the request in this round.
- * @param size_t old_size
- *   The size of the block in bytes, or 0 for a new one.
- * @param size_t size
- *   Its new size.
+ *   The stress allocator, in a round.
+ * @param const struct stress_request *request
+ *   The request.
  *
  * @return int
  *   1 when it has to fail; otherwise 0.
  */
-static int is_chosen(struct allocator_stress *stress, size_t number, size_t old_size, size_t size) {
+static int allocator_stress_follow_round(struct allocator_stress *stress, const struct stress_request *request) {
   const struct allocator_round *round = &stress->round;
-  uint64_t random_number = 0;
   switch (round->kind) {
     case ALLOCATOR_ROUND_ONE:
-      return number == round->first;
+      return request->number == round->first;
     case ALLOCATOR_ROUND_ONE_AND_ALL:
-      return number >= round->first;
+      return request->number >= round->first;
     case ALLOCATOR_ROUND_TWO:
-      return number == round->first || number == round->second;
+      return request->number == round->first || request->number == round->second;
     case ALLOCATOR_ROUND_RANDOM:
-      random_number = next_random(&stress->random_state);
-      return random_number % round->second == 0;
+      return allocator_stress_draw_failure(stress);
     case ALLOCATOR_ROUND_TOTAL:
-      return is_above_total(stress, old_size, size);
+      return allocator_stress_is_above_total(stress, request);
     case ALLOCATOR_ROUND_BLOCK:
-      return size > round->first;
+      return request->size > round->first;
     case ALLOCATOR_ROUND_NONE:
     default:
       return 0;
@@ -125,66 +165,77 @@ static int is_chosen(struct allocator_stress *stress, size_t number, size_t old_
 }
 
 /**
- * Tell whether a request has to fail, and count it then. Outside of a round, none has
- * to.
+ * Decide whether a request has to fail, and count it as chosen then. Outside of a round,
+ * none has to.
  *
  * @param struct allocator_stress *stress
  *   The stress allocator.
- * @param size_t number
- *   The number of the request in this round.
- * @param size_t old_size
- *   The size of the block in bytes, or 0 for a new one.
- * @param size_t size
- *   Its new size.
+ * @param const struct stress_request *request
+ *   The request.
  *
  * @return int
  *   1 when it has to fail; otherwise 0.
  */
-static int choose_request(struct allocator_stress *stress, size_t number, size_t old_size, size_t size) {
+static int allocator_stress_choose_request(struct allocator_stress *stress, const struct stress_request *request) {
   if (stress->is_running == 0) {
     return 0;
   }
-  int has_to_fail = is_chosen(stress, number, old_size, size);
-  if (has_to_fail == 1) {
-    stress->chosen_count++;
+  int has_to_fail = allocator_stress_follow_round(stress, request);
+  if (has_to_fail == 0) {
+    return 0;
   }
-  if (has_to_fail == 1 && stress->first_chosen == 0) {
-    stress->first_chosen = number;
+  stress->chosen_count++;
+  if (stress->first_chosen == 0) {
+    stress->first_chosen = request->number;
   }
-  return has_to_fail;
+  return 1;
 }
 
 /**
- * Write down what a request did, for the end of the round and for later rounds.
- * Outside of a round, nothing is written down.
+ * Count a request that got no block.
  *
  * @param struct allocator_stress *stress
- *   The stress allocator.
+ *   The stress allocator, in a round.
  * @param size_t number
- *   The number of the request in this round.
- * @param size_t size
- *   The size that it asked for, in bytes.
- * @param int is_given
- *   1 when it got its block; otherwise 0.
+ *   The number of the request.
  */
-static void note_request(struct allocator_stress *stress, size_t number, size_t size, int is_given) {
-  if (stress->is_running == 0) {
-    return;
-  }
-  if (is_given == 0) {
-    stress->failed_count++;
-  }
-  if (is_given == 0 && stress->first_failed == 0) {
+static void allocator_stress_note_failure(struct allocator_stress *stress, size_t number) {
+  stress->failed_count++;
+  if (stress->first_failed == 0) {
     stress->first_failed = number;
   }
-  size_t old_peak = stress->peak;
-  if (stress->bytes > stress->bytes_before && stress->bytes - stress->bytes_before > old_peak) {
-    stress->peak = stress->bytes - stress->bytes_before;
-  }
-  struct allocator_stress_lists *lists = stress->lists;
-  if (lists == NULL) {
+}
+
+/**
+ * Raise the peak of the round, when the job has more bytes in use now.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator, in a round.
+ */
+static void allocator_stress_raise_peak(struct allocator_stress *stress) {
+  // The job may have freed blocks from before the round.
+  if (stress->bytes <= stress->bytes_before) {
     return;
   }
+  size_t bytes_of_round = stress->bytes - stress->bytes_before;
+  if (bytes_of_round > stress->peak) {
+    stress->peak = bytes_of_round;
+  }
+}
+
+/**
+ * Write the size of a request into the lists for later rounds, and the peak when it is a
+ * new one.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator, in a round.
+ * @param size_t size
+ *   The size in bytes.
+ * @param size_t old_peak
+ *   The peak before the request.
+ */
+static void allocator_stress_write_lists(struct allocator_stress *stress, size_t size, size_t old_peak) {
+  struct allocator_stress_lists *lists = stress->lists;
   int status = allocator_number_list_insert(&lists->sizes, size, &stress->source);
   if (status == 0 && stress->peak > old_peak) {
     status = allocator_number_list_add(&lists->peaks, stress->peak, &stress->source);
@@ -195,51 +246,127 @@ static void note_request(struct allocator_stress *stress, size_t number, size_t 
 }
 
 /**
- * Give the allocator that a block came from.
+ * Write down what a request did, for the end of the round and for later rounds.
+ * Outside of a round, nothing is written down.
  *
  * @param struct allocator_stress *stress
  *   The stress allocator.
+ * @param const struct stress_request *request
+ *   The request.
  * @param const void *block
- *   The block.
- * @param int is_known
- *   1 when it is in the table of the stress allocator; otherwise 0.
+ *   The block that it got, or NULL.
+ */
+static void allocator_stress_note_request(struct allocator_stress *stress, const struct stress_request *request, const void *block) {
+  if (stress->is_running == 0) {
+    return;
+  }
+  if (block == NULL) {
+    allocator_stress_note_failure(stress, request->number);
+  }
+  size_t old_peak = stress->peak;
+  allocator_stress_raise_peak(stress);
+  if (stress->lists != NULL) {
+    allocator_stress_write_lists(stress, request->size, old_peak);
+  }
+}
+
+/**
+ * Give the allocator that new blocks come from.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
  *
  * @return struct allocator
- *   The strict allocator when it has the block, and during a round for an address that
- *   nobody knows: it tells the mistake, and doesn't touch what is there. Otherwise the
- *   source.
+ *   The strict allocator in a round that wants it; otherwise the source.
  */
-static struct allocator find_owner(struct allocator_stress *stress, const void *block, int is_known) {
-  allocator_block_table_lock(&stress->strict.table);
-  const struct allocator_block_record *found = allocator_block_table_find(&stress->strict.table, block);
-  allocator_block_table_unlock(&stress->strict.table);
-  int is_mistake = is_known == 0 && stress->is_running == 1;
-  if (found != NULL || is_mistake) {
+static struct allocator allocator_stress_owner_of_new_blocks(struct allocator_stress *stress) {
+  if (stress->is_running != 0 && stress->round.is_strict != 0) {
     return allocator_strict_functions(&stress->strict);
   }
   return stress->source;
 }
 
 /**
- * Take the record of a block out of the table. Its place stays reserved.
+ * Tell whether a block came from the strict allocator.
  *
  * @param struct allocator_stress *stress
  *   The stress allocator.
- * @param struct allocator_block_record *record
- *   Names the block, and gets its record. It stays as it is when there is none.
+ * @param const void *block
+ *   The block.
  *
  * @return int
- *   1 when there was a record; otherwise 0.
+ *   1 when it did; otherwise 0.
  */
-static int take_record(struct allocator_stress *stress, struct allocator_block_record *record) {
-  allocator_block_table_lock(&stress->table);
-  struct allocator_block_record *found = allocator_block_table_find(&stress->table, record->block);
-  int is_known = found != NULL;
-  if (is_known == 1) {
-    *record = allocator_block_table_take(&stress->table, found);
+static int allocator_stress_is_strict_block(struct allocator_stress *stress, const void *block) {
+  allocator_block_table_lock(&stress->strict.table);
+  const struct allocator_block_record *found = allocator_block_table_find(&stress->strict.table, block);
+  allocator_block_table_unlock(&stress->strict.table);
+  return found != NULL;
+}
+
+/**
+ * Give the allocator that has to resize or free a block.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param const void *block
+ *   The block.
+ * @param int is_known
+ *   1 when it was in the table of the stress allocator; otherwise 0.
+ *
+ * @return struct allocator
+ *   The strict allocator when it has the block, and during a round for an address that
+ *   nobody knows: it tells the mistake, and doesn't touch what is there. Otherwise the
+ *   source.
+ */
+static struct allocator allocator_stress_find_owner(struct allocator_stress *stress, const void *block, int is_known) {
+  int is_mistake = is_known == 0 && stress->is_running != 0;
+  if (is_mistake || allocator_stress_is_strict_block(stress, block)) {
+    return allocator_strict_functions(&stress->strict);
   }
+  return stress->source;
+}
+
+/**
+ * Write a new block down.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param void *block
+ *   The block, whose place in the table is reserved.
+ * @param size_t size
+ *   The size in bytes.
+ */
+static void allocator_stress_record_block(struct allocator_stress *stress, void *block, size_t size) {
+  allocator_block_table_lock(&stress->table);
+  struct allocator_block_record record = {.block = block, .size = size, .request_number = stress->request_count};
+  allocator_block_table_put(&stress->table, &record);
+  stress->bytes += size;
   allocator_block_table_unlock(&stress->table);
-  return is_known;
+}
+
+/**
+ * Get a new block, unless the round wants the request to fail.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param const struct stress_request *request
+ *   The request.
+ *
+ * @return void*
+ *   The block, or NULL.
+ */
+static void *allocator_stress_get_block(struct allocator_stress *stress, const struct stress_request *request) {
+  int has_to_fail = allocator_stress_choose_request(stress, request);
+  if (has_to_fail != 0) {
+    return NULL;
+  }
+  struct allocator owner = allocator_stress_owner_of_new_blocks(stress);
+  void *block = allocator_block_table_get_block(&stress->table, &stress->source, &owner, request->size);
+  if (block != NULL) {
+    allocator_stress_record_block(stress, block, request->size);
+  }
+  return block;
 }
 
 /**
@@ -255,33 +382,55 @@ static int take_record(struct allocator_stress *stress, struct allocator_block_r
  */
 static void *allocate_under_stress(size_t size, void *context) {
   struct allocator_stress *stress = context;
-  size_t number = count_request(stress);
-  int has_to_fail = choose_request(stress, number, 0, size);
-  void *block = NULL;
-  int reserve_status = 1;
-  if (has_to_fail == 0) {
-    reserve_status = allocator_block_table_reserve(&stress->table, &stress->source);
-  }
-  if (reserve_status == 0) {
-    struct allocator owner = stress->source;
-    if (stress->is_running == 1 && stress->round.is_strict == 1) {
-      owner = allocator_strict_functions(&stress->strict);
-    }
-    block = owner.allocate(size, owner.context);
-  }
-  if (block != NULL) {
-    allocator_block_table_lock(&stress->table);
-    struct allocator_block_record record = {block, size, stress->request_count, 0, NULL};
-    allocator_block_table_put(&stress->table, &record);
-    stress->bytes += size;
-    allocator_block_table_unlock(&stress->table);
-  } else if (reserve_status == 0) {
-    allocator_block_table_give_back(&stress->table, &stress->source);
-  } else {
-    // No place was reserved, so there is none to give back.
-  }
-  note_request(stress, number, size, block != NULL);
+  size_t number = allocator_stress_count_request(stress);
+  struct stress_request request = {.number = number, .old_size = 0, .size = size};
+  void *block = allocator_stress_get_block(stress, &request);
+  allocator_stress_note_request(stress, &request, block);
   return block;
+}
+
+/**
+ * Change a record to the block that a resize gave. The caller has the lock.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param struct allocator_block_record *record
+ *   The record.
+ * @param void *new_block
+ *   The new block.
+ * @param size_t size
+ *   Its size in bytes.
+ */
+static void allocator_stress_change_record(struct allocator_stress *stress, struct allocator_block_record *record, void *new_block, size_t size) {
+  stress->bytes = stress->bytes - record->size + size;
+  record->block = new_block;
+  record->size = size;
+
+  // A block from before the round isn't one that the job has to free.
+  if (record->request_number > stress->requests_before) {
+    record->request_number = stress->request_count;
+  }
+}
+
+/**
+ * Put a record back that was taken out for a resize.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param struct allocator_block_record *record
+ *   The record.
+ * @param void *new_block
+ *   The new block, or NULL when the old one is as it was.
+ * @param size_t size
+ *   The size of the new block in bytes.
+ */
+static void allocator_stress_put_back(struct allocator_stress *stress, struct allocator_block_record *record, void *new_block, size_t size) {
+  allocator_block_table_lock(&stress->table);
+  if (new_block != NULL) {
+    allocator_stress_change_record(stress, record, new_block, size);
+  }
+  allocator_block_table_put(&stress->table, record);
+  allocator_block_table_unlock(&stress->table);
 }
 
 /**
@@ -299,32 +448,20 @@ static void *allocate_under_stress(size_t size, void *context) {
  */
 static void *resize_under_stress(void *block, size_t size, void *context) {
   struct allocator_stress *stress = context;
-  size_t number = count_request(stress);
-  struct allocator_block_record record = {block, 0, 0, 0, NULL};
-  int is_known = take_record(stress, &record);
-  size_t old_size = record.size;
-  int has_to_fail = choose_request(stress, number, old_size, size);
+  size_t number = allocator_stress_count_request(stress);
+  struct allocator_block_record record = allocator_block_table_remove(&stress->table, block);
+  int is_known = record.block != NULL;
+  struct stress_request request = {.number = number, .old_size = record.size, .size = size};
+  int has_to_fail = allocator_stress_choose_request(stress, &request);
   void *new_block = NULL;
   if (has_to_fail == 0) {
-    struct allocator owner = find_owner(stress, block, is_known);
+    struct allocator owner = allocator_stress_find_owner(stress, block, is_known);
     new_block = owner.resize(block, size, owner.context);
   }
-  if (is_known == 1) {
-    allocator_block_table_lock(&stress->table);
-    if (new_block != NULL) {
-      record.block = new_block;
-      record.size = size;
-      stress->bytes = stress->bytes - old_size + size;
-    }
-
-    // A block from before the round isn't one that the job has to free.
-    if (new_block != NULL && record.request_number > stress->requests_before) {
-      record.request_number = stress->request_count;
-    }
-    allocator_block_table_put(&stress->table, &record);
-    allocator_block_table_unlock(&stress->table);
+  if (is_known != 0) {
+    allocator_stress_put_back(stress, &record, new_block, size);
   }
-  note_request(stress, number, size, new_block != NULL);
+  allocator_stress_note_request(stress, &request, new_block);
   return new_block;
 }
 
@@ -338,40 +475,96 @@ static void *resize_under_stress(void *block, size_t size, void *context) {
  */
 static void free_under_stress(void *block, void *context) {
   struct allocator_stress *stress = context;
-  struct allocator_block_record record = {block, 0, 0, 0, NULL};
-  int is_known = take_record(stress, &record);
-  struct allocator owner = find_owner(stress, block, is_known);
+  struct allocator_block_record record = allocator_block_table_remove(&stress->table, block);
+  int is_known = record.block != NULL;
+  struct allocator owner = allocator_stress_find_owner(stress, block, is_known);
   owner.release(block, owner.context);
-  if (is_known == 1) {
-    allocator_block_table_lock(&stress->table);
-    stress->bytes -= record.size;
-    allocator_block_table_unlock(&stress->table);
-    allocator_block_table_give_back(&stress->table, &stress->source);
+  if (is_known == 0) {
+    return;
   }
+  allocator_block_table_lock(&stress->table);
+  stress->bytes -= record.size;
+  allocator_block_table_unlock(&stress->table);
+  allocator_block_table_give_back(&stress->table, &stress->source);
 }
 
 /**
- * Look for the first block of a round that is left.
+ * Find the first block of a round that is left.
  *
- * @param struct allocator_stress *stress
- *   The stress allocator. The finding gets the block, unless there was a mistake.
+ * @param const struct allocator_stress *stress
+ *   The stress allocator.
+ *
+ * @return const struct allocator_block_record*
+ *   The record of the block that was asked for first; NULL when none is left.
  */
-static void find_left_block(struct allocator_stress *stress) {
-  if (stress->finding.mistake != ALLOCATOR_NO_MISTAKE) {
-    return;
-  }
+static const struct allocator_block_record *allocator_stress_first_left_block(const struct allocator_stress *stress) {
+  const struct allocator_block_record *first = NULL;
   size_t first_number = SIZE_MAX;
   for (size_t i = 0; i < stress->table.capacity; i++) {
     const struct allocator_block_record *record = &stress->table.records[i];
     int is_of_round = record->block != NULL && record->request_number > stress->requests_before;
-    if (is_of_round == 1 && record->request_number < first_number) {
+    if (is_of_round != 0 && record->request_number < first_number) {
       first_number = record->request_number;
-      stress->finding.mistake = ALLOCATOR_BLOCK_LEFT;
-      stress->finding.block = record->block;
-      stress->finding.size = record->size;
-      stress->finding.request_number = record->request_number - stress->requests_before;
+      first = record;
     }
   }
+  return first;
+}
+
+/**
+ * Look for a block of the round that is left, unless there was a mistake.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator. Its finding gets the first one.
+ */
+static void allocator_stress_look_for_left_block(struct allocator_stress *stress) {
+  if (stress->finding.mistake != ALLOCATOR_NO_MISTAKE) {
+    return;
+  }
+  const struct allocator_block_record *left = allocator_stress_first_left_block(stress);
+  if (left == NULL) {
+    return;
+  }
+  stress->finding.mistake = ALLOCATOR_BLOCK_LEFT;
+  stress->finding.block = left->block;
+  stress->finding.size = left->size;
+  stress->finding.request_number = left->request_number - stress->requests_before;
+}
+
+/**
+ * Start a round, with nothing counted.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param const struct allocator_round *round
+ *   What fails.
+ */
+static void allocator_stress_begin_round(struct allocator_stress *stress, const struct allocator_round *round) {
+  stress->round = *round;
+  stress->random_state = round->first;
+  stress->bytes_before = stress->bytes;
+  stress->requests_before = stress->request_count;
+  stress->peak = 0;
+  stress->first_chosen = 0;
+  stress->chosen_count = 0;
+  stress->first_failed = 0;
+  stress->failed_count = 0;
+  stress->finding = (struct allocator_finding){.mistake = ALLOCATOR_NO_MISTAKE};
+  stress->is_running = 1;
+}
+
+/**
+ * End a round, and look for what the job left behind.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ */
+static void allocator_stress_end_round(struct allocator_stress *stress) {
+  stress->is_running = 0;
+
+  // Its return is a count; what the round is judged by is the finding it reports, in stress->finding.
+  (void)allocator_strict_finish(&stress->strict);
+  allocator_stress_look_for_left_block(stress);
 }
 
 /** {@inheritdoc} */
@@ -394,25 +587,9 @@ struct allocator allocator_stress_functions(struct allocator_stress *stress) {
 
 /** {@inheritdoc} */
 enum allocator_job_result allocator_stress_play(struct allocator_stress *stress, const struct allocator_round *round, allocator_job job, void *context) {
-  const struct allocator_finding no_finding = {ALLOCATOR_NO_MISTAKE, NULL, 0, 0};
-  stress->round = *round;
-  stress->random_state = round->first;
-  stress->bytes_before = stress->bytes;
-  stress->requests_before = stress->request_count;
-  stress->peak = 0;
-  stress->first_chosen = 0;
-  stress->chosen_count = 0;
-  stress->first_failed = 0;
-  stress->failed_count = 0;
-  stress->finding = no_finding;
-
-  stress->is_running = 1;
+  allocator_stress_begin_round(stress, round);
   enum allocator_job_result result = job(context);
-  stress->is_running = 0;
-
-  // Its return is a count; what the round is judged by is the finding it reports, in stress->finding.
-  (void)allocator_strict_finish(&stress->strict);
-  find_left_block(stress);
+  allocator_stress_end_round(stress);
   return result;
 }
 

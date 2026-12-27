@@ -1,3 +1,8 @@
+/**
+ * @file default_allocator.c
+ * @brief The allocator of a program that sets none: malloc(), or nothing in a build without it.
+ */
+
 #include <stdlib.h>
 #include "default_allocator.h"
 

@@ -1,3 +1,8 @@
+/**
+ * @file block_table.c
+ * @brief A hash table from the address of a block to its record, with a lock for the threads.
+ */
+
 #include <stdint.h>
 #include "../include/allocator_size.h"
 #include "block_table.h"
@@ -108,7 +113,7 @@ void allocator_block_table_start(struct allocator_block_table *table) {
 /** {@inheritdoc} */
 void allocator_block_table_lock(struct allocator_block_table *table) {
   int is_taken = atomic_flag_test_and_set(&table->lock);
-  while (is_taken) {
+  while (is_taken != 0) {
     let_others_work();
     is_taken = atomic_flag_test_and_set(&table->lock);
   }
@@ -128,7 +133,7 @@ void allocator_block_table_unlock(struct allocator_block_table *table) {
  * @return size_t
  *   0 when the place is reserved; otherwise the capacity that the table needs.
  */
-static size_t reserve_or_tell_capacity(struct allocator_block_table *table) {
+static size_t block_table_reserve_or_tell_capacity(struct allocator_block_table *table) {
   size_t wanted_capacity = 0;
   allocator_block_table_lock(table);
   if (table->capacity == 0) {
@@ -140,6 +145,51 @@ static size_t reserve_or_tell_capacity(struct allocator_block_table *table) {
   }
   allocator_block_table_unlock(table);
   return wanted_capacity;
+}
+
+/**
+ * Make an array of empty places.
+ *
+ * @param size_t capacity
+ *   The number of places.
+ * @param const struct allocator *source
+ *   Where its memory comes from.
+ *
+ * @return struct allocator_block_record*
+ *   The array, or NULL when there is no memory.
+ */
+static struct allocator_block_record *create_records(size_t capacity, const struct allocator *source) {
+  size_t size = allocator_size_multiply(capacity, sizeof(struct allocator_block_record));
+  struct allocator_block_record *records = source->allocate(size, source->context);
+  if (records == NULL) {
+    return NULL;
+  }
+  for (size_t i = 0; i < capacity; i++) {
+    records[i].block = NULL;
+  }
+  return records;
+}
+
+/**
+ * Move every record of a table into a larger array. The caller has the lock.
+ *
+ * @param struct allocator_block_table *table
+ *   The table, which uses the larger array from now on.
+ * @param struct allocator_block_record *records
+ *   The larger array, with every place empty.
+ * @param size_t capacity
+ *   Its number of places.
+ */
+static void block_table_move_records(struct allocator_block_table *table, struct allocator_block_record *records, size_t capacity) {
+  const struct allocator_block_record *old_records = table->records;
+  size_t old_capacity = table->capacity;
+  table->records = records;
+  table->capacity = capacity;
+  for (size_t i = 0; i < old_capacity; i++) {
+    if (old_records[i].block != NULL) {
+      allocator_block_table_put(table, &old_records[i]);
+    }
+  }
 }
 
 /**
@@ -156,44 +206,53 @@ static size_t reserve_or_tell_capacity(struct allocator_block_table *table) {
  *   The array that nobody needs any more: the old one, or the new one; NULL when
  *   the table had none.
  */
-static struct allocator_block_record *replace_records(struct allocator_block_table *table, struct allocator_block_record *records, size_t capacity) {
+static struct allocator_block_record *block_table_replace_records(struct allocator_block_table *table, struct allocator_block_record *records, size_t capacity) {
+  struct allocator_block_record *unused_records = records;
   allocator_block_table_lock(table);
-  if (table->capacity >= capacity) {
-    allocator_block_table_unlock(table);
-    return records;
-  }
-  struct allocator_block_record *old_records = table->records;
-  size_t old_capacity = table->capacity;
-  table->records = records;
-  table->capacity = capacity;
-  for (size_t i = 0; i < old_capacity; i++) {
-    if (old_records[i].block != NULL) {
-      allocator_block_table_put(table, &old_records[i]);
-    }
+  if (table->capacity < capacity) {
+    unused_records = table->records;
+    block_table_move_records(table, records, capacity);
   }
   allocator_block_table_unlock(table);
-  return old_records;
+  return unused_records;
+}
+
+/**
+ * Give a table more places.
+ *
+ * @param struct allocator_block_table *table
+ *   The table.
+ * @param size_t capacity
+ *   The number of places that it needs.
+ * @param const struct allocator *source
+ *   Where its memory comes from.
+ *
+ * @return int
+ *   0 when it has them; 1 when there is no memory.
+ */
+static int block_table_grow(struct allocator_block_table *table, size_t capacity, const struct allocator *source) {
+  struct allocator_block_record *records = create_records(capacity, source);
+  if (records == NULL) {
+    return 1;
+  }
+  struct allocator_block_record *unused_records = block_table_replace_records(table, records, capacity);
+  if (unused_records != NULL) {
+    source->release(unused_records, source->context);
+  }
+  return 0;
 }
 
 /** {@inheritdoc} */
 int allocator_block_table_reserve(struct allocator_block_table *table, const struct allocator *source) {
-  size_t wanted_capacity = reserve_or_tell_capacity(table);
+  size_t wanted_capacity = block_table_reserve_or_tell_capacity(table);
   while (wanted_capacity != 0) {
-    size_t size = allocator_size_multiply(wanted_capacity, sizeof(struct allocator_block_record));
-    struct allocator_block_record *records = source->allocate(size, source->context);
-    if (records == NULL) {
+    int status = block_table_grow(table, wanted_capacity, source);
+    if (status != 0) {
       return 1;
-    }
-    for (size_t i = 0; i < wanted_capacity; i++) {
-      records[i].block = NULL;
-    }
-    struct allocator_block_record *unused_records = replace_records(table, records, wanted_capacity);
-    if (unused_records != NULL) {
-      source->release(unused_records, source->context);
     }
 
     // Other threads may have taken the new places, so it has to look again.
-    wanted_capacity = reserve_or_tell_capacity(table);
+    wanted_capacity = block_table_reserve_or_tell_capacity(table);
   }
   return 0;
 }
@@ -212,6 +271,19 @@ void allocator_block_table_give_back(struct allocator_block_table *table, const 
   if (unused_records != NULL) {
     source->release(unused_records, source->context);
   }
+}
+
+/** {@inheritdoc} */
+void *allocator_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size) {
+  int status = allocator_block_table_reserve(table, source);
+  if (status != 0) {
+    return NULL;
+  }
+  void *block = owner->allocate(size, owner->context);
+  if (block == NULL) {
+    allocator_block_table_give_back(table, source);
+  }
+  return block;
 }
 
 /** {@inheritdoc} */
@@ -257,5 +329,17 @@ struct allocator_block_record allocator_block_table_take(struct allocator_block_
     place = next_place(table, place);
   }
   table->records[gap].block = NULL;
+  return record;
+}
+
+/** {@inheritdoc} */
+struct allocator_block_record allocator_block_table_remove(struct allocator_block_table *table, const void *block) {
+  struct allocator_block_record record = {.block = NULL};
+  allocator_block_table_lock(table);
+  struct allocator_block_record *found = allocator_block_table_find(table, block);
+  if (found != NULL) {
+    record = allocator_block_table_take(table, found);
+  }
+  allocator_block_table_unlock(table);
   return record;
 }

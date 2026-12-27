@@ -1,3 +1,8 @@
+/**
+ * @file complete_allocator.c
+ * @brief The choice of a source: the one that the caller names, or the default.
+ */
+
 #include "complete_allocator.h"
 #include "default_allocator.h"
 

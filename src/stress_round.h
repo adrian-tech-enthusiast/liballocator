@@ -1,6 +1,11 @@
 #ifndef STRESS_ROUND_H
 #define STRESS_ROUND_H
 
+/**
+ * @file stress_round.h
+ * @brief One round of a stress run, for the library only: play it, and tell what it has shown.
+ */
+
 #include "../include/allocator_stress.h"
 #include "number_list.h"
 
