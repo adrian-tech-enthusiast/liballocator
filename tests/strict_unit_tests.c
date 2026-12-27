@@ -6,7 +6,15 @@
 #include "../include/allocator_counter.h"
 #include "../include/allocator_strict.h"
 #include "chosen_allocator.h"
+#include "marked_block.h"
 #include "strict_unit_tests.h"
+
+/**
+ * How many blocks the test frees that looks at those that are kept back, and what each of
+ * them takes with its guards.
+ */
+#define FREED_COUNT 5
+#define FREED_SIZE (100 + GUARDS_SIZE)
 
 /**
  * The bytes of both guards of a block, as in src/allocator_strict.c.
@@ -88,6 +96,54 @@ static void count_finding(const struct allocator_finding *finding, void *context
 }
 
 /**
+ * A function that makes a later request of a counter fail.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param size_t call_number
+ *   Which request it is, counted from now on.
+ */
+typedef void (*failure_function)(struct allocator_counter *counter, size_t call_number);
+
+/**
+ * How many freed blocks fit into the bytes that are kept back.
+ */
+struct kept_case {
+
+  /**
+   * What is tested.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * How many bytes are kept back.
+   *
+   * @var size_t kept_size.
+   */
+  size_t kept_size;
+
+  /**
+   * How many blocks that has to be, fewer than FREED_COUNT.
+   *
+   * @var size_t kept_count.
+   */
+  size_t kept_count;
+};
+
+/**
+ * The sizes around those of one, three and four blocks.
+ */
+static const struct kept_case kept_cases[] = {
+  {"room for three", 3 * FREED_SIZE, 3},
+  {"one byte less than three need", 3 * FREED_SIZE - 1, 2},
+  {"one byte less than four need", 4 * FREED_SIZE - 1, 3},
+  {"one byte less than one needs", FREED_SIZE - 1, 0},
+  {"none", 0, 0},
+};
+
+/**
  * Start a strict allocator on a counter.
  *
  * @param struct strict_setup *setup
@@ -151,134 +207,213 @@ static int test_start(void) {
 }
 
 /**
- * Damage each byte near a block, one after the other: those of the guards that
- * are as far away as the alignment, and those of the block itself once it is
- * freed.
+ * Damage each byte near a block, one after the other: those of the guards that are as far
+ * away as the alignment.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_every_byte(void) {
+static int test_near_bytes(void) {
   struct strict_setup setup;
   int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
-  const ptrdiff_t size = 13;
-  const ptrdiff_t distance = _Alignof(max_align_t);
-  unsigned char *block = setup.functions.allocate((size_t)size, setup.functions.context);
+  unsigned char *block = setup.functions.allocate(13, setup.functions.context);
   if (block == NULL) {
-    return failure_count + 1;
+    return failure_count + unit_test_report("a byte near a block", 0, "there is a block");
   }
-  for (ptrdiff_t i = 1; i <= distance; i++) {
-    block[-i] ^= 1;
-    allocator_strict_check(&setup.strict);
-    block[size - 1 + i] ^= 1;
-    allocator_strict_check(&setup.strict);
+  const size_t distance = _Alignof(max_align_t);
+  size_t wrong_count = 0;
+  for (size_t i = 0; i < distance; i++) {
+    *(block - 1 - i) ^= 1;
+    size_t before_count = allocator_strict_check(&setup.strict);
+    block[13 + i] ^= 1;
+    size_t behind_count = allocator_strict_check(&setup.strict);
+    int is_told = before_count == 2 * i + 1 && behind_count == 2 * i + 2;
+    wrong_count += (is_told != 0) ? 0 : 1;
   }
-  size_t near_count = (size_t)distance;
-  int is_near_told = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == near_count && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == near_count;
-  failure_count += unit_test_report("a byte near a block", is_near_told, "each one is told once");
-
+  int is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == distance && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == distance;
+  failure_count += unit_test_report("a byte near a block", wrong_count == 0 && is_right_kind, "each one is told once");
   setup.functions.release(block, setup.functions.context);
-  for (ptrdiff_t i = 0; i < size; i++) {
-    block[i] ^= 1;
-    allocator_strict_check(&setup.strict);
-  }
-  size_t freed_count = setup.finding_counts[ALLOCATOR_WRITTEN_AFTER_FREE];
-  failure_count += unit_test_report("a byte of a freed block", freed_count == (size_t)size, "each one is told once");
-  size_t expected_count = 2 * near_count + (size_t)size;
-  failure_count += finish_setup(&setup, expected_count, "nothing is told a second time");
+  failure_count += finish_setup(&setup, 2 * distance, "nothing near a block is told a second time");
   return failure_count;
 }
 
 /**
- * Free five blocks of the same size, and see when the first one goes back.
- *
- * @param size_t kept_size
- *   How many bytes are kept back.
- * @param size_t kept_count
- *   How many blocks that has to be, at most 4.
- * @param const char *name
- *   What is tested.
+ * Damage each byte of a freed block, one after the other.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_kept_blocks(size_t kept_size, size_t kept_count, const char *name) {
+static int test_freed_bytes(void) {
   struct strict_setup setup;
-  int failure_count = start_setup(&setup, kept_size);
-  unsigned char *blocks[5];
-  for (int i = 0; i < 5; i++) {
-    blocks[i] = setup.functions.allocate(100, setup.functions.context);
-    if (blocks[i] == NULL) {
-      return failure_count + 1;
-    }
+  int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
+  unsigned char *block = setup.functions.allocate(13, setup.functions.context);
+  if (block == NULL) {
+    return failure_count + unit_test_report("a byte of a freed block", 0, "there is a block");
   }
-
-  // A damage of the first block is told when it goes, so it goes first.
-  size_t told_after = 0;
-  for (size_t i = 0; i < 5; i++) {
-    setup.functions.release(blocks[i], setup.functions.context);
-    if (i == 0 && kept_count > 0) {
-      blocks[0][50] = 0;
-    }
-    if (setup.finding_counts[ALLOCATOR_WRITTEN_AFTER_FREE] == 0) {
-      told_after = i + 1;
-    }
+  setup.functions.release(block, setup.functions.context);
+  size_t wrong_count = 0;
+  for (size_t i = 0; i < 13; i++) {
+    block[i] ^= 1;
+    size_t mistake_count = allocator_strict_check(&setup.strict);
+    wrong_count += (mistake_count == i + 1) ? 0 : 1;
   }
-
-  // The counter also sees the table.
-  size_t block_count = allocator_counter_blocks(&setup.counter);
-  size_t expected_block_count = 0;
-  size_t expected_mistakes = 0;
-  if (kept_count > 0) {
-    expected_block_count = kept_count + 1;
-    expected_mistakes = 1;
-    failure_count += unit_test_report("the oldest block goes first", told_after == kept_count, name);
-  }
-  failure_count += unit_test_report("the blocks that are kept back", block_count == expected_block_count, name);
-  failure_count += finish_setup(&setup, expected_mistakes, name);
+  size_t told_count = setup.finding_counts[ALLOCATOR_WRITTEN_AFTER_FREE];
+  failure_count += unit_test_report("a byte of a freed block", wrong_count == 0 && told_count == 13, "each one is told once");
+  failure_count += finish_setup(&setup, 13, "nothing in a freed block is told a second time");
   return failure_count;
 }
 
 /**
- * Allocate, resize and free, and stop when there is no memory.
+ * Allocate the blocks that a test frees one after the other.
+ *
+ * @param const struct strict_setup *setup
+ *   The strict allocator.
+ * @param unsigned char *blocks_out[FREED_COUNT]
+ *   Receives the blocks, of 100 bytes each.
+ *
+ * @return size_t
+ *   How many of them are missing.
+ */
+static size_t allocate_blocks(const struct strict_setup *setup, unsigned char *blocks_out[FREED_COUNT]) {
+  size_t missing_count = 0;
+  for (size_t i = 0; i < FREED_COUNT; i++) {
+    blocks_out[i] = setup->functions.allocate(100, setup->functions.context);
+    missing_count += (blocks_out[i] == NULL) ? 1 : 0;
+  }
+  return missing_count;
+}
+
+/**
+ * Free five blocks of the same size, and count those that are kept back.
+ *
+ * @param const struct kept_case *test
+ *   How many bytes are kept back, and how many blocks that has to be.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_kept_count(const struct kept_case *test) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, test->kept_size);
+  unsigned char *blocks[FREED_COUNT];
+  size_t missing_count = allocate_blocks(&setup, blocks);
+  if (missing_count > 0) {
+    return failure_count + unit_test_report("there are five blocks", 0, test->name);
+  }
+  for (size_t i = 0; i < FREED_COUNT; i++) {
+    setup.functions.release(blocks[i], setup.functions.context);
+  }
+
+  // As long as there is a block, the counter also sees the table.
+  size_t block_count = allocator_counter_blocks(&setup.counter);
+  size_t expected_count = (test->kept_count > 0) ? test->kept_count + 1 : 0;
+  failure_count += unit_test_report("the blocks that are kept back", block_count == expected_count, test->name);
+  failure_count += finish_setup(&setup, 0, test->name);
+  return failure_count;
+}
+
+/**
+ * Damage a freed block, and free others until it goes back to the source: only then the
+ * damage is told.
+ *
+ * @param const struct kept_case *test
+ *   How many bytes are kept back, and how many blocks that has to be: at least 1.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_oldest_block(const struct kept_case *test) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, test->kept_size);
+  unsigned char *blocks[FREED_COUNT];
+  size_t missing_count = allocate_blocks(&setup, blocks);
+  if (missing_count > 0) {
+    return failure_count + unit_test_report("there are five blocks", 0, test->name);
+  }
+  setup.functions.release(blocks[0], setup.functions.context);
+  blocks[0][50] = 0;
+  size_t freed_count = 1;
+  while (setup.finding_counts[ALLOCATOR_WRITTEN_AFTER_FREE] == 0 && freed_count < FREED_COUNT) {
+    setup.functions.release(blocks[freed_count], setup.functions.context);
+    freed_count++;
+  }
+  failure_count += unit_test_report("the oldest block goes first", freed_count == test->kept_count + 1, test->name);
+  for (size_t i = freed_count; i < FREED_COUNT; i++) {
+    setup.functions.release(blocks[i], setup.functions.context);
+  }
+  failure_count += finish_setup(&setup, 1, test->name);
+  return failure_count;
+}
+
+/**
+ * Keep back as many bytes as each case says.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_kept_blocks(void) {
+  int failure_count = 0;
+  for (size_t i = 0; i < sizeof(kept_cases) / sizeof(kept_cases[0]); i++) {
+    failure_count += test_kept_count(&kept_cases[i]);
+    if (kept_cases[i].kept_count > 0) {
+      failure_count += test_oldest_block(&kept_cases[i]);
+    }
+  }
+  return failure_count;
+}
+
+/**
+ * Ask for two blocks, and for another size of the first one. Stop when there is no memory.
+ *
+ * @param const struct allocator *functions
+ *   Where the blocks come from.
+ * @param struct marked_block *blocks
+ *   Receives the two blocks. Those that are missing stay without bytes.
+ *
+ * @return enum allocator_job_result
+ *   How it ended. ALLOCATOR_JOB_WRONG when the bytes of a block are wrong.
+ */
+static enum allocator_job_result use_two_blocks(const struct allocator *functions, struct marked_block *blocks) {
+  for (size_t i = 0; i < 2; i++) {
+    unsigned char *bytes = functions->allocate(10, functions->context);
+    if (bytes == NULL) {
+      return ALLOCATOR_JOB_FAILED;
+    }
+    (void)renew_marked_block(&blocks[i], bytes, 10, 'a');  // A new block has no bytes to lose.
+  }
+  unsigned char *bytes = functions->resize(blocks[0].bytes, 300, functions->context);
+  if (bytes == NULL) {
+    size_t wrong_count = count_wrong_bytes(&blocks[0]);
+    return (wrong_count == 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_WRONG;
+  }
+  size_t wrong_count = renew_marked_block(&blocks[0], bytes, 300, 'b');
+  return (wrong_count == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+}
+
+/**
+ * Make three requests, and free every block, however far it came.
  *
  * @param const struct allocator *functions
  *   Where the blocks come from.
  *
- * @return int
- *   0 when it came to the end; 1 when there was no memory, and everything is
- *   freed; 2 when the bytes of a block are wrong.
+ * @return enum allocator_job_result
+ *   How it ended.
  */
-static int use_three_requests(const struct allocator *functions) {
-  char *first_block = functions->allocate(10, functions->context);
-  if (first_block == NULL) {
-    return 1;
+static enum allocator_job_result use_three_requests(const struct allocator *functions) {
+  struct marked_block blocks[2] = {{NULL, 0, 0}, {NULL, 0, 0}};
+  enum allocator_job_result result = use_two_blocks(functions, blocks);
+  for (size_t i = 0; i < 2; i++) {
+    if (blocks[i].bytes != NULL) {
+      functions->release(blocks[i].bytes, functions->context);
+    }
   }
-  memcpy(first_block, "123456789", 10);
-  char *second_block = functions->allocate(20, functions->context);
-  if (second_block == NULL) {
-    functions->release(first_block, functions->context);
-    return 1;
-  }
-  int status = 0;
-  char *new_block = functions->resize(first_block, 300, functions->context);
-  if (new_block == NULL) {
-    status = 1;
-    new_block = first_block;
-  }
-  int difference = memcmp(new_block, "123456789", 10);
-  if (difference != 0) {
-    status = 2;
-  }
-  functions->release(new_block, functions->context);
-  functions->release(second_block, functions->context);
-  return status;
+  return result;
 }
 
 /**
  * Let the source refuse each of its requests in turn.
  *
- * @param void (*fail)(struct allocator_counter *counter, size_t call_number)
+ * @param failure_function fail
  *   The function that sets the failure.
  * @param const char *name
  *   What is tested.
@@ -286,21 +421,21 @@ static int use_three_requests(const struct allocator *functions) {
  * @return int
  *   The number of tests that failed.
  */
-static int test_no_memory(void (*fail)(struct allocator_counter *counter, size_t call_number), const char *name) {
+static int test_no_memory(failure_function fail, const char *name) {
   int failure_count = 0;
-  int status = 1;
+  enum allocator_job_result result = ALLOCATOR_JOB_FAILED;
   size_t call_number = 1;
-  while (status == 1 && call_number <= 10) {
+  while (result == ALLOCATOR_JOB_FAILED && call_number <= 10) {
     struct strict_setup setup;
     failure_count += start_setup(&setup, LARGE_KEPT_SIZE);
     fail(&setup.counter, call_number);
-    status = use_three_requests(&setup.functions);
+    result = use_three_requests(&setup.functions);
     failure_count += finish_setup(&setup, 0, name);
     call_number++;
   }
 
   // The source gives the table and three blocks. So the fifth failure never comes.
-  failure_count += unit_test_report("the source refuses each request once", status == 0 && call_number == 6, name);
+  failure_count += unit_test_report("the source refuses each request once", result == ALLOCATOR_JOB_DONE && call_number == 6, name);
   return failure_count;
 }
 
@@ -313,21 +448,21 @@ static int test_no_memory(void (*fail)(struct allocator_counter *counter, size_t
 static int test_request_numbers(void) {
   struct strict_setup setup;
   int failure_count = start_setup(&setup, 0);
-  int unknown_block = 0;
-  setup.functions.resize(&unknown_block, 1, setup.functions.context);
+  int number = 0;
+  void *unknown_block = setup.functions.resize(&number, 1, setup.functions.context);
   allocator_counter_fail_from(&setup.counter, 1);
   void *refused_block = setup.functions.allocate(1, setup.functions.context);
   allocator_counter_fail_none(&setup.counter);
   void *huge_block = setup.functions.allocate(SIZE_MAX - 1, setup.functions.context);
   void *block = setup.functions.allocate(1, setup.functions.context);
-  allocator_strict_finish(&setup.strict);
-  int is_refused = refused_block == NULL && huge_block == NULL && block != NULL;
-  failure_count += unit_test_report("the number of a request", is_refused && setup.last_request_number == 4, "three that failed count too");
-  if (block != NULL) {
-    setup.functions.release(block, setup.functions.context);
+  if (block == NULL) {
+    return failure_count + unit_test_report("the number of a request", 0, "there is a block");
   }
-
-  // The unknown block, and the one that was left at first.
+  int is_refused = unknown_block == NULL && refused_block == NULL && huge_block == NULL;
+  size_t mistake_count = allocator_strict_finish(&setup.strict);
+  failure_count += unit_test_report("the number of a request", is_refused && mistake_count == 2, "the unknown block and the last one are told");
+  failure_count += unit_test_report("the number of a request", setup.last_request_number == 4, "three that failed count too");
+  setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2, "a block can be freed after the end");
   return failure_count;
 }
@@ -369,7 +504,7 @@ static int test_free_during_free(void) {
   int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
   unsigned char *block = setup.functions.allocate(8, setup.functions.context);
   if (block == NULL) {
-    return failure_count + 1;
+    return failure_count + unit_test_report("two threads free the same block", 0, "there is a block");
   }
   block[8] = 0;
   setup.block_to_free = block;
@@ -381,6 +516,58 @@ static int test_free_during_free(void) {
 }
 
 /**
+ * A strict allocator that keeps nothing back, on an arena, with a counter between them.
+ */
+struct strict_arena {
+
+  /**
+   * The array of the arena.
+   *
+   * @var unsigned char memory[20000].
+   */
+  unsigned char memory[20000];
+
+  /**
+   * The arena.
+   *
+   * @var struct allocator_arena arena.
+   */
+  struct allocator_arena arena;
+
+  /**
+   * The counter, which sees each block of the arena.
+   *
+   * @var struct allocator_counter counter.
+   */
+  struct allocator_counter counter;
+
+  /**
+   * The strict allocator.
+   *
+   * @var struct allocator_strict strict.
+   */
+  struct allocator_strict strict;
+};
+
+/**
+ * Start a strict allocator on an arena.
+ *
+ * @param struct strict_arena *all
+ *   Gets both, and the counter between them.
+ *
+ * @return int
+ *   0 when all are started; otherwise the number of those that aren't.
+ */
+static int start_strict_arena(struct strict_arena *all) {
+  int failure_count = allocator_arena_start(&all->arena, all->memory, sizeof(all->memory));
+  struct allocator pieces = allocator_arena_functions(&all->arena);
+  failure_count += allocator_counter_start(&all->counter, &pieces);
+  struct allocator counting = allocator_counter_functions(&all->counter);
+  failure_count += allocator_strict_start(&all->strict, &counting, 0);
+  return failure_count;
+}
+
+/**
  * Free blocks when the source gives the address of the last freed one again. An
  * arena does so at once.
  *
@@ -388,16 +575,9 @@ static int test_free_during_free(void) {
  *   The number of tests that failed.
  */
 static int test_same_address(void) {
-  static unsigned char memory[20000];
-  struct allocator_arena arena;
-  struct allocator_counter counter;
-  struct allocator_strict strict;
-  int start_failures = allocator_arena_start(&arena, memory, sizeof(memory));
-  struct allocator pieces = allocator_arena_functions(&arena);
-  start_failures += allocator_counter_start(&counter, &pieces);
-  struct allocator counting = allocator_counter_functions(&counter);
-  start_failures += allocator_strict_start(&strict, &counting, 0);
-  struct allocator functions = allocator_strict_functions(&strict);
+  struct strict_arena all;
+  int start_failures = start_strict_arena(&all);
+  struct allocator functions = allocator_strict_functions(&all.strict);
   void *first_block = functions.allocate(50, functions.context);
   void *second_block = functions.allocate(50, functions.context);
   if (start_failures > 0 || first_block == NULL || second_block == NULL) {
@@ -406,19 +586,15 @@ static int test_same_address(void) {
   uintptr_t first_address = (uintptr_t)first_block;
   functions.release(first_block, functions.context);
   void *third_block = functions.allocate(50, functions.context);
-  if (third_block == NULL) {
-    return unit_test_report("an address that is given again", 0, "there is a third block");
-  }
-  uintptr_t third_address = (uintptr_t)third_block;
+  int failure_count = unit_test_report("an address that is given again", (uintptr_t)third_block == first_address, "the arena gives it");
   functions.release(second_block, functions.context);
-  size_t block_count = allocator_counter_blocks(&counter);
-  functions.release(third_block, functions.context);
-  size_t mistake_count = allocator_strict_finish(&strict);
-  size_t left_count = allocator_counter_blocks(&counter);
 
-  // While the third block is in use, the source has given it and the table.
-  int failure_count = unit_test_report("an address that is given again", third_address == first_address, "the arena gives it");
+  // While the third block is in use, the arena has given it and the table.
+  size_t block_count = allocator_counter_blocks(&all.counter);
   failure_count += unit_test_report("an address that is given again", block_count == 2, "another freed block goes back");
+  functions.release(third_block, functions.context);
+  size_t mistake_count = allocator_strict_finish(&all.strict);
+  size_t left_count = allocator_counter_blocks(&all.counter);
   failure_count += unit_test_report("an address that is given again", mistake_count == 0 && left_count == 0, "nothing is left at the end");
   return failure_count;
 }
@@ -434,13 +610,12 @@ static int test_damaged_block_left(void) {
   int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
   unsigned char *block = setup.functions.allocate(10, setup.functions.context);
   if (block == NULL) {
-    return failure_count + 1;
+    return failure_count + unit_test_report("a damaged block that is left", 0, "there is a block");
   }
   block[10] ^= 1;
-  allocator_strict_finish(&setup.strict);
-  size_t behind_count = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND];
-  size_t left_count = setup.finding_counts[ALLOCATOR_BLOCK_LEFT];
-  failure_count += unit_test_report("a damaged block that is left", behind_count == 1 && left_count == 1, "both mistakes are told at the end");
+  size_t mistake_count = allocator_strict_finish(&setup.strict);
+  int is_told = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == 1 && setup.finding_counts[ALLOCATOR_BLOCK_LEFT] == 1;
+  failure_count += unit_test_report("a damaged block that is left", mistake_count == 2 && is_told, "both mistakes are told at the end");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2, "a damaged block that is left");
   return failure_count;
@@ -462,7 +637,7 @@ static int test_second_end(void) {
   size_t third_count = allocator_strict_finish(&setup.strict);
   size_t told_count = setup.finding_counts[ALLOCATOR_BLOCK_LEFT];
   if (first_block == NULL || second_block == NULL) {
-    return failure_count + 1;
+    return failure_count + unit_test_report("a second end", 0, "there are two blocks");
   }
   failure_count += unit_test_report("a second end", first_count == 1 && second_count == 1, "a block that is left counts once");
   failure_count += unit_test_report("a second end", third_count == 2 && told_count == 2, "a block that is left later counts too");
@@ -491,14 +666,10 @@ static int test_without_report(void) {
 
 /** {@inheritdoc} */
 int run_strict_unit_tests(void) {
-  const size_t block_size = 100 + GUARDS_SIZE;
   int failure_count = test_start();
-  failure_count += test_every_byte();
-  failure_count += test_kept_blocks(3 * block_size, 3, "room for three");
-  failure_count += test_kept_blocks(3 * block_size - 1, 2, "one byte less than three need");
-  failure_count += test_kept_blocks(4 * block_size - 1, 3, "one byte less than four need");
-  failure_count += test_kept_blocks(block_size - 1, 0, "one byte less than one needs");
-  failure_count += test_kept_blocks(0, 0, "none");
+  failure_count += test_near_bytes();
+  failure_count += test_freed_bytes();
+  failure_count += test_kept_blocks();
   failure_count += test_no_memory(allocator_counter_fail_once, "one request fails");
   failure_count += test_no_memory(allocator_counter_fail_from, "all later requests fail too");
   failure_count += test_request_numbers();
@@ -508,8 +679,5 @@ int run_strict_unit_tests(void) {
   failure_count += test_damaged_block_left();
   failure_count += test_second_end();
   failure_count += test_without_report();
-  if (failure_count > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
