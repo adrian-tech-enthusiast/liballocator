@@ -40,6 +40,30 @@ static int test_add(void) {
 }
 
 /**
+ * Tell whether a list has each of some numbers once, from the smallest to the largest.
+ *
+ * @param const struct allocator_number_list *list
+ *   The list.
+ * @param const int is_there[LARGEST_NUMBER + 1]
+ *   For each number, 1 when the list has to have it; otherwise 0.
+ *
+ * @return int
+ *   1 when it has them, and nothing else; otherwise 0.
+ */
+static int is_list_of(const struct allocator_number_list *list, const int is_there[LARGEST_NUMBER + 1]) {
+  size_t place = 0;
+  for (size_t number = 0; number <= LARGEST_NUMBER; number++) {
+    if (is_there[number] == 1) {
+      if (place >= list->count || list->numbers[place] != number) {
+        return 0;
+      }
+      place++;
+    }
+  }
+  return place == list->count;
+}
+
+/**
  * Put random numbers into a sorted list, most of them more than once.
  *
  * @return int
@@ -56,15 +80,8 @@ static int test_insert(void) {
     is_there[number] = 1;
     failed_count += allocator_number_list_insert(&list, number, plain);
   }
-  size_t place = 0;
-  size_t wrong_count = 0;
-  for (size_t number = 0; number <= LARGEST_NUMBER; number++) {
-    if (is_there[number] == 1) {
-      wrong_count += place >= list.count || list.numbers[place] != number;
-      place++;
-    }
-  }
-  int is_right = failed_count == 0 && wrong_count == 0 && place == list.count;
+  int is_sorted = is_list_of(&list, is_there);
+  int is_right = failed_count == 0 && is_sorted != 0;
   allocator_number_list_free(&list, plain);
   return unit_test_report("a sorted list of numbers", is_right, "each number stands there once, from the smallest to the largest");
 }
@@ -91,12 +108,12 @@ static int test_sum(void) {
 }
 
 /**
- * Fill a list whose source has no memory for more.
+ * Add the first number without memory for it.
  *
  * @return int
- *   The number of tests that failed.
+ *   0 when the test passed; otherwise 1.
  */
-static int test_no_memory(void) {
+static int test_no_first_memory(void) {
   struct allocator_counter counter;
   struct allocator_number_list list;
   const struct allocator *plain = plain_allocator();
@@ -104,31 +121,55 @@ static int test_no_memory(void) {
   struct allocator functions = allocator_counter_functions(&counter);
   allocator_number_list_start(&list);
   allocator_counter_fail_once(&counter, 1);
-  int first_status = allocator_number_list_add(&list, 5, &functions);
+  int status = allocator_number_list_add(&list, 5, &functions);
   int is_empty = list.count == 0 && list.numbers == NULL;
-  int failure_count = unit_test_report("a list without memory", start_status == 0 && first_status == 1 && is_empty, "the first number is refused");
+  return unit_test_report("a list without memory", start_status == 0 && status == 1 && is_empty, "the first number is refused");
+}
 
-  int failed_count = 0;
-  while (list.count < 64 && failed_count == 0) {
-    failed_count += allocator_number_list_insert(&list, 2 * list.count, &functions);
+/**
+ * Fill a list of even numbers to its last place, without memory for a larger one.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_full_list(void) {
+  struct allocator_counter counter;
+  struct allocator_number_list list;
+  const struct allocator *plain = plain_allocator();
+  int failed_count = allocator_counter_start(&counter, plain);
+  struct allocator functions = allocator_counter_functions(&counter);
+  allocator_number_list_start(&list);
+  for (size_t i = 0; i < 64; i++) {
+    failed_count += allocator_number_list_insert(&list, 2 * i, &functions);
   }
   allocator_counter_fail_once(&counter, 1);
   int insert_status = allocator_number_list_insert(&list, 1, &functions);
   int same_status = allocator_number_list_insert(&list, 126, &functions);
-  int is_same = list.count == 64 && list.numbers[1] == 2 && list.numbers[63] == 126;
-  failure_count += unit_test_report("a list without memory", failed_count == 0 && insert_status == 1 && is_same, "a number that needs more room is refused, and the list is as it was");
+  int is_same = failed_count == 0 && list.count == 64 && list.numbers[1] == 2 && list.numbers[63] == 126;
+  int failure_count = unit_test_report("a list without memory", insert_status == 1 && is_same, "a number that needs more room is refused, and the list is as it was");
   failure_count += unit_test_report("a list without memory", same_status == 0, "a number that is there already needs none");
   allocator_number_list_free(&list, &functions);
-
-  // A list this large can't be: its memory would have more bytes than there are.
-  struct allocator_number_list largest = {NULL, SIZE_MAX / 2, SIZE_MAX / 2};
-  size_t call_count = allocator_counter_calls(&counter);
-  int largest_status = allocator_number_list_add(&largest, 1, &functions);
-  size_t last_call_count = allocator_counter_calls(&counter);
   size_t block_count = allocator_counter_blocks(&counter);
-  failure_count += unit_test_report("the largest list", largest_status == 1 && last_call_count == call_count, "the source is never asked");
   failure_count += unit_test_report("a list without memory", block_count == 0, "nothing is left");
   return failure_count;
+}
+
+/**
+ * Add a number to a list that can't be: its next memory would have more bytes than there
+ * are.
+ *
+ * @return int
+ *   0 when the test passed; otherwise 1.
+ */
+static int test_largest_list(void) {
+  struct allocator_counter counter;
+  struct allocator_number_list list = {NULL, SIZE_MAX / 2, SIZE_MAX / 2};
+  const struct allocator *plain = plain_allocator();
+  int start_status = allocator_counter_start(&counter, plain);
+  struct allocator functions = allocator_counter_functions(&counter);
+  int status = allocator_number_list_add(&list, 1, &functions);
+  size_t call_count = allocator_counter_calls(&counter);
+  return unit_test_report("the largest list", start_status == 0 && status == 1 && call_count == 0, "the source is never asked");
 }
 
 /** {@inheritdoc} */
@@ -136,7 +177,9 @@ int run_number_list_unit_tests(void) {
   int failure_count = test_add();
   failure_count += test_insert();
   failure_count += test_sum();
-  failure_count += test_no_memory();
+  failure_count += test_no_first_memory();
+  failure_count += test_full_list();
+  failure_count += test_largest_list();
   if (failure_count > 0) {
     return EXIT_FAILURE;
   }
