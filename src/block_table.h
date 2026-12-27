@@ -43,6 +43,13 @@ struct allocator_block_record {
   int is_freed;
 
   /**
+   * 1 when the program was told that it never freed the block; otherwise 0.
+   *
+   * @var int is_told.
+   */
+  int is_told;
+
+  /**
    * The block that was freed after this one, or NULL.
    *
    * @var void *next_freed.

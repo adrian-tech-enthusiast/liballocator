@@ -7,9 +7,8 @@
  *   allocator_allocate_zeroed() sets its bytes. So with malloc() behind the
  *   functions, AddressSanitizer and Valgrind see exactly the block that the program
  *   asked for.
- * - **Several threads** can call allocator_allocate(), allocator_allocate_zeroed(),
- *   allocator_resize() and allocator_free() at once, when the functions of the
- *   allocator allow it, as those of malloc() do.
+ * - **Several threads** can call each function but allocator_set() at once, when the
+ *   functions of the allocator allow it, as those of malloc() do.
  * - **NULL is the only sign of a failure.** errno can hold anything then.
  */
 #ifndef ALLOCATOR_H
@@ -99,6 +98,27 @@ void *allocator_allocate_zeroed(size_t count, size_t size);
  *   the old block is then as it was, and still has to be freed.
  */
 void *allocator_resize(void *block, size_t count, size_t size);
+
+/**
+ * Make room for one more item in an array that grows. When the array is full, its
+ * capacity doubles, so many items cost few new blocks. The first block has room for 16.
+ *
+ * @param void *block
+ *   The array, which allocator_free() frees at the end. NULL while there is none.
+ * @param size_t count
+ *   The number of items in it.
+ * @param size_t *capacity
+ *   How many items it has room for: 0 while there is no array. It changes only when the
+ *   array gets larger.
+ * @param size_t size
+ *   The size of one item. 0 is refused.
+ *
+ * @return void*
+ *   The array with room for one more item, at its old or at a new address. NULL when
+ *   there is no memory, when there are more items than room, or when only one of the
+ *   array and its capacity is there: both are then as they were.
+ */
+void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t size);
 
 /**
  * Free a block.

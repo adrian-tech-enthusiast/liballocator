@@ -3,11 +3,13 @@
  * @brief Work out the size of a block from several parts, without going round.
  *
  * A product or a sum that doesn't fit into a size_t goes round to a small number
- * in C, and the block is then too short. Here it becomes SIZE_MAX, and stays it
- * in every later step. allocator_allocate() and allocator_resize() refuse this
+ * in C, and the block is then too short. Here it becomes SIZE_MAX, and every later
+ * step gives SIZE_MAX too. allocator_allocate() and allocator_resize() refuse this
  * size, so one look at the end is enough. A program that wants a message of its
  * own compares the result with SIZE_MAX.
  *
+ * - **Only times 0 gives 0,** also for SIZE_MAX: a table without a row needs no byte,
+ *   however long a row would be.
  * - **A result of exactly SIZE_MAX** counts as too large, too: no block has so
  *   many bytes.
  * - **Don't subtract from a result, or divide it,** before that look: it would no

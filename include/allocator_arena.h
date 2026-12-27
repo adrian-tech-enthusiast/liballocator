@@ -12,11 +12,14 @@
  * - **Few blocks.** A call goes through the pieces from the start of the array,
  *   so its time grows with their number.
  * - **It hides mistakes.** AddressSanitizer and Valgrind see one array. A write
- *   past the end of a block destroys the size of the next piece, and they don't
- *   say so. Look for such mistakes without the arena.
+ *   past the end of a block destroys the size of the next piece, and a block that is
+ *   freed twice can take the memory from its next owner. They don't say so. Look for
+ *   such mistakes without the arena, or with a strict allocator in front of it:
+ *   allocator_strict.h.
  * - **The rule about types.** To store values of any type in an array that was
  *   declared as unsigned char is common practice, and gcc and clang accept it,
  *   but the C standard doesn't promise it.
+ * - **What NULL and SIZE_MAX mean** stands in allocator_type.h, for all headers.
  */
 
 #ifndef ALLOCATOR_ARENA_H
@@ -48,9 +51,9 @@ struct allocator_arena {
   /**
    * Where the last piece that was ever in use ends, counted from the first one.
    *
-   * @var size_t peak.
+   * @var size_t highest_end.
    */
-  size_t peak;
+  size_t highest_end;
 };
 
 /**
@@ -92,7 +95,7 @@ struct allocator allocator_arena_functions(struct allocator_arena *arena);
  *   A size in bytes that is enough for the same calls, wherever the array
  *   starts. A smaller one can be enough too. 0 when there was no block yet.
  */
-size_t allocator_arena_peak(const struct allocator_arena *arena);
+size_t allocator_arena_needed_size(const struct allocator_arena *arena);
 
 /**
  * Tell how many bytes are free. When they are in several places, no block can have all

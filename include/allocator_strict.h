@@ -27,6 +27,7 @@
  *   refuse a request that the source alone would grant.
  * - **Several threads** may use it at once. The exceptions are the two functions that
  *   look at all blocks.
+ * - **What NULL and SIZE_MAX mean** stands in allocator_type.h, for all headers.
  *
  * @see https://www.iso.org/standard/57853.html
  *   ISO/IEC 9899:2011, "Programming languages - C", 2011. Sections 7.22.3.3 to
@@ -206,7 +207,8 @@ struct allocator_strict {
 };
 
 /**
- * Start a strict allocator, without a block and without a mistake.
+ * Start a strict allocator, without a block and without a mistake. It counts what it
+ * finds, and allocator_strict_set_report() lets it also tell.
  *
  * @param struct allocator_strict *strict
  *   The strict allocator.
@@ -216,16 +218,25 @@ struct allocator_strict {
  *   How many bytes of freed blocks are kept back at most, with their guards. The
  *   more there are, the later a write into a freed block is still found. With 0, a
  *   freed block goes back to the source at once.
- * @param allocator_report report
- *   The function that gets each finding. NULL: the mistakes are only counted.
- * @param void *context
- *   Handed to it as it is.
  *
  * @return int
  *   0 when it is started. 1 when the strict allocator is NULL, when the source
  *   lacks a function, or when it is NULL in a build without malloc().
  */
-int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size, allocator_report report, void *context);
+int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size);
+
+/**
+ * Set the function that gets each finding. Call it before the first block, so that no
+ * finding comes too early.
+ *
+ * @param struct allocator_strict *strict
+ *   The strict allocator, which was started.
+ * @param allocator_report report
+ *   The function. NULL: the mistakes are only counted.
+ * @param void *context
+ *   Handed to it as it is.
+ */
+void allocator_strict_set_report(struct allocator_strict *strict, allocator_report report, void *context);
 
 /**
  * Give what allocator_set() needs to put a strict allocator in place.
@@ -258,7 +269,8 @@ size_t allocator_strict_check(struct allocator_strict *strict);
 /**
  * Look at every block for the last time, tell which ones the program never freed,
  * and give those that are kept back to the source. A block that was never freed
- * stays usable, and can still be freed.
+ * stays usable, and can still be freed. It is told and counted once, also when this
+ * function is called after each group of tests.
  *
  * No other thread may use the strict allocator during the call. The findings come
  * in any order.

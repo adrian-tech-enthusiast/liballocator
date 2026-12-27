@@ -120,7 +120,7 @@ static size_t compare_block(const struct allocator_block_table *table, size_t in
 static size_t change_block(struct allocator_block_table *table, const struct allocator *source, size_t index, size_t size) {
   void *block = addresses + index * ADDRESS_DISTANCE;
   if (expected_sizes[index] == 0) {
-    struct allocator_block_record record = {block, size, 0, 0, NULL};
+    struct allocator_block_record record = {.block = block, .size = size};
     int status = allocator_block_table_reserve(table, source);
     if (status != 0) {
       return 1;
@@ -352,6 +352,29 @@ static int test_lock(void) {
   return failure_count;
 }
 
+/**
+ * Ask for a place in a table whose next size doesn't fit.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_largest_table(void) {
+  struct allocator_counter counter;
+  struct allocator_block_table table;
+  const struct allocator *plain = plain_allocator();
+  int start_status = allocator_counter_start(&counter, plain);
+  struct allocator counting = allocator_counter_functions(&counter);
+  allocator_block_table_start(&table);
+  table.capacity = SIZE_MAX / 2 + 1;
+  table.reserved_count = table.capacity / 2;
+  int status = allocator_block_table_reserve(&table, &counting);
+  size_t call_count = allocator_counter_calls(&counter);
+  int is_same = table.reserved_count == table.capacity / 2 && table.records == NULL;
+  int failure_count = unit_test_report("the largest table", start_status == 0 && status == 1 && is_same, "it can't grow");
+  failure_count += unit_test_report("the largest table", call_count == 0, "the source is never asked");
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 int run_block_table_unit_tests(void) {
   int failure_count = test_random_blocks(32, 20000, "at most 32 blocks, in the smallest table");
@@ -361,6 +384,7 @@ int run_block_table_unit_tests(void) {
   failure_count += test_faster_thread(32, "all places of its table");
   failure_count += test_faster_thread(33, "a table that is larger than ours");
   failure_count += test_lock();
+  failure_count += test_largest_table();
   if (failure_count > 0) {
     return EXIT_FAILURE;
   }

@@ -1,0 +1,28 @@
+#include <stdlib.h>
+#include <allocator.h>
+
+/**
+ * Forget to free an array that has grown.
+ *
+ * @return int
+ *   EXIT_SUCCESS, or EXIT_FAILURE without memory.
+ */
+static int lose_array(void) {
+  size_t capacity = 0;
+  int *numbers = allocator_make_room(NULL, 0, &capacity, sizeof(int));
+  if (numbers == NULL) {
+    return EXIT_FAILURE;
+  }
+  numbers[0] = 1;
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Lose one array.
+ *
+ * @return int
+ *   What lose_array() gives.
+ */
+int main(void) {
+  return lose_array();
+}

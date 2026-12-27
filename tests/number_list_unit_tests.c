@@ -8,8 +8,8 @@
 #include "number_list_unit_tests.h"
 
 /**
- * How many numbers a list gets, and how many different ones there can be. The first
- * memory of a list has room for 64.
+ * How many numbers a list gets, and how many different ones there can be. The memory of
+ * a list has room for 16 numbers, then for 32, for 64, and so on.
  */
 #define NUMBER_COUNT 1000
 #define LARGEST_NUMBER 300
@@ -70,6 +70,27 @@ static int test_insert(void) {
 }
 
 /**
+ * Add up a list without a number, and one with a few.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_sum(void) {
+  struct allocator_number_list list;
+  const struct allocator *plain = plain_allocator();
+  allocator_number_list_start(&list);
+  size_t empty_sum = allocator_number_list_sum(&list);
+  int failed_count = allocator_number_list_add(&list, 5, plain);
+  failed_count += allocator_number_list_add(&list, 0, plain);
+  failed_count += allocator_number_list_add(&list, 300, plain);
+  size_t sum = allocator_number_list_sum(&list);
+  allocator_number_list_free(&list, plain);
+  int failure_count = unit_test_report("the sum of a list", empty_sum == 0, "0 without a number");
+  failure_count += unit_test_report("the sum of a list", failed_count == 0 && sum == 305, "5, 0 and 300 are 305");
+  return failure_count;
+}
+
+/**
  * Fill a list whose source has no memory for more.
  *
  * @return int
@@ -114,6 +135,7 @@ static int test_no_memory(void) {
 int run_number_list_unit_tests(void) {
   int failure_count = test_add();
   failure_count += test_insert();
+  failure_count += test_sum();
   failure_count += test_no_memory();
   if (failure_count > 0) {
     return EXIT_FAILURE;

@@ -314,8 +314,8 @@ static size_t free_block(const struct allocator *pools, struct pool_books *books
 static size_t check_end(const struct allocator *pools, const struct allocator_pool *pool_list, struct pool_books *books) {
   size_t wrong_count = 0;
   for (size_t pool_index = 0; pool_index < POOL_COUNT; pool_index++) {
-    size_t peak = allocator_pool_peak(&pool_list[pool_index]);
-    size_t block_count = allocator_pool_blocks(&pool_list[pool_index]);
+    size_t peak = allocator_pool_needed_blocks(&pool_list[pool_index]);
+    size_t block_count = allocator_pool_capacity(&pool_list[pool_index]);
     if (peak != BLOCK_COUNT || peak != books->peak[pool_index] || block_count != BLOCK_COUNT) {
       wrong_count++;
     }
@@ -338,12 +338,13 @@ size_t run_pool_calls(uint64_t seed, int step_count) {
 
   // From the largest blocks to the smallest: each pool has to know the next one.
   struct allocator pools;
-  const struct allocator *larger = NULL;
   for (size_t i = POOL_COUNT; i > 0; i--) {
     size_t memory_size = BLOCK_COUNT * block_sizes[i - 1];
-    wrong_count += (size_t)allocator_pool_start(&pool_list[i - 1], books.memory[i - 1], memory_size, block_sizes[i - 1], larger);
+    wrong_count += (size_t)allocator_pool_start(&pool_list[i - 1], books.memory[i - 1], memory_size, block_sizes[i - 1]);
+    if (i < POOL_COUNT) {
+      wrong_count += (size_t)allocator_pool_set_larger(&pool_list[i - 1], &pools);
+    }
     pools = allocator_pool_functions(&pool_list[i - 1]);
-    larger = &pools;
   }
 
   struct owner owners[OWNER_COUNT] = {{NULL, 0, 0}};

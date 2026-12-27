@@ -24,5 +24,11 @@ int main(void) {
     return EXIT_FAILURE;
   }
   printf("[Passed] allocator_counter_start(): no counter without a source.\n");
+  int install_status = allocator_counter_install(&counter);
+  if (install_status != 1) {
+    printf("[Failed] allocator_counter_install(): a counter is in place without a source.\n");
+    return EXIT_FAILURE;
+  }
+  printf("[Passed] allocator_counter_install(): no counter without a source.\n");
   return EXIT_SUCCESS;
 }

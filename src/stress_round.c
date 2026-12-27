@@ -16,6 +16,11 @@
 #define KEPT_SIZE 1000000
 
 /**
+ * The start number of the random rounds, when the program sets none.
+ */
+#define FIRST_SEED 1
+
+/**
  * Give the next number of SplitMix64.
  *
  * @param uint64_t *state
@@ -311,16 +316,17 @@ static int allocator_stress_is_strict_block(struct allocator_stress *stress, con
  *   The stress allocator.
  * @param const void *block
  *   The block.
- * @param int is_known
- *   1 when it was in the table of the stress allocator; otherwise 0.
+ * @param const struct allocator_block_record *record
+ *   What the table of the stress allocator had about it. Its block is NULL when that was
+ *   nothing.
  *
  * @return struct allocator
  *   The strict allocator when it has the block, and during a round for an address that
  *   nobody knows: it tells the mistake, and doesn't touch what is there. Otherwise the
  *   source.
  */
-static struct allocator allocator_stress_find_owner(struct allocator_stress *stress, const void *block, int is_known) {
-  int is_mistake = is_known == 0 && stress->is_running != 0;
+static struct allocator allocator_stress_find_owner(struct allocator_stress *stress, const void *block, const struct allocator_block_record *record) {
+  int is_mistake = record->block == NULL && stress->is_running != 0;
   if (is_mistake || allocator_stress_is_strict_block(stress, block)) {
     return allocator_strict_functions(&stress->strict);
   }
@@ -450,15 +456,14 @@ static void *resize_under_stress(void *block, size_t size, void *context) {
   struct allocator_stress *stress = context;
   size_t number = allocator_stress_count_request(stress);
   struct allocator_block_record record = allocator_block_table_remove(&stress->table, block);
-  int is_known = record.block != NULL;
   struct stress_request request = {.number = number, .old_size = record.size, .size = size};
   int has_to_fail = allocator_stress_choose_request(stress, &request);
   void *new_block = NULL;
   if (has_to_fail == 0) {
-    struct allocator owner = allocator_stress_find_owner(stress, block, is_known);
+    struct allocator owner = allocator_stress_find_owner(stress, block, &record);
     new_block = owner.resize(block, size, owner.context);
   }
-  if (is_known != 0) {
+  if (record.block != NULL) {
     allocator_stress_put_back(stress, &record, new_block, size);
   }
   allocator_stress_note_request(stress, &request, new_block);
@@ -476,10 +481,9 @@ static void *resize_under_stress(void *block, size_t size, void *context) {
 static void free_under_stress(void *block, void *context) {
   struct allocator_stress *stress = context;
   struct allocator_block_record record = allocator_block_table_remove(&stress->table, block);
-  int is_known = record.block != NULL;
-  struct allocator owner = allocator_stress_find_owner(stress, block, is_known);
+  struct allocator owner = allocator_stress_find_owner(stress, block, &record);
   owner.release(block, owner.context);
-  if (is_known == 0) {
+  if (record.block == NULL) {
     return;
   }
   allocator_block_table_lock(&stress->table);
@@ -575,12 +579,26 @@ int allocator_stress_start(struct allocator_stress *stress, const struct allocat
   }
   memset(stress, 0, sizeof(*stress));
   stress->source = *checked_source;
+  stress->seed = FIRST_SEED;
   allocator_block_table_start(&stress->table);
-  return allocator_strict_start(&stress->strict, checked_source, KEPT_SIZE, remember_finding, stress);
+  int status = allocator_strict_start(&stress->strict, checked_source, KEPT_SIZE);
+  allocator_strict_set_report(&stress->strict, remember_finding, stress);
+  return status;
+}
+
+/** {@inheritdoc} */
+void allocator_stress_set_seed(struct allocator_stress *stress, size_t seed) {
+  if (stress == NULL) {
+    return;
+  }
+  stress->seed = seed;
 }
 
 /** {@inheritdoc} */
 struct allocator allocator_stress_functions(struct allocator_stress *stress) {
+  if (stress == NULL) {
+    return allocator_without_functions();
+  }
   struct allocator functions = {allocate_under_stress, resize_under_stress, free_under_stress, stress};
   return functions;
 }

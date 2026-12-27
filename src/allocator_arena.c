@@ -4,9 +4,11 @@
  * fits.
  */
 
+#include <stdint.h>
 #include <string.h>
 #include "../include/allocator_arena.h"
 #include "alignment.h"
+#include "complete_allocator.h"
 
 /**
  * What stands before each block. The array is a row of pieces, and each ends
@@ -192,8 +194,8 @@ static void arena_use_stretch(struct allocator_arena *arena, struct arena_stretc
   if (stretch.size > piece_size) {
     arena_write_piece(arena, end, stretch.size - piece_size, 0);
   }
-  if (end > arena->peak) {
-    arena->peak = end;
+  if (end > arena->highest_end) {
+    arena->highest_end = end;
   }
 }
 
@@ -327,32 +329,41 @@ int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t si
   unsigned char *bytes = memory;
   arena->memory = bytes + skipped_size;
   arena->size = (size - skipped_size) / ARENA_BLOCK_START * ARENA_BLOCK_START;
-  arena->peak = 0;
+  arena->highest_end = 0;
   arena_write_piece(arena, 0, arena->size, 0);
   return 0;
 }
 
 /** {@inheritdoc} */
 struct allocator allocator_arena_functions(struct allocator_arena *arena) {
+  if (arena == NULL) {
+    return allocator_without_functions();
+  }
   struct allocator functions = {allocate_in_arena, resize_in_arena, free_in_arena, arena};
   return functions;
 }
 
 /** {@inheritdoc} */
-size_t allocator_arena_peak(const struct allocator_arena *arena) {
-  if (arena->peak == 0) {
+size_t allocator_arena_needed_size(const struct allocator_arena *arena) {
+  if (arena == NULL) {
+    return SIZE_MAX;
+  }
+  if (arena->highest_end == 0) {
     return 0;
   }
 
-  // No piece ever ended behind the peak, and each one took the first place where
+  // No piece ever ended behind this place, and each one took the first one where
   // it fits. So with the same calls, each block gets the same place in an array
   // that ends there. What such an array can lose before its first aligned
   // address comes on top.
-  return arena->peak + ALLOCATOR_ALIGNMENT - 1;
+  return arena->highest_end + ALLOCATOR_ALIGNMENT - 1;
 }
 
 /** {@inheritdoc} */
 size_t allocator_arena_free_bytes(const struct allocator_arena *arena) {
+  if (arena == NULL) {
+    return SIZE_MAX;
+  }
   size_t free_size = 0;
   struct arena_stretch stretch = arena_next_stretch(arena, 0);
   while (stretch.size != 0) {
@@ -364,6 +375,9 @@ size_t allocator_arena_free_bytes(const struct allocator_arena *arena) {
 
 /** {@inheritdoc} */
 size_t allocator_arena_largest_block(const struct allocator_arena *arena) {
+  if (arena == NULL) {
+    return SIZE_MAX;
+  }
   size_t largest_size = 0;
   struct arena_stretch stretch = arena_next_stretch(arena, 0);
   while (stretch.size != 0) {

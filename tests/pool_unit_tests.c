@@ -89,24 +89,69 @@ static int test_start(void) {
   size_t case_count = sizeof(start_cases) / sizeof(start_cases[0]);
   for (size_t i = 0; i < case_count; i++) {
     const struct start_case *test = &start_cases[i];
-    int status = allocator_pool_start(&pool, memory + test->offset, test->size, test->block_size, NULL);
+    int status = allocator_pool_start(&pool, memory + test->offset, test->size, test->block_size);
     int is_right = status == (test->expected_count == 0);
     if (is_right && status == 0) {
-      size_t block_count = allocator_pool_blocks(&pool);
+      size_t block_count = allocator_pool_capacity(&pool);
       is_right = block_count == test->expected_count;
     }
     failure_count += unit_test_report("allocator_pool_start()", is_right, test->name);
   }
 
-  struct allocator incomplete = *plain_allocator();
-  incomplete.release = NULL;
-  int no_pool_status = allocator_pool_start(NULL, memory, sizeof(memory), 16, NULL);
-  int no_memory_status = allocator_pool_start(&pool, NULL, sizeof(memory), 16, NULL);
-  int incomplete_status = allocator_pool_start(&pool, memory, sizeof(memory), 16, &incomplete);
+  int no_pool_status = allocator_pool_start(NULL, memory, sizeof(memory), 16);
+  int no_memory_status = allocator_pool_start(&pool, NULL, sizeof(memory), 16);
   failure_count += unit_test_report("allocator_pool_start()", no_pool_status == 1, "no pool");
   failure_count += unit_test_report("allocator_pool_start()", no_memory_status == 1, "no array");
-  failure_count += unit_test_report("allocator_pool_start()", incomplete_status == 1, "a larger allocator that can't free");
   return failure_count;
+}
+
+/**
+ * Give pools a larger allocator that they have to refuse, and one that they take.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_set_larger(void) {
+  _Alignas(16) unsigned char memory[32];
+  struct allocator_pool pool;
+  const struct allocator *plain = plain_allocator();
+  struct allocator incomplete = *plain;
+  incomplete.release = NULL;
+  int start_status = allocator_pool_start(&pool, memory, sizeof(memory), 16);
+  struct allocator own_functions = allocator_pool_functions(&pool);
+  int null_status = allocator_pool_set_larger(&pool, NULL);
+  int incomplete_status = allocator_pool_set_larger(&pool, &incomplete);
+  int own_status = allocator_pool_set_larger(&pool, &own_functions);
+  int right_status = allocator_pool_set_larger(&pool, plain);
+  int second_status = allocator_pool_set_larger(&pool, plain);
+  int failure_count = unit_test_report("allocator_pool_set_larger()", null_status == 1, "no allocator is refused");
+  failure_count += unit_test_report("allocator_pool_set_larger()", incomplete_status == 1, "one that can't free is refused");
+  failure_count += unit_test_report("allocator_pool_set_larger()", own_status == 1, "the pool itself is refused");
+  failure_count += unit_test_report("allocator_pool_set_larger()", start_status == 0 && right_status == 0, "a whole one is set after all that");
+  failure_count += unit_test_report("allocator_pool_set_larger()", second_status == 1, "a second one is refused");
+  return failure_count;
+}
+
+/**
+ * Give a pool a larger allocator after its first block.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_late_larger(void) {
+  _Alignas(16) unsigned char memory[32];
+  struct allocator_pool pool;
+  int start_status = allocator_pool_start(&pool, memory, sizeof(memory), 16);
+  struct allocator functions = allocator_pool_functions(&pool);
+  void *block = functions.allocate(1, &pool);
+  if (start_status != 0 || block == NULL) {
+    return unit_test_report("allocator_pool_set_larger()", 0, "a pool with a block");
+  }
+  functions.release(block, &pool);
+  const struct allocator *plain = plain_allocator();
+  int status = allocator_pool_set_larger(&pool, plain);
+  void *large_block = functions.allocate(17, &pool);
+  return unit_test_report("allocator_pool_set_larger()", status == 1 && large_block == NULL, "after the first block, it is refused");
 }
 
 /**
@@ -118,14 +163,14 @@ static int test_start(void) {
 static int test_blocks(void) {
   _Alignas(16) unsigned char memory[97];
   struct allocator_pool pool;
-  int status = allocator_pool_start(&pool, memory + 1, 96, 24, NULL);
+  int status = allocator_pool_start(&pool, memory + 1, 96, 24);
   if (status != 0) {
     return unit_test_report("the pool", 0, "an array of 96 bytes that starts late");
   }
 
   // The first block starts at 16, and each takes 32 bytes.
   struct allocator functions = allocator_pool_functions(&pool);
-  size_t start_peak = allocator_pool_peak(&pool);
+  size_t start_peak = allocator_pool_needed_blocks(&pool);
   void *first = functions.allocate(24, &pool);
   void *second = functions.allocate(1, &pool);
   void *third = functions.allocate(24, &pool);
@@ -135,18 +180,18 @@ static int test_blocks(void) {
   if (first == NULL || second == NULL) {
     return failure_count;
   }
-  size_t full_peak = allocator_pool_peak(&pool);
+  size_t full_peak = allocator_pool_needed_blocks(&pool);
   functions.release(first, &pool);
   functions.release(second, &pool);
   void *again = functions.allocate(24, &pool);
   void *other_again = functions.allocate(24, &pool);
   void *none = functions.allocate(24, &pool);
-  size_t last_peak = allocator_pool_peak(&pool);
+  size_t last_peak = allocator_pool_needed_blocks(&pool);
   int is_same = again == second && other_again == first;
   failure_count += unit_test_report("the pool", is_same, "the block that was freed last comes first");
   failure_count += unit_test_report("the pool", none == NULL, "it is empty again after both");
-  failure_count += unit_test_report("allocator_pool_peak()", start_peak == 0, "0 without a block");
-  failure_count += unit_test_report("allocator_pool_peak()", full_peak == 2 && last_peak == 2, "2 blocks, also when they are taken again");
+  failure_count += unit_test_report("allocator_pool_needed_blocks()", start_peak == 0, "0 without a block");
+  failure_count += unit_test_report("allocator_pool_needed_blocks()", full_peak == 2 && last_peak == 2, "2 blocks, also when they are taken again");
   return failure_count;
 }
 
@@ -159,7 +204,7 @@ static int test_blocks(void) {
 static int test_reuse(void) {
   _Alignas(16) unsigned char memory[48];
   struct allocator_pool pool;
-  int status = allocator_pool_start(&pool, memory, sizeof(memory), 16, NULL);
+  int status = allocator_pool_start(&pool, memory, sizeof(memory), 16);
   if (status != 0) {
     return unit_test_report("a block that is used again", 0, "an array of 48 bytes");
   }
@@ -170,7 +215,7 @@ static int test_reuse(void) {
   }
   functions.release(first, &pool);
   void *again = functions.allocate(16, &pool);
-  size_t peak = allocator_pool_peak(&pool);
+  size_t peak = allocator_pool_needed_blocks(&pool);
   int failure_count = unit_test_report("a block that is used again", again == first, "it comes before a new one");
   failure_count += unit_test_report("a block that is used again", peak == 1, "one block is enough for both calls");
   return failure_count;
@@ -187,8 +232,9 @@ static int test_last_block(void) {
   _Alignas(16) unsigned char memory[16];
   struct allocator_pool pool;
   const struct allocator *plain = plain_allocator();
-  int status = allocator_pool_start(&pool, memory, sizeof(memory), 16, plain);
-  if (status != 0) {
+  int start_failures = allocator_pool_start(&pool, memory, sizeof(memory), 16);
+  start_failures += allocator_pool_set_larger(&pool, plain);
+  if (start_failures > 0) {
     return unit_test_report("the last block", 0, "an array of 16 bytes");
   }
   struct allocator functions = allocator_pool_functions(&pool);
@@ -217,8 +263,9 @@ static int test_smaller_request(void) {
   _Alignas(16) unsigned char memory[32];
   struct allocator_pool pool;
   const struct allocator *plain = plain_allocator();
-  int status = allocator_pool_start(&pool, memory, sizeof(memory), 20, plain);
-  if (status != 0) {
+  int start_failures = allocator_pool_start(&pool, memory, sizeof(memory), 20);
+  start_failures += allocator_pool_set_larger(&pool, plain);
+  if (start_failures > 0) {
     return unit_test_report("a block of 20 bytes", 0, "an array of 32 bytes");
   }
   struct allocator functions = allocator_pool_functions(&pool);
@@ -245,7 +292,7 @@ static int test_smaller_request(void) {
 static int test_sizes(void) {
   _Alignas(16) unsigned char memory[64];
   struct allocator_pool pool;
-  int status = allocator_pool_start(&pool, memory, sizeof(memory), 20, NULL);
+  int status = allocator_pool_start(&pool, memory, sizeof(memory), 20);
   if (status != 0) {
     return unit_test_report("a size for a pool", 0, "an array of 64 bytes");
   }
@@ -289,9 +336,10 @@ static int test_two_pools(int is_small_first, const char *name) {
   }
   struct allocator_pool small_pool;
   struct allocator_pool large_pool;
-  int start_failures = allocator_pool_start(&large_pool, large_memory, 128, 64, NULL);
+  int start_failures = allocator_pool_start(&large_pool, large_memory, 128, 64);
   struct allocator large_functions = allocator_pool_functions(&large_pool);
-  start_failures += allocator_pool_start(&small_pool, small_memory, 32, 16, &large_functions);
+  start_failures += allocator_pool_start(&small_pool, small_memory, 32, 16);
+  start_failures += allocator_pool_set_larger(&small_pool, &large_functions);
   if (start_failures > 0) {
     return unit_test_report(name, 0, "both pools start");
   }
@@ -329,8 +377,8 @@ static int test_two_pools(int is_small_first, const char *name) {
   void *large_again = functions.allocate(64, &small_pool);
   void *small_again = functions.allocate(16, &small_pool);
   failure_count += unit_test_report(name, large_again == moved && small_again == neighbour, "each block goes back to its own pool");
-  size_t small_peak = allocator_pool_peak(&small_pool);
-  size_t large_peak = allocator_pool_peak(&large_pool);
+  size_t small_peak = allocator_pool_needed_blocks(&small_pool);
+  size_t large_peak = allocator_pool_needed_blocks(&large_pool);
   failure_count += unit_test_report(name, small_peak == 2 && large_peak == 2, "each pool counts its own blocks");
   return failure_count;
 }
@@ -360,9 +408,11 @@ static int test_strict(void) {
   struct allocator_strict strict;
   enum allocator_mistake mistake = ALLOCATOR_NO_MISTAKE;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_pool_start(&pool, memory, sizeof(memory), 128, plain);
+  int start_failures = allocator_pool_start(&pool, memory, sizeof(memory), 128);
+  start_failures += allocator_pool_set_larger(&pool, plain);
   struct allocator pool_functions = allocator_pool_functions(&pool);
-  start_failures += allocator_strict_start(&strict, &pool_functions, 1000, keep_mistake, &mistake);
+  start_failures += allocator_strict_start(&strict, &pool_functions, 1000);
+  allocator_strict_set_report(&strict, keep_mistake, &mistake);
   if (start_failures > 0) {
     return unit_test_report("a strict allocator on a pool", 0, "both start");
   }
@@ -385,6 +435,8 @@ static int test_strict(void) {
 /** {@inheritdoc} */
 int run_pool_unit_tests(void) {
   int failure_count = test_start();
+  failure_count += test_set_larger();
+  failure_count += test_late_larger();
   failure_count += test_blocks();
   failure_count += test_reuse();
   failure_count += test_last_block();

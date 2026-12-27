@@ -5,6 +5,7 @@
  */
 
 #include <stdint.h>
+#include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "../include/allocator_size.h"
 #include "block_table.h"
@@ -354,10 +355,29 @@ static void free_and_count(void *block, void *context) {
   atomic_fetch_sub(&counter->block_count, 1);
 }
 
+/**
+ * Choose where the blocks of a counter come from.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter that has to start.
+ * @param const struct allocator *source
+ *   The source that the caller wants, or NULL for malloc().
+ *
+ * @return const struct allocator*
+ *   The source. NULL when the counter can't start: it is NULL itself, the source lacks a
+ *   function, or malloc() isn't in this build.
+ */
+static const struct allocator *counter_choose_source(const struct allocator_counter *counter, const struct allocator *source) {
+  if (counter == NULL) {
+    return NULL;
+  }
+  return allocator_source_or_default(source);
+}
+
 /** {@inheritdoc} */
 int allocator_counter_start(struct allocator_counter *counter, const struct allocator *source) {
-  const struct allocator *chosen_source = allocator_source_or_default(source);
-  if (counter == NULL || chosen_source == NULL) {
+  const struct allocator *chosen_source = counter_choose_source(counter, source);
+  if (chosen_source == NULL) {
     return 1;
   }
   counter->source = *chosen_source;
@@ -376,6 +396,22 @@ int allocator_counter_start(struct allocator_counter *counter, const struct allo
 }
 
 /** {@inheritdoc} */
+int allocator_counter_install(struct allocator_counter *counter) {
+  const struct allocator *source = counter_choose_source(counter, NULL);
+  if (source == NULL) {
+    return 1;
+  }
+
+  // The choice comes first: a counter that is in use already keeps its counts then.
+  struct allocator functions = allocator_counter_functions(counter);
+  int status = allocator_set(&functions);
+  if (status != 0) {
+    return 1;
+  }
+  return allocator_counter_start(counter, source);
+}
+
+/** {@inheritdoc} */
 int allocator_counter_start_measuring(struct allocator_counter *counter, const struct allocator *source) {
   int status = allocator_counter_start(counter, source);
   if (status == 0) {
@@ -386,33 +422,48 @@ int allocator_counter_start_measuring(struct allocator_counter *counter, const s
 
 /** {@inheritdoc} */
 struct allocator allocator_counter_functions(struct allocator_counter *counter) {
+  if (counter == NULL) {
+    return allocator_without_functions();
+  }
   struct allocator functions = {allocate_and_count, resize_and_count, free_and_count, counter};
   return functions;
 }
 
 /** {@inheritdoc} */
 size_t allocator_counter_blocks(const struct allocator_counter *counter) {
+  if (counter == NULL) {
+    return SIZE_MAX;
+  }
   return atomic_load(&counter->block_count);
 }
 
 /** {@inheritdoc} */
 size_t allocator_counter_calls(const struct allocator_counter *counter) {
+  if (counter == NULL) {
+    return SIZE_MAX;
+  }
   return atomic_load(&counter->call_count);
 }
 
 /** {@inheritdoc} */
 size_t allocator_counter_bytes(const struct allocator_counter *counter) {
+  if (counter == NULL || counter->is_measuring == 0) {
+    return SIZE_MAX;
+  }
   return atomic_load(&counter->bytes);
 }
 
 /** {@inheritdoc} */
 size_t allocator_counter_peak(const struct allocator_counter *counter) {
+  if (counter == NULL || counter->is_measuring == 0) {
+    return SIZE_MAX;
+  }
   return atomic_load(&counter->peak);
 }
 
 /** {@inheritdoc} */
 int allocator_counter_limit_total(struct allocator_counter *counter, size_t size) {
-  if (counter->is_measuring == 0) {
+  if (counter == NULL || counter->is_measuring == 0) {
     return 1;
   }
   allocator_block_table_lock(&counter->table);
@@ -423,6 +474,9 @@ int allocator_counter_limit_total(struct allocator_counter *counter, size_t size
 
 /** {@inheritdoc} */
 void allocator_counter_limit_block(struct allocator_counter *counter, size_t size) {
+  if (counter == NULL) {
+    return;
+  }
   atomic_store(&counter->block_limit, size);
 }
 
@@ -448,6 +502,9 @@ static size_t counter_later_call(const struct allocator_counter *counter, size_t
 
 /** {@inheritdoc} */
 void allocator_counter_fail_once(struct allocator_counter *counter, size_t call_number) {
+  if (counter == NULL) {
+    return;
+  }
   size_t call = counter_later_call(counter, call_number);
   atomic_store(&counter->first_failure, call);
   atomic_store(&counter->last_failure, call);
@@ -455,6 +512,9 @@ void allocator_counter_fail_once(struct allocator_counter *counter, size_t call_
 
 /** {@inheritdoc} */
 void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_number) {
+  if (counter == NULL) {
+    return;
+  }
   size_t first_call = counter_later_call(counter, call_number);
   atomic_store(&counter->first_failure, first_call);
   atomic_store(&counter->last_failure, SIZE_MAX);
@@ -462,6 +522,9 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
 
 /** {@inheritdoc} */
 void allocator_counter_fail_none(struct allocator_counter *counter) {
+  if (counter == NULL) {
+    return;
+  }
   atomic_store(&counter->last_failure, 0);
 }
 
@@ -540,7 +603,9 @@ static void report_add_wrong_round(struct allocator_counter_report *report, size
  *   What it has shown.
  */
 static void report_add_round(struct allocator_counter_report *report, size_t number, struct counter_round round) {
-  if (round.is_right == 0) {
+  // Not even the first request came: the job has its memory from elsewhere.
+  int is_empty = number == 1 && round.has_failed == 0;
+  if (round.is_right == 0 || is_empty != 0) {
     report_add_wrong_round(report, number);
   }
   if (round.has_failed != 0) {

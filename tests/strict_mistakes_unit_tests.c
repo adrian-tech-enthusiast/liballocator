@@ -566,7 +566,8 @@ static int test_strictly(const struct mistake_case *test) {
   struct allocator_strict strict;
   struct findings findings = {0, {ALLOCATOR_NO_MISTAKE, NULL, 0, 0}};
   const void *wrong_block = NULL;
-  int start_status = allocator_strict_start(&strict, &kind_functions, KEPT_SIZE, remember_finding, &findings);
+  int start_status = allocator_strict_start(&strict, &kind_functions, KEPT_SIZE);
+  allocator_strict_set_report(&strict, remember_finding, &findings);
   if (start_status != 0) {
     return unit_test_report("the strict allocator", 0, "it starts");
   }
@@ -602,7 +603,7 @@ int run_strict_mistakes_unit_tests(void) {
   struct allocator_strict strict;
   const void *wrong_block = NULL;
   int is_right = do_it_right(&kind_functions, &wrong_block);
-  int start_status = allocator_strict_start(&strict, &kind_functions, KEPT_SIZE, NULL, NULL);
+  int start_status = allocator_strict_start(&strict, &kind_functions, KEPT_SIZE);
   struct allocator functions = allocator_strict_functions(&strict);
   int is_strictly_right = do_it_right(&functions, &wrong_block);
   size_t mistake_count = allocator_strict_finish(&strict);

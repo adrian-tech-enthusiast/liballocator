@@ -1,10 +1,19 @@
 /**
  * @file allocator_type.h
- * @brief The types that several headers share: an allocator, and a job of a test.
+ * @brief The types that several headers share, and the rules that all of them keep.
  *
  * The other headers include this one, and a program needs none of its own. The
  * counter and the arena leave allocator.h to the program, because for gcc's
  * analyzer another header takes its place.
+ *
+ * Whatever allocator of this library a program takes, it gets the same answers:
+ *
+ * - **A status is 0 or 1.** 0: it is done. 1: it is refused, and nothing changes.
+ * - **SIZE_MAX stands for a number that isn't there,** such as the bytes in use of a
+ *   counter that doesn't measure. 0 would look like a result.
+ * - **NULL in place of the allocator** changes nothing. A status is 1, a number is
+ *   SIZE_MAX, and the functions for allocator_set() are all NULL, so allocator_set()
+ *   refuses them, and so does each start function that gets them as its source.
  */
 #ifndef ALLOCATOR_TYPE_H
 #define ALLOCATOR_TYPE_H

@@ -8,7 +8,7 @@
 # sanitizers and under Valgrind, and read by gcc's analyzer with
 # allocator_analyzer.h in the place of allocator.h. Each of the three has to name
 # the mistake, or to say nothing where the table has no words: AddressSanitizer
-# doesn't see a value that nobody set, for example. The program without a mistake
+# doesn't see a value that nobody set, for example. The programs without a mistake
 # must pass all three.
 #
 # @usage
@@ -25,8 +25,10 @@ ANALYZER_FLAGS=(-std=c11 -O0 -fanalyzer -Werror -Wsystem-headers);
 # <program> | <the sanitizers' words> | <Valgrind's words> | <the analyzer's words>
 MISTAKES=(
   'no_mistake|||'
+  'growing_arrays|||'
   'leak|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'leak_behind_other_headers|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
+  'leak_of_a_growing_array|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'double_free|attempting double-free|Invalid free|analyzer-double-free'
   'use_after_free|heap-use-after-free|Invalid read|analyzer-use-after-free'
   'use_after_resize|heap-use-after-free|Invalid read|analyzer-use-after-free'

@@ -15,6 +15,12 @@ int allocator_is_complete(const struct allocator *allocator) {
 }
 
 /** {@inheritdoc} */
+struct allocator allocator_without_functions(void) {
+  struct allocator functions = {NULL, NULL, NULL, NULL};
+  return functions;
+}
+
+/** {@inheritdoc} */
 const struct allocator *allocator_source_or_default(const struct allocator *source) {
   const struct allocator *chosen_source = source;
   if (source == NULL) {

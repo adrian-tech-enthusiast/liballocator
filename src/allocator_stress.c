@@ -46,13 +46,6 @@ struct stress_run {
   size_t most_rounds;
 
   /**
-   * The start number of the first random round.
-   *
-   * @var size_t seed.
-   */
-  size_t seed;
-
-  /**
    * 1 when the blocks come from the strict allocator now; otherwise 0.
    *
    * @var int is_strict.
@@ -93,6 +86,19 @@ static struct allocator_stress_report empty_report(void) {
     .round = {ALLOCATOR_ROUND_NONE, 0, 0, 0},
     .finding = {ALLOCATOR_NO_MISTAKE, NULL, 0, 0},
   };
+  return report;
+}
+
+/**
+ * Give the report of a run or a round that can't start.
+ *
+ * @return struct allocator_stress_report
+ *   The report. It counts one problem, so a test that asks only for the count fails.
+ */
+static struct allocator_stress_report not_run_report(void) {
+  struct allocator_stress_report report = empty_report();
+  report.problem = ALLOCATOR_STRESS_NOT_RUN;
+  report.problem_count = 1;
   return report;
 }
 
@@ -450,23 +456,6 @@ static void pair_position_go_to(struct pair_position *position, const struct all
 }
 
 /**
- * Add up the numbers of a list.
- *
- * @param const struct allocator_number_list *list
- *   The list.
- *
- * @return size_t
- *   The sum.
- */
-static size_t number_list_sum(const struct allocator_number_list *list) {
-  size_t sum = 0;
-  for (size_t i = 0; i < list->count; i++) {
-    sum += list->numbers[i];
-  }
-  return sum;
-}
-
-/**
  * Play the rounds in which two requests fail: one that failed alone before, and one
  * that came after it then.
  *
@@ -475,7 +464,7 @@ static size_t number_list_sum(const struct allocator_number_list *list) {
  */
 static void run_play_double_failures(struct stress_run *run) {
   const struct allocator_number_list *later_counts = &run->lists.later_counts;
-  size_t pair_count = number_list_sum(later_counts);
+  size_t pair_count = allocator_number_list_sum(later_counts);
   size_t taken_count = run_take_rounds(run, pair_count);
   struct pair_position position = {.group = 0, .group_start = 0};
   for (size_t i = 0; i < taken_count; i++) {
@@ -497,7 +486,7 @@ static void run_play_double_failures(struct stress_run *run) {
 static void run_play_random_failures(struct stress_run *run) {
   size_t chance = 2;
   for (size_t i = 0; i < RANDOM_ROUNDS; i++) {
-    run_play_round(run, ALLOCATOR_ROUND_RANDOM, run->seed + i, chance);
+    run_play_round(run, ALLOCATOR_ROUND_RANDOM, run->stress->seed + i, chance);
     chance = (chance < run->report.request_count) ? chance * 2 : 2;
   }
 }
@@ -570,13 +559,12 @@ static void allocator_stress_lists_free(struct allocator_stress_lists *lists, co
 }
 
 /** {@inheritdoc} */
-struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job job, void *context, size_t most_rounds, size_t seed) {
-  struct stress_run run = {.stress = stress, .job = job, .context = context, .most_rounds = most_rounds, .seed = seed};
-  run.report = empty_report();
-  if (stress == NULL || job == NULL) {
-    run.report.problem = ALLOCATOR_STRESS_NOT_RUN;
-    return run.report;
+struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job job, void *context, size_t most_rounds) {
+  if (stress == NULL || job == NULL || most_rounds == 0) {
+    return not_run_report();
   }
+  struct stress_run run = {.stress = stress, .job = job, .context = context, .most_rounds = most_rounds};
+  run.report = empty_report();
   allocator_stress_lists_start(&run.lists);
   run_play_every_kind(&run);
 
@@ -590,36 +578,64 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
 }
 
 /**
- * Tell whether a round can be played again.
+ * Tell whether a round says what has to fail.
  *
- * @param const struct allocator_stress *stress
- *   The stress allocator, or NULL.
- * @param allocator_job job
- *   The job, or NULL.
  * @param const struct allocator_round *round
- *   The round, or NULL.
+ *   The round.
  *
  * @return int
- *   1 when it can; otherwise 0.
+ *   1 when it does; 0 when its kind doesn't exist, or its numbers make no sense.
  */
-static int is_playable(const struct allocator_stress *stress, allocator_job job, const struct allocator_round *round) {
-  if (stress == NULL || job == NULL || round == NULL) {
-    return 0;
+static int round_is_valid(const struct allocator_round *round) {
+  switch (round->kind) {
+    case ALLOCATOR_ROUND_NONE:
+    case ALLOCATOR_ROUND_TOTAL:
+    case ALLOCATOR_ROUND_BLOCK:
+      return 1;
+    case ALLOCATOR_ROUND_ONE:
+    case ALLOCATOR_ROUND_ONE_AND_ALL:
+      return round->first != 0;
+    case ALLOCATOR_ROUND_TWO:
+      return round->first != 0 && round->second != 0 && round->first != round->second;
+    case ALLOCATOR_ROUND_RANDOM:
+      return round->second != 0;
+    default:
+      return 0;
   }
+}
 
-  // The second number of a random round is a divisor.
-  return round->kind != ALLOCATOR_ROUND_RANDOM || round->second != 0;
+/**
+ * Tell what a round has shown that was played alone.
+ *
+ * @param const struct allocator_stress *stress
+ *   The stress allocator, after the round.
+ * @param enum allocator_job_result result
+ *   What the job said about itself.
+ *
+ * @return enum allocator_stress_problem
+ *   The problem. It is ALLOCATOR_STRESS_NOT_RUN when there is no other one, and the job
+ *   never asked for memory.
+ */
+static enum allocator_stress_problem allocator_stress_judge_alone(const struct allocator_stress *stress, enum allocator_job_result result) {
+  enum allocator_stress_problem problem = allocator_stress_judge(stress, result);
+  size_t request_count = allocator_stress_requests_of_round(stress);
+  if (problem == ALLOCATOR_STRESS_NO_PROBLEM && request_count == 0) {
+    return ALLOCATOR_STRESS_NOT_RUN;
+  }
+  return problem;
 }
 
 /** {@inheritdoc} */
 struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, allocator_job job, void *context, const struct allocator_round *round) {
-  struct allocator_stress_report report = empty_report();
-  if (!is_playable(stress, job, round)) {
-    report.problem = ALLOCATOR_STRESS_NOT_RUN;
-    return report;
+  if (stress == NULL || job == NULL || round == NULL) {
+    return not_run_report();
   }
+  if (!round_is_valid(round)) {
+    return not_run_report();
+  }
+  struct allocator_stress_report report = empty_report();
   enum allocator_job_result result = allocator_stress_play(stress, round, job, context);
-  enum allocator_stress_problem problem = allocator_stress_judge(stress, result);
+  enum allocator_stress_problem problem = allocator_stress_judge_alone(stress, result);
   report_add_problem(&report, stress, problem);
   report_count_round(&report, stress, result);
   report.round = *round;

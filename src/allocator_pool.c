@@ -196,11 +196,8 @@ static size_t pool_count_blocks(const void *memory, size_t size, size_t block_un
 }
 
 /** {@inheritdoc} */
-int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size, size_t block_size, const struct allocator *larger) {
+int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size, size_t block_size) {
   if (pool == NULL || memory == NULL || block_size == 0) {
-    return 1;
-  }
-  if (larger != NULL && !allocator_is_complete(larger)) {
     return 1;
   }
   size_t block_units = pool_block_units(block_size);
@@ -215,22 +212,63 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
   pool->block_count = block_count;
   pool->given_count = 0;
   pool->free_block = NULL;
-  pool->larger = (larger != NULL) ? *larger : (struct allocator){NULL, NULL, NULL, NULL};
+  pool->larger = allocator_without_functions();
+  return 0;
+}
+
+/**
+ * Tell whether a pool can hand its larger requests to an allocator from now on.
+ *
+ * @param const struct allocator_pool *pool
+ *   The pool, or NULL.
+ * @param const struct allocator *larger
+ *   The allocator, or NULL.
+ *
+ * @return int
+ *   1 when it can; otherwise 0.
+ */
+static int pool_larger_is_allowed(const struct allocator_pool *pool, const struct allocator *larger) {
+  if (pool == NULL || !allocator_is_complete(larger)) {
+    return 0;
+  }
+
+  // A pool that asks itself would never come to an end.
+  if (larger->context == pool) {
+    return 0;
+  }
+  return pool->larger.allocate == NULL && pool->given_count == 0;
+}
+
+/** {@inheritdoc} */
+int allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger) {
+  if (!pool_larger_is_allowed(pool, larger)) {
+    return 1;
+  }
+  pool->larger = *larger;
   return 0;
 }
 
 /** {@inheritdoc} */
 struct allocator allocator_pool_functions(struct allocator_pool *pool) {
+  if (pool == NULL) {
+    return allocator_without_functions();
+  }
   struct allocator functions = {allocate_in_pool, resize_in_pool, free_in_pool, pool};
   return functions;
 }
 
 /** {@inheritdoc} */
-size_t allocator_pool_blocks(const struct allocator_pool *pool) {
+size_t allocator_pool_capacity(const struct allocator_pool *pool) {
+  if (pool == NULL) {
+    return SIZE_MAX;
+  }
   return pool->block_count;
 }
 
 /** {@inheritdoc} */
-size_t allocator_pool_peak(const struct allocator_pool *pool) {
+size_t allocator_pool_needed_blocks(const struct allocator_pool *pool) {
+  if (pool == NULL) {
+    return SIZE_MAX;
+  }
   return pool->given_count;
 }

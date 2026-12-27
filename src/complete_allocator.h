@@ -20,6 +20,14 @@
 int allocator_is_complete(const struct allocator *allocator);
 
 /**
+ * Give an allocator that can't be used, for a call with NULL in place of one.
+ *
+ * @return struct allocator
+ *   The allocator, without a function.
+ */
+struct allocator allocator_without_functions(void);
+
+/**
  * Give the source of an allocator that stands before another one.
  *
  * @param const struct allocator *source

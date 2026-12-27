@@ -318,23 +318,23 @@ static int test_peak(unsigned char *memory) {
   struct allocator_arena arena;
   int status = allocator_arena_start(&arena, memory, 320);
   if (status != 0) {
-    return unit_test_report("allocator_arena_peak()", 0, "an arena of 320 bytes");
+    return unit_test_report("allocator_arena_needed_size()", 0, "an arena of 320 bytes");
   }
   struct allocator functions = allocator_arena_functions(&arena);
-  size_t start_peak = allocator_arena_peak(&arena);
+  size_t start_peak = allocator_arena_needed_size(&arena);
   void *first = functions.allocate(1, &arena);
-  size_t first_peak = allocator_arena_peak(&arena);
+  size_t first_peak = allocator_arena_needed_size(&arena);
   void *second = functions.allocate(100, &arena);
-  size_t second_peak = allocator_arena_peak(&arena);
+  size_t second_peak = allocator_arena_needed_size(&arena);
   functions.release(first, &arena);
   functions.release(second, &arena);
   functions.allocate(50, &arena);
   functions.allocate(1000, &arena);
-  size_t last_peak = allocator_arena_peak(&arena);
-  int failure_count = unit_test_report("allocator_arena_peak()", start_peak == 0, "0 without a block");
-  failure_count += unit_test_report("allocator_arena_peak()", first_peak == 32 + 15, "one byte needs 32, and 15 for the start");
-  failure_count += unit_test_report("allocator_arena_peak()", second_peak == 32 + 128 + 15, "100 bytes need 128 more");
-  failure_count += unit_test_report("allocator_arena_peak()", last_peak == 32 + 128 + 15, "it stays when blocks are freed, or refused");
+  size_t last_peak = allocator_arena_needed_size(&arena);
+  int failure_count = unit_test_report("allocator_arena_needed_size()", start_peak == 0, "0 without a block");
+  failure_count += unit_test_report("allocator_arena_needed_size()", first_peak == 32 + 15, "one byte needs 32, and 15 for the start");
+  failure_count += unit_test_report("allocator_arena_needed_size()", second_peak == 32 + 128 + 15, "100 bytes need 128 more");
+  failure_count += unit_test_report("allocator_arena_needed_size()", last_peak == 32 + 128 + 15, "it stays when blocks are freed, or refused");
   return failure_count;
 }
 
@@ -413,7 +413,7 @@ int run_arena_unit_tests(void) {
     for (uint64_t seed = 1; seed <= 10; seed++) {
       wrong_count += run_calls_in_peak(large_memory, seed);
     }
-    failure_count += unit_test_report("allocator_arena_peak()", wrong_count == 0, "an array of this size is enough at each of 16 addresses");
+    failure_count += unit_test_report("allocator_arena_needed_size()", wrong_count == 0, "an array of this size is enough at each of 16 addresses");
   } else {
     failure_count++;
   }

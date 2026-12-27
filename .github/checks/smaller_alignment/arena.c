@@ -136,14 +136,14 @@ static int test_random_calls(void) {
 static int test_pools(void) {
   _Alignas(16) unsigned char memory[32];
   struct allocator_pool pool;
-  int status = allocator_pool_start(&pool, memory + 1, 31, 1, NULL);
+  int status = allocator_pool_start(&pool, memory + 1, 31, 1);
   if (status != 0) {
     return unit_test_report("an alignment of 8", 0, "a pool in an array of 31 bytes");
   }
   struct allocator functions = allocator_pool_functions(&pool);
   void *first = functions.allocate(1, &pool);
   void *second = functions.allocate(1, &pool);
-  size_t block_count = allocator_pool_blocks(&pool);
+  size_t block_count = allocator_pool_capacity(&pool);
   int is_in_a_row = first == memory + 8 && second == memory + 16 && block_count == 3;
   int failure_count = unit_test_report("an alignment of 8", is_in_a_row, "three blocks of 8 bytes, in an array that starts late");
   size_t wrong_count = run_pool_calls(8, 200000);

@@ -60,7 +60,7 @@ static int test_strict(void) {
   const struct allocator *plain = plain_allocator();
   int start_failures = allocator_counter_start(&counter, plain);
   struct allocator counting = allocator_counter_functions(&counter);
-  start_failures += allocator_strict_start(&strict, &counting, 20000, NULL, NULL);
+  start_failures += allocator_strict_start(&strict, &counting, 20000);
   if (start_failures > 0) {
     return unit_test_report("the strict allocator", 0, "it starts");
   }

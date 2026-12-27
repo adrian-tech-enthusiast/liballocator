@@ -27,6 +27,8 @@
  * the stress allocator during a run. Outside of a run, it hands each request to its
  * source, and several threads may use it.
  *
+ * What NULL and SIZE_MAX mean stands in allocator_type.h, for all headers.
+ *
  * @see https://www.sqlite.org/testing.html
  *   "How SQLite Is Tested", section 3.1, "Out-Of-Memory Testing". The rounds in which
  *   one request fails, and in which all after it fail too, are from there. The pairs,
@@ -136,7 +138,9 @@ enum allocator_stress_problem {
   /**
    * The rounds couldn't run, or not all of them:
    *
-   * - an argument is wrong;
+   * - an argument is NULL, or no round was asked for;
+   * - the round can't be played: its kind doesn't exist, it names the request 0 or one
+   *   request twice, or it has the chance 1 in 0;
    * - the job never asked this allocator for memory;
    * - the source had too little memory for the job, although nothing was made to
    *   fail, or for the lists of the rounds.
@@ -208,7 +212,8 @@ struct allocator_stress_report {
   struct allocator_finding finding;
 
   /**
-   * The number of rounds with a problem.
+   * The number of rounds with a problem. A run that couldn't start counts as one, so 0
+   * always means that rounds were played, and nothing is wrong.
    *
    * @var size_t problem_count.
    */
@@ -270,6 +275,13 @@ struct allocator_stress {
    * @var struct allocator source.
    */
   struct allocator source;
+
+  /**
+   * The start number of the first random round of a run.
+   *
+   * @var size_t seed.
+   */
+  size_t seed;
 
   /**
    * Stands before the source in every second half of a run. In each round it gets the
@@ -400,6 +412,18 @@ struct allocator_stress {
 int allocator_stress_start(struct allocator_stress *stress, const struct allocator *source);
 
 /**
+ * Set the start number of the random rounds, for other ones than those of the last
+ * run. Without this call, it is 1.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator, which was started.
+ * @param size_t seed
+ *   The start number of the first random round. The next ones count up from there, so
+ *   the same seed gives the same rounds.
+ */
+void allocator_stress_set_seed(struct allocator_stress *stress, size_t seed);
+
+/**
  * Give what allocator_set() needs to put a stress allocator in place. A program does
  * that once, at its start, and can then run as many jobs as it likes.
  *
@@ -428,15 +452,12 @@ struct allocator allocator_stress_functions(struct allocator_stress *stress);
  * @param size_t most_rounds
  *   The most rounds of each kind but the random ones. When a kind has more, they are
  *   taken evenly from all of them, the first and the last one included. The pairs then
- *   are those of the first failures that were taken.
- * @param size_t seed
- *   The start number of the first random round. The next ones count up from there, so
- *   the same seed gives the same rounds.
+ *   are those of the first failures that were taken. 0 is refused.
  *
  * @return struct allocator_stress_report
  *   What it has shown. ALLOCATOR_STRESS_NO_PROBLEM in `problem`: nothing is wrong.
  */
-struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job job, void *context, size_t most_rounds, size_t seed);
+struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job job, void *context, size_t most_rounds);
 
 /**
  * Run a job in one round alone, such as the one of a report. A debugger can stop at

@@ -6,28 +6,8 @@
 #include <stdint.h>
 #include <string.h>
 #include "../include/allocator_size.h"
+#include "capacity.h"
 #include "number_list.h"
-
-/**
- * How many numbers the first memory of a list has room for.
- */
-#define FIRST_CAPACITY 64
-
-/**
- * Give the capacity that a full list needs next.
- *
- * @param const struct allocator_number_list *list
- *   The list.
- *
- * @return size_t
- *   Twice the capacity of now, or the first one.
- */
-static size_t number_list_next_capacity(const struct allocator_number_list *list) {
-  if (list->capacity == 0) {
-    return FIRST_CAPACITY;
-  }
-  return allocator_size_multiply(list->capacity, 2);
-}
 
 /**
  * Get larger memory for the numbers of a list.
@@ -64,7 +44,7 @@ static int number_list_make_room(struct allocator_number_list *list, const struc
   if (list->count < list->capacity) {
     return 0;
   }
-  size_t capacity = number_list_next_capacity(list);
+  size_t capacity = allocator_next_capacity(list->capacity);
   size_t size = allocator_size_multiply(capacity, sizeof(*list->numbers));
   if (size == SIZE_MAX) {
     return 1;
@@ -138,6 +118,15 @@ int allocator_number_list_insert(struct allocator_number_list *list, size_t numb
   list->numbers[place] = number;
   list->count++;
   return 0;
+}
+
+/** {@inheritdoc} */
+size_t allocator_number_list_sum(const struct allocator_number_list *list) {
+  size_t sum = 0;
+  for (size_t i = 0; i < list->count; i++) {
+    sum += list->numbers[i];
+  }
+  return sum;
 }
 
 /** {@inheritdoc} */
