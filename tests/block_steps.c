@@ -38,6 +38,26 @@ static int is_right_place(const struct block_player *player, const unsigned char
 }
 
 /**
+ * Ask the allocator for what a step wants.
+ *
+ * @param const struct allocator *functions
+ *   The allocator.
+ * @param const struct block_step *step
+ *   The step.
+ * @param unsigned char *block
+ *   The block that gets another size. NULL when the step wants a new one.
+ *
+ * @return unsigned char*
+ *   The block, or NULL.
+ */
+static unsigned char *ask_for_step(const struct allocator *functions, const struct block_step *step, unsigned char *block) {
+  if (step->action == ALLOCATE) {
+    return functions->allocate(step->size, functions->context);
+  }
+  return functions->resize(block, step->size, functions->context);
+}
+
+/**
  * Ask for a block, or for another size of one.
  *
  * @param struct block_player *player
@@ -46,17 +66,15 @@ static int is_right_place(const struct block_player *player, const unsigned char
  *   The step.
  *
  * @return int
- *   1 when the answer is right, and no byte got lost; otherwise 0.
+ *   1 when the answer is right, and no byte got lost. 0 otherwise, also when the block
+ *   that gets another size isn't there: no allocator may see NULL.
  */
 static int request_block(struct block_player *player, const struct block_step *step) {
-  const struct allocator *functions = &player->functions;
   struct marked_block *block = &player->blocks[step->block_index];
-  unsigned char *bytes = NULL;
-  if (step->action == ALLOCATE) {
-    bytes = functions->allocate(step->size, functions->context);
-  } else {
-    bytes = functions->resize(block->bytes, step->size, functions->context);
+  if (step->action == RESIZE && block->bytes == NULL) {
+    return 0;
   }
+  unsigned char *bytes = ask_for_step(&player->functions, step, block->bytes);
   if (bytes == NULL) {
     size_t wrong_count = count_wrong_bytes(block);
     return step->place == REFUSED && wrong_count == 0;
@@ -64,7 +82,7 @@ static int request_block(struct block_player *player, const struct block_step *s
   unsigned char mark = (unsigned char)('a' + step->block_index);
   size_t wrong_count = renew_marked_block(block, bytes, step->size, mark);
   int is_right = is_right_place(player, bytes, step->place);
-  return is_right && wrong_count == 0;
+  return is_right != 0 && wrong_count == 0;
 }
 
 /**
@@ -91,7 +109,7 @@ static int free_block(struct block_player *player, struct marked_block *block) {
 
 /** {@inheritdoc} */
 int play_block_step(struct block_player *player, const struct block_step *step) {
-  int is_right = 0;
+  int is_right;
   if (step->action == FREE) {
     is_right = free_block(player, &player->blocks[step->block_index]);
   } else {

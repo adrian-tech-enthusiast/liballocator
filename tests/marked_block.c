@@ -10,7 +10,7 @@
 size_t count_wrong_bytes(const struct marked_block *block) {
   size_t wrong_count = 0;
   for (size_t i = 0; i < block->size; i++) {
-    wrong_count += block->bytes[i] != block->mark;
+    wrong_count += (block->bytes[i] == block->mark) ? 0 : 1;
   }
   return wrong_count;
 }

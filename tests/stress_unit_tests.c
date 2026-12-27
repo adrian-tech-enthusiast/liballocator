@@ -800,11 +800,11 @@ struct failing_runs {
   size_t wrong_count;
 
   /**
-   * The rounds of all of them.
+   * The rounds that these runs have played before they said so.
    *
-   * @var size_t round_count.
+   * @var size_t refused_round_count.
    */
-  size_t round_count;
+  size_t refused_round_count;
 };
 
 /**
@@ -825,9 +825,11 @@ static void add_failing_run(struct stress_setup *setup, size_t call_number, stru
   size_t left_count = allocator_counter_blocks(&setup->counter);
   int is_refused = report.problem == ALLOCATOR_STRESS_NOT_RUN;
   int is_right = is_refused != 0 || report.problem == ALLOCATOR_STRESS_NO_PROBLEM;
-  runs->refused_count += (is_refused != 0) ? 1 : 0;
+  if (is_refused != 0) {
+    runs->refused_count++;
+    runs->refused_round_count += report.round_count;
+  }
   runs->wrong_count += (is_right != 0 && left_count == 0) ? 0 : 1;
-  runs->round_count += report.round_count;
 }
 
 /**
@@ -844,13 +846,16 @@ static int test_failing_source(void) {
     return unit_test_report("a source without memory", 0, "the job starts");
   }
   allocator_stress_set_seed(&setup.stress, SEED);
-  struct failing_runs runs = {.refused_count = 0, .wrong_count = 0, .round_count = 0};
+  struct failing_runs runs = {.refused_count = 0, .wrong_count = 0, .refused_round_count = 0};
   for (size_t i = 1; i <= 1000; i++) {
     add_failing_run(&setup, i, &runs);
   }
   int failure_count = unit_test_report("a source without memory", runs.wrong_count == 0, "a right job has no other problem, and nothing is left");
   failure_count += unit_test_report("a source without memory", runs.refused_count == 10, "the runs that can't go on say so");
-  failure_count += unit_test_report("a source without memory", runs.round_count < 1000 * 220, "and it stops then");
+
+  // The lists of a run find no memory in five requests of the first round, in one of the
+  // second round, and in four of the 111th: the first one with the strict allocator.
+  failure_count += unit_test_report("a source without memory", runs.refused_round_count == 5 + 2 + 4 * 111, "they stop in the round where it is missing");
   return failure_count;
 }
 
