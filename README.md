@@ -14,6 +14,7 @@ program can replace. It stands before the memory functions of C
 - **The size is checked:** you give the number of items and the size of one. A 0 is refused, and so is
   a product that is too large for a `size_t`. Otherwise it would wrap around, and the block would be
   too short. Two more functions work out a size that has several parts.
+- **An array that grows:** one call makes room for the next item, and doubles the array when it is full.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
 - **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
   from one array of a fixed size.
@@ -143,12 +144,14 @@ static unsigned char *create_tables(size_t threads, size_t rows, size_t columns)
 
 int main(void) {
   unsigned char *tables = create_tables(4, 1000, 50);
-  printf("4 threads: %s.\n", tables == NULL ? "no block" : "a block");
+  const char *answer = (tables == NULL) ? "no block" : "a block";
+  printf("4 threads: %s.\n", answer);
   allocator_free(tables);
 
   // So many threads would make the size go round to 16 bytes.
   unsigned char *too_many = create_tables((size_t)-1 / 8 + 1, 1000, 50);
-  printf("Too many threads: %s.\n", too_many == NULL ? "no block" : "a block");
+  answer = (too_many == NULL) ? "no block" : "a block";
+  printf("Too many threads: %s.\n", answer);
   allocator_free(too_many);
   return EXIT_SUCCESS;
 }
@@ -296,7 +299,7 @@ static int use_two_blocks(void) {
 static enum allocator_job_result try_two_blocks(void *context) {
   (void)context;
   int status = use_two_blocks();
-  return status == 0 ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_FAILED;
+  return (status == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_FAILED;
 }
 
 int main(void) {
@@ -309,7 +312,7 @@ int main(void) {
   // One request fails in each round, and none in the last one. 100 rounds are the limit.
   struct allocator_counter_report report = allocator_counter_fail_each(&counter, try_two_blocks, NULL, 100);
   printf("%zu requests failed in turn, and %zu rounds were wrong.\n", report.failed_count, report.wrong_count);
-  return report.wrong_count == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (report.wrong_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
 
@@ -385,7 +388,8 @@ int main(void) {
   int same_status = copy_half(1000);
   int larger_status = copy_half(1002);
   printf("With that limit: the same job gives %d, and a larger one %d.\n", same_status, larger_status);
-  printf("%zu bytes are left.\n", allocator_counter_bytes(&counter));
+  size_t bytes = allocator_counter_bytes(&counter);
+  printf("%zu bytes are left.\n", bytes);
   return EXIT_SUCCESS;
 }
 ```
@@ -439,11 +443,13 @@ The strict allocator is as unkind as the C standard allows:
 
 static void show_mistake(const struct allocator_finding *finding, void *context) {
   FILE *stream = context;
-  const char *what = "a mistake";
+  const char *what;
   if (finding->mistake == ALLOCATOR_WRITTEN_BEHIND) {
     what = "written behind its end";
   } else if (finding->mistake == ALLOCATOR_BLOCK_LEFT) {
     what = "never freed";
+  } else {
+    what = "another mistake";
   }
   fprintf(stream, "The block of request %zu, %zu bytes: %s.\n", finding->request_number, finding->size, what);
 }
@@ -475,7 +481,8 @@ int main(void) {
     return EXIT_FAILURE;
   }
   use_two_blocks();
-  printf("Mistakes: %zu.\n", allocator_strict_finish(&strict));
+  size_t mistake_count = allocator_strict_finish(&strict);
+  printf("Mistakes: %zu.\n", mistake_count);
   return EXIT_SUCCESS;
 }
 ```
@@ -534,7 +541,7 @@ static enum allocator_job_result join_texts(void *context) {
   if (copy == NULL) {
     char *message = allocator_allocate(20, 1);
     if (message == NULL) {
-      return ALLOCATOR_JOB_FAILED; // The mistake: nobody frees the text.
+      return ALLOCATOR_JOB_FAILED;  // The mistake: nobody frees the text.
     }
     allocator_free(message);
     allocator_free(text);
@@ -642,7 +649,8 @@ int main(void) {
     return EXIT_FAILURE;
   }
   allocator_free(numbers);
-  printf("An array of %zu bytes is enough.\n", allocator_arena_needed_size(&arena));
+  size_t needed_size = allocator_arena_needed_size(&arena);
+  printf("An array of %zu bytes is enough.\n", needed_size);
   return EXIT_SUCCESS;
 }
 ```
@@ -665,8 +673,8 @@ An array of 79 bytes is enough.
 
 ```c
 struct locked_arena {
-  struct allocator arena; // What allocator_arena_functions() gave.
-  mtx_t lock;             // From <threads.h>. Use the lock of your system.
+  struct allocator arena;  // What allocator_arena_functions() gave.
+  mtx_t lock;              // From <threads.h>. Use the lock of your system.
 };
 
 static void *allocate_locked(size_t size, void *context) {
@@ -726,8 +734,10 @@ int main(void) {
   }
   allocator_free(numbers);
   allocator_free(line);
-  printf("Small blocks: %zu of %zu.\n", allocator_pool_needed_blocks(&small_pool), allocator_pool_capacity(&small_pool));
-  printf("Large blocks: %zu of %zu.\n", allocator_pool_needed_blocks(&large_pool), allocator_pool_capacity(&large_pool));
+  size_t small_count = allocator_pool_needed_blocks(&small_pool);
+  size_t large_count = allocator_pool_needed_blocks(&large_pool);
+  printf("Small blocks: %zu of 100.\n", small_count);
+  printf("Large blocks: %zu of 10.\n", large_count);
   return EXIT_SUCCESS;
 }
 ```
@@ -790,6 +800,12 @@ Save the example as `my_program.c`, and link it with the library:
 gcc -o my_program my_program.c -lallocator
 ```
 
+With `liballocator.a` in the same folder, the library becomes a part of your program:
+
+```bash
+gcc -o my_program my_program.c liballocator.a
+```
+
 ## API
 
 Each function is described in its header, [`allocator.h`](include/allocator.h),
@@ -837,6 +853,32 @@ Each function is described in its header, [`allocator.h`](include/allocator.h),
 | `allocator_pool_set_larger()` | sets the allocator for the requests that are too large for its blocks |
 | `allocator_pool_functions()` | gives the pool as an allocator |
 | `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` | tell how many blocks a pool has, and how many it needs |
+
+## From version 1 to version 2
+
+The four functions for blocks work as before, bit for bit. The compiler reports each of these calls:
+
+| Version 1 | Version 2 |
+|---|---|
+| `allocator_strict_start(strict, source, kept_size, report, context)` | `allocator_strict_start(strict, source, kept_size)`, and then `allocator_strict_set_report(strict, report, context)` |
+| `allocator_stress_run(stress, job, context, most_rounds, seed)` | `allocator_stress_run(stress, job, context, most_rounds)`; for another seed than 1, `allocator_stress_set_seed(stress, seed)` before it |
+| `allocator_pool_start(pool, memory, size, block_size, larger)` | `allocator_pool_start(pool, memory, size, block_size)`, and then `allocator_pool_set_larger(pool, larger)` unless it was `NULL` |
+| `allocator_pool_blocks()`, `allocator_pool_peak()` | `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` |
+| `allocator_arena_peak()` | `allocator_arena_needed_size()` |
+
+These calls still compile, and get another answer:
+
+| Version 1 | Version 2 |
+|---|---|
+| `allocator_counter_bytes()` and `allocator_counter_peak()` gave 0 for a counter that doesn't measure | They give `SIZE_MAX` |
+| `allocator_counter_fail_each()` found nothing wrong with a job that asked the counter for no memory | The first round is wrong |
+| A run of the stress allocator that couldn't start had a `problem_count` of 0 | It is 1 |
+| `allocator_stress_run()` with 0 rounds of each kind played the random rounds, and `allocator_stress_repeat()` played a round that doesn't exist, without a failure | Both say `ALLOCATOR_STRESS_NOT_RUN` |
+| `allocator_strict_finish()` counted a block that is left again in each call | It counts the block once |
+| A counter, a strict or a stress allocator started with itself as its source, and called itself without end | The start gives 1 |
+| `NULL` in place of the allocator ended the program in most functions | A status is 1, a number is `SIZE_MAX`, and there are no functions |
+
+A test that sets a counter at its start needs only one call now, `allocator_counter_install()`.
 
 ## Contributing
 

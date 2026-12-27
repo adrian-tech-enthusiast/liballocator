@@ -191,7 +191,7 @@ static int add_unset_double(const struct allocator *functions, const void **wron
 }
 
 /**
- * The same with a float, which has only four bytes.
+ * Add numbers that nobody set with a float, which has only four bytes.
  *
  * @param const struct allocator *functions
  *   Where the blocks come from.

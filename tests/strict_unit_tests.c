@@ -33,6 +33,11 @@
 #define LARGE_KEPT_SIZE 100000
 
 /**
+ * How many bytes on each side of a block are damaged.
+ */
+#define NEAR_BYTES _Alignof(max_align_t)
+
+/**
  * A strict allocator whose blocks come from malloc(), through a counter that sees
  * them.
  */
@@ -216,8 +221,35 @@ static int test_start(void) {
 }
 
 /**
- * Damage each byte near a block, one after the other: those of the guards that are as far
- * away as the alignment.
+ * Change each byte beside a block, on both sides, and look for mistakes after each change.
+ *
+ * @param struct strict_setup *setup
+ *   The strict allocator.
+ * @param unsigned char *block
+ *   The block.
+ * @param size_t size
+ *   Its size in bytes.
+ *
+ * @return size_t
+ *   How many changes were not told at once, each one once.
+ */
+static size_t change_near_bytes(struct strict_setup *setup, unsigned char *block, size_t size) {
+  unsigned char *before = block - NEAR_BYTES;
+  size_t wrong_count = 0;
+  for (size_t i = 0; i < NEAR_BYTES; i++) {
+    before[NEAR_BYTES - 1 - i] ^= 1;
+    size_t before_count = allocator_strict_check(&setup->strict);
+    block[size + i] ^= 1;
+    size_t behind_count = allocator_strict_check(&setup->strict);
+    int is_told = before_count == 2 * i + 1 && behind_count == 2 * i + 2;
+    wrong_count += (is_told != 0) ? 0 : 1;
+  }
+  return wrong_count;
+}
+
+/**
+ * Damage each byte near a block of 13 bytes: those of the guards that are as far away as
+ * the alignment.
  *
  * @return int
  *   The number of tests that failed.
@@ -229,20 +261,11 @@ static int test_near_bytes(void) {
   if (block == NULL) {
     return failure_count + unit_test_report("a byte near a block", 0, "there is a block");
   }
-  const size_t distance = _Alignof(max_align_t);
-  size_t wrong_count = 0;
-  for (size_t i = 0; i < distance; i++) {
-    *(block - 1 - i) ^= 1;
-    size_t before_count = allocator_strict_check(&setup.strict);
-    block[13 + i] ^= 1;
-    size_t behind_count = allocator_strict_check(&setup.strict);
-    int is_told = before_count == 2 * i + 1 && behind_count == 2 * i + 2;
-    wrong_count += (is_told != 0) ? 0 : 1;
-  }
-  int is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == distance && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == distance;
+  size_t wrong_count = change_near_bytes(&setup, block, 13);
+  int is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == NEAR_BYTES && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == NEAR_BYTES;
   failure_count += unit_test_report("a byte near a block", wrong_count == 0 && is_right_kind, "each one is told once");
   setup.functions.release(block, setup.functions.context);
-  failure_count += finish_setup(&setup, 2 * distance, "nothing near a block is told a second time");
+  failure_count += finish_setup(&setup, 2 * NEAR_BYTES, "nothing near a block is told a second time");
   return failure_count;
 }
 

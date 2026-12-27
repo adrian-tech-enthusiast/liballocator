@@ -9,7 +9,7 @@
 #include "../include/allocator_counter.h"
 
 /**
- * An allocator that must never be asked.
+ * Give no block. Nobody may ask for one here: the allocator comes too late.
  *
  * @param size_t size
  *   Not used.
@@ -26,7 +26,7 @@ static void *allocate_nothing(size_t size, void *context) {
 }
 
 /**
- * The same for another size.
+ * Give no block of another size, for the same allocator.
  *
  * @param void *block
  *   Not used.
@@ -46,7 +46,7 @@ static void *resize_nothing(void *block, size_t size, void *context) {
 }
 
 /**
- * The same for a block to free.
+ * Free nothing, for the same allocator.
  *
  * @param void *block
  *   Not used.

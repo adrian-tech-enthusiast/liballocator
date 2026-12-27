@@ -28,8 +28,20 @@
  * What a step does.
  */
 enum block_action {
+
+  /**
+   * It asks for a new block.
+   */
   ALLOCATE,
+
+  /**
+   * It gives a block another size.
+   */
   RESIZE,
+
+  /**
+   * It frees a block.
+   */
   FREE
 };
 
