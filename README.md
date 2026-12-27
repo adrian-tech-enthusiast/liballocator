@@ -16,8 +16,8 @@ program can replace. It stands before the memory functions of C
   be too short. Two more functions work out a size that has several parts.
 - **An array that grows:** one call makes room for the next item, and doubles the array when it is
   full.
-- **Two blocks that overlap** are found with one call, before a result is written over a value that is
-  still needed.
+- **Blocks that overlap** are found with one call, before a result is written over a value that is
+  still needed: two blocks, or all arrays of a function at once.
 - **`allocator_free()` leaves `errno` as it was,** whatever the allocator behind it does. So you can
   free your memory first, and then say why a file couldn't be opened.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
@@ -213,6 +213,74 @@ The last one is 9801, and there is room for 128.
 
 Without memory, it gives `NULL`, and the array and its capacity are as they were. So keep the old
 address until you have the new one.
+
+### A function that writes into arrays of its caller
+
+This function writes its sums and its differences into two arrays that the caller gives. When the
+sums take the place of `a`, the values of `a` are gone before the differences need them. Nobody
+would see it: the results are wrong, and no memory is broken. So the function names its arrays in
+a list, and asks once:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+
+/**
+ * Add and subtract two arrays.
+ *
+ * @return int
+ *   0 on success; 1 when a result would be written over another array.
+ */
+static int add_and_subtract(const int *a, const int *b, int *sums, int *differences, size_t count) {
+  size_t size = count * sizeof(int);
+  const struct allocator_block blocks[] = {
+    {.start = a, .size = size, .is_written = 0},
+    {.start = b, .size = size, .is_written = 0},
+    {.start = sums, .size = size, .is_written = 1},
+    {.start = differences, .size = size, .is_written = 1},
+  };
+  if (!allocator_blocks_are_apart(blocks, 4)) {
+    return 1;
+  }
+  for (size_t i = 0; i < count; i++) {
+    sums[i] = a[i] + b[i];
+    differences[i] = a[i] - b[i];
+  }
+  return 0;
+}
+
+int main(void) {
+  int a[] = {10, 20, 30};
+  const int b[] = {1, 2, 3};
+  int sums[3];
+  int differences[3];
+  if (add_and_subtract(a, b, sums, differences, 3) != 0) {
+    fprintf(stderr, "Error: the arrays share memory.\n");
+    return EXIT_FAILURE;
+  }
+  printf("sums: %d %d %d\n", sums[0], sums[1], sums[2]);
+  printf("differences: %d %d %d\n", differences[0], differences[1], differences[2]);
+
+  // The sums can't go into a.
+  if (add_and_subtract(a, b, a, differences, 3) == 0) {
+    return EXIT_FAILURE;
+  }
+  printf("refused: a is still %d %d %d\n", a[0], a[1], a[2]);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+sums: 11 22 33
+differences: 9 18 27
+refused: a is still 10 20 30
+```
+
+Two arrays that are only read may be the same one: `add_and_subtract(a, a, sums, differences, 3)`
+works.
 
 ### Your own allocator
 
@@ -843,6 +911,7 @@ which six of them include:
 | `allocator_make_room()` | makes room for one more item in an array that grows |
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
 | `allocator_blocks_overlap()` | tells whether two blocks share a byte |
+| `allocator_blocks_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_start()` | starts a counter in front of another allocator |

@@ -1,6 +1,6 @@
 /**
  * @file allocator_overlap.c
- * @brief Tell whether two blocks of memory share a byte.
+ * @brief Tell whether blocks of memory share a byte.
  */
 
 #include <stdint.h>
@@ -25,15 +25,68 @@ static int block_holds_address(const void *block, size_t size, const void *addre
   return distance < size;
 }
 
-/** {@inheritdoc} */
-int allocator_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size) {
-  if (first == NULL || second == NULL) {
+/**
+ * Tell whether two blocks share a byte.
+ *
+ * @param const struct allocator_block *first
+ *   The one block.
+ * @param const struct allocator_block *second
+ *   The other one.
+ *
+ * @return int
+ *   1 when they do; otherwise 0.
+ */
+static int blocks_share_byte(const struct allocator_block *first, const struct allocator_block *second) {
+  if (first->start == NULL || second->start == NULL) {
     return 0;
   }
-  if (first_size == 0 || second_size == 0) {
+  if (first->size == 0 || second->size == 0) {
     return 0;
   }
 
   // When they share a byte, the one that begins later begins inside the other.
-  return block_holds_address(first, first_size, second) || block_holds_address(second, second_size, first);
+  return block_holds_address(first->start, first->size, second->start) || block_holds_address(second->start, second->size, first->start);
+}
+
+/** {@inheritdoc} */
+int allocator_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size) {
+  const struct allocator_block first_block = {.start = first, .size = first_size};
+  const struct allocator_block second_block = {.start = second, .size = second_size};
+  return blocks_share_byte(&first_block, &second_block);
+}
+
+/**
+ * Tell whether a block is apart from those before it in its list.
+ *
+ * @param const struct allocator_block *blocks
+ *   The list.
+ * @param size_t index
+ *   The place of the block.
+ *
+ * @return int
+ *   1 when it shares no byte with one of them, or when both of the two are only read;
+ *   otherwise 0.
+ */
+static int is_apart_from_earlier(const struct allocator_block *blocks, size_t index) {
+  const struct allocator_block *block = &blocks[index];
+  for (size_t i = 0; i < index; i++) {
+    int is_one_written = block->is_written != 0 || blocks[i].is_written != 0;
+    if (is_one_written == 1 && blocks_share_byte(block, &blocks[i])) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/** {@inheritdoc} */
+int allocator_blocks_are_apart(const struct allocator_block *blocks, size_t count) {
+  if (blocks == NULL) {
+    return count == 0;
+  }
+  for (size_t i = 1; i < count; i++) {
+    if (!is_apart_from_earlier(blocks, i)) {
+      return 0;
+    }
+  }
+  return 1;
 }
