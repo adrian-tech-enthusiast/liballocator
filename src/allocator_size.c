@@ -1,3 +1,8 @@
+/**
+ * @file allocator_size.c
+ * @brief Sums and products of sizes that become SIZE_MAX when they don't fit.
+ */
+
 #include <stdint.h>
 #include "../include/allocator_size.h"
 

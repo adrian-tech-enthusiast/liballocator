@@ -1,3 +1,8 @@
+/**
+ * @file allocator.c
+ * @brief The four calls of a program, and the one allocator that they all go to.
+ */
+
 #include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>

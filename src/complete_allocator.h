@@ -1,6 +1,11 @@
 #ifndef COMPLETE_ALLOCATOR_H
 #define COMPLETE_ALLOCATOR_H
 
+/**
+ * @file complete_allocator.h
+ * @brief Whether an allocator has all its functions, for the library only.
+ */
+
 #include "../include/allocator.h"
 
 /**

@@ -1,6 +1,12 @@
-#include <stdint.h>
+/**
+ * @file allocator_arena.c
+ * @brief Blocks of any size in one array of the program, each in the first place where it
+ * fits.
+ */
+
 #include <string.h>
 #include "../include/allocator_arena.h"
+#include "alignment.h"
 
 /**
  * What stands before each block. The array is a row of pieces, and each ends
@@ -27,16 +33,11 @@ struct arena_piece {
 };
 
 /**
- * Every block starts at a multiple of this.
- */
-#define ARENA_ALIGNMENT _Alignof(max_align_t)
-
-/**
  * Where the block starts in its piece: the size of the fields, rounded up. The
  * size of every piece is a multiple of this, not only of the alignment, which can
  * be smaller. So what is left of a free piece always has room for its own fields.
  */
-#define ARENA_BLOCK_START ((sizeof(struct arena_piece) + ARENA_ALIGNMENT - 1) / ARENA_ALIGNMENT * ARENA_ALIGNMENT)
+#define ARENA_BLOCK_START ((sizeof(struct arena_piece) + ALLOCATOR_ALIGNMENT - 1) / ALLOCATOR_ALIGNMENT * ALLOCATOR_ALIGNMENT)
 
 /**
  * Read what stands before a block.
@@ -49,7 +50,7 @@ struct arena_piece {
  * @return struct arena_piece
  *   The fields.
  */
-static struct arena_piece read_piece(const struct allocator_arena *arena, size_t position) {
+static struct arena_piece arena_read_piece(const struct allocator_arena *arena, size_t position) {
   struct arena_piece piece;
   memcpy(&piece, arena->memory + position, sizeof(piece));
   return piece;
@@ -67,7 +68,7 @@ static struct arena_piece read_piece(const struct allocator_arena *arena, size_t
  * @param size_t is_used
  *   1 when it holds a block; 0 when it is free.
  */
-static void write_piece(struct allocator_arena *arena, size_t position, size_t size, size_t is_used) {
+static void arena_write_piece(struct allocator_arena *arena, size_t position, size_t size, size_t is_used) {
   struct arena_piece piece = {size, is_used};
   memcpy(arena->memory + position, &piece, sizeof(piece));
 }
@@ -83,7 +84,7 @@ static void write_piece(struct allocator_arena *arena, size_t position, size_t s
  * @return size_t
  *   The position of its piece.
  */
-static size_t find_position(const struct allocator_arena *arena, const void *block) {
+static size_t arena_find_position(const struct allocator_arena *arena, const void *block) {
   const unsigned char *bytes = block;
   return (size_t)(bytes - arena->memory) - ARENA_BLOCK_START;
 }
@@ -100,7 +101,7 @@ static size_t find_position(const struct allocator_arena *arena, const void *blo
  *   The size of the piece. 0 when the block is larger than the whole arena: to
  *   round such a size up could wrap around.
  */
-static size_t find_piece_size(const struct allocator_arena *arena, size_t size) {
+static size_t arena_piece_size_for(const struct allocator_arena *arena, size_t size) {
   if (size > arena->size) {
     return 0;
   }
@@ -118,17 +119,61 @@ static size_t find_piece_size(const struct allocator_arena *arena, size_t size) 
  * @return size_t
  *   The size of all of them.
  */
-static size_t find_stretch(const struct allocator_arena *arena, size_t position) {
-  struct arena_piece piece = read_piece(arena, position);
-  size_t stretch = piece.size;
-  while (position + stretch < arena->size) {
-    struct arena_piece next = read_piece(arena, position + stretch);
-    if (next.is_used == 1) {
+static size_t arena_joined_size(const struct allocator_arena *arena, size_t position) {
+  struct arena_piece piece = arena_read_piece(arena, position);
+  size_t joined_size = piece.size;
+  while (position + joined_size < arena->size) {
+    struct arena_piece next = arena_read_piece(arena, position + joined_size);
+    if (next.is_used != 0) {
       break;
     }
-    stretch += next.size;
+    joined_size += next.size;
   }
-  return stretch;
+  return joined_size;
+}
+
+/**
+ * Some free pieces, one right behind the other.
+ */
+struct arena_stretch {
+
+  /**
+   * Where the first one starts.
+   *
+   * @var size_t position.
+   */
+  size_t position;
+
+  /**
+   * The size of all of them in bytes, with their fields. 0 stands for no stretch.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+};
+
+/**
+ * Find the next free stretch.
+ *
+ * @param const struct allocator_arena *arena
+ *   The arena.
+ * @param size_t start
+ *   Where the piece starts that is looked at first, or the size of the arena.
+ *
+ * @return struct arena_stretch
+ *   The stretch. Its size is 0 when none is left.
+ */
+static struct arena_stretch arena_next_stretch(const struct allocator_arena *arena, size_t start) {
+  size_t position = start;
+  while (position < arena->size) {
+    struct arena_piece piece = arena_read_piece(arena, position);
+    if (piece.is_used == 0) {
+      size_t size = arena_joined_size(arena, position);
+      return (struct arena_stretch){.position = position, .size = size};
+    }
+    position += piece.size;
+  }
+  return (struct arena_stretch){.position = position, .size = 0};
 }
 
 /**
@@ -136,26 +181,24 @@ static size_t find_stretch(const struct allocator_arena *arena, size_t position)
  *
  * @param struct allocator_arena *arena
  *   The arena.
- * @param size_t position
- *   Where the stretch starts.
- * @param size_t stretch
- *   Its size.
+ * @param struct arena_stretch stretch
+ *   The stretch.
  * @param size_t piece_size
  *   The size of the piece, which isn't larger.
  */
-static void take(struct allocator_arena *arena, size_t position, size_t stretch, size_t piece_size) {
-  write_piece(arena, position, piece_size, 1);
-  if (stretch > piece_size) {
-    write_piece(arena, position + piece_size, stretch - piece_size, 0);
+static void arena_use_stretch(struct allocator_arena *arena, struct arena_stretch stretch, size_t piece_size) {
+  size_t end = stretch.position + piece_size;
+  arena_write_piece(arena, stretch.position, piece_size, 1);
+  if (stretch.size > piece_size) {
+    arena_write_piece(arena, end, stretch.size - piece_size, 0);
   }
-  if (position + piece_size > arena->peak) {
-    arena->peak = position + piece_size;
+  if (end > arena->peak) {
+    arena->peak = end;
   }
 }
 
 /**
- * Put a piece into the first free stretch that is large enough. Free pieces on
- * the way are joined, so that the next call has fewer of them to look at.
+ * Put a piece into the first free stretch that is large enough.
  *
  * @param struct allocator_arena *arena
  *   The arena.
@@ -165,19 +208,17 @@ static void take(struct allocator_arena *arena, size_t position, size_t stretch,
  * @return void*
  *   The block in it, or NULL when no stretch is large enough.
  */
-static void *place(struct allocator_arena *arena, size_t piece_size) {
-  size_t position = 0;
-  while (position < arena->size) {
-    struct arena_piece piece = read_piece(arena, position);
-    if (piece.is_used == 0) {
-      piece.size = find_stretch(arena, position);
-      write_piece(arena, position, piece.size, 0);
+static void *arena_place(struct allocator_arena *arena, size_t piece_size) {
+  struct arena_stretch stretch = arena_next_stretch(arena, 0);
+  while (stretch.size != 0) {
+    if (stretch.size >= piece_size) {
+      arena_use_stretch(arena, stretch, piece_size);
+      return arena->memory + stretch.position + ARENA_BLOCK_START;
     }
-    if (piece.is_used == 0 && piece.size >= piece_size) {
-      take(arena, position, piece.size, piece_size);
-      return arena->memory + position + ARENA_BLOCK_START;
-    }
-    position += piece.size;
+
+    // It becomes one piece, so that the next call has fewer of them to look at.
+    arena_write_piece(arena, stretch.position, stretch.size, 0);
+    stretch = arena_next_stretch(arena, stretch.position + stretch.size);
   }
   return NULL;
 }
@@ -195,11 +236,51 @@ static void *place(struct allocator_arena *arena, size_t piece_size) {
  */
 static void *allocate_in_arena(size_t size, void *context) {
   struct allocator_arena *arena = context;
-  size_t piece_size = find_piece_size(arena, size);
+  size_t piece_size = arena_piece_size_for(arena, size);
   if (piece_size == 0) {
     return NULL;
   }
-  return place(arena, piece_size);
+  return arena_place(arena, piece_size);
+}
+
+/**
+ * Free a block. Its piece is joined with others when a call looks for room.
+ *
+ * @param void *block
+ *   The block.
+ * @param void *context
+ *   The arena.
+ */
+static void free_in_arena(void *block, void *context) {
+  struct allocator_arena *arena = context;
+  size_t position = arena_find_position(arena, block);
+  struct arena_piece piece = arena_read_piece(arena, position);
+  arena_write_piece(arena, position, piece.size, 0);
+}
+
+/**
+ * Move a block into a larger piece in another place.
+ *
+ * @param struct allocator_arena *arena
+ *   The arena.
+ * @param void *block
+ *   The block.
+ * @param size_t piece_size
+ *   The size of the new piece. All of the old block fits.
+ *
+ * @return void*
+ *   The new block, or NULL when there is no room, and then the old one is as it was.
+ */
+static void *arena_move_block(struct allocator_arena *arena, void *block, size_t piece_size) {
+  void *new_block = arena_place(arena, piece_size);
+  if (new_block == NULL) {
+    return NULL;
+  }
+  size_t position = arena_find_position(arena, block);
+  struct arena_piece old_piece = arena_read_piece(arena, position);
+  memcpy(new_block, block, old_piece.size - ARENA_BLOCK_START);
+  free_in_arena(block, arena);
+  return new_block;
 }
 
 /**
@@ -218,41 +299,18 @@ static void *allocate_in_arena(size_t size, void *context) {
  */
 static void *resize_in_arena(void *block, size_t size, void *context) {
   struct allocator_arena *arena = context;
-  size_t piece_size = find_piece_size(arena, size);
+  size_t piece_size = arena_piece_size_for(arena, size);
   if (piece_size == 0) {
     return NULL;
   }
-  size_t position = find_position(arena, block);
-  size_t stretch = find_stretch(arena, position);
-  if (stretch >= piece_size) {
-    take(arena, position, stretch, piece_size);
-    return block;
+  size_t position = arena_find_position(arena, block);
+  size_t joined_size = arena_joined_size(arena, position);
+  if (joined_size < piece_size) {
+    return arena_move_block(arena, block, piece_size);
   }
-
-  // The new piece is larger than the old one, so all of the old block fits.
-  void *new_block = place(arena, piece_size);
-  if (new_block == NULL) {
-    return NULL;
-  }
-  struct arena_piece old_piece = read_piece(arena, position);
-  memcpy(new_block, block, old_piece.size - ARENA_BLOCK_START);
-  write_piece(arena, position, old_piece.size, 0);
-  return new_block;
-}
-
-/**
- * Free a block. Its piece is joined with others when a call looks for room.
- *
- * @param void *block
- *   The block.
- * @param void *context
- *   The arena.
- */
-static void free_in_arena(void *block, void *context) {
-  struct allocator_arena *arena = context;
-  size_t position = find_position(arena, block);
-  struct arena_piece piece = read_piece(arena, position);
-  write_piece(arena, position, piece.size, 0);
+  struct arena_stretch stretch = {.position = position, .size = joined_size};
+  arena_use_stretch(arena, stretch, piece_size);
+  return block;
 }
 
 /** {@inheritdoc} */
@@ -261,9 +319,8 @@ int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t si
     return 1;
   }
 
-  // The first piece starts at the first address that is aligned.
-  size_t unaligned_size = (uintptr_t)memory % ARENA_ALIGNMENT;
-  size_t skipped_size = (ARENA_ALIGNMENT - unaligned_size) % ARENA_ALIGNMENT;
+  // One piece needs room for its fields, and for a block of the smallest size.
+  size_t skipped_size = allocator_skipped_size(memory);
   if (size < skipped_size + ARENA_BLOCK_START + ARENA_BLOCK_START) {
     return 1;
   }
@@ -271,7 +328,7 @@ int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t si
   arena->memory = bytes + skipped_size;
   arena->size = (size - skipped_size) / ARENA_BLOCK_START * ARENA_BLOCK_START;
   arena->peak = 0;
-  write_piece(arena, 0, arena->size, 0);
+  arena_write_piece(arena, 0, arena->size, 0);
   return 0;
 }
 
@@ -291,20 +348,16 @@ size_t allocator_arena_peak(const struct allocator_arena *arena) {
   // it fits. So with the same calls, each block gets the same place in an array
   // that ends there. What such an array can lose before its first aligned
   // address comes on top.
-  return arena->peak + ARENA_ALIGNMENT - 1;
+  return arena->peak + ALLOCATOR_ALIGNMENT - 1;
 }
 
 /** {@inheritdoc} */
 size_t allocator_arena_free_bytes(const struct allocator_arena *arena) {
   size_t free_size = 0;
-  size_t position = 0;
-  while (position < arena->size) {
-    struct arena_piece piece = read_piece(arena, position);
-    if (piece.is_used == 0) {
-      piece.size = find_stretch(arena, position);
-      free_size += piece.size - ARENA_BLOCK_START;
-    }
-    position += piece.size;
+  struct arena_stretch stretch = arena_next_stretch(arena, 0);
+  while (stretch.size != 0) {
+    free_size += stretch.size - ARENA_BLOCK_START;
+    stretch = arena_next_stretch(arena, stretch.position + stretch.size);
   }
   return free_size;
 }
@@ -312,17 +365,13 @@ size_t allocator_arena_free_bytes(const struct allocator_arena *arena) {
 /** {@inheritdoc} */
 size_t allocator_arena_largest_block(const struct allocator_arena *arena) {
   size_t largest_size = 0;
-  size_t position = 0;
-  while (position < arena->size) {
-    struct arena_piece piece = read_piece(arena, position);
-    if (piece.is_used == 0) {
-      piece.size = find_stretch(arena, position);
-      size_t block_size = piece.size - ARENA_BLOCK_START;
-      if (block_size > largest_size) {
-        largest_size = block_size;
-      }
+  struct arena_stretch stretch = arena_next_stretch(arena, 0);
+  while (stretch.size != 0) {
+    size_t block_size = stretch.size - ARENA_BLOCK_START;
+    if (block_size > largest_size) {
+      largest_size = block_size;
     }
-    position += piece.size;
+    stretch = arena_next_stretch(arena, stretch.position + stretch.size);
   }
   return largest_size;
 }

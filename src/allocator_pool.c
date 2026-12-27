@@ -1,12 +1,13 @@
+/**
+ * @file allocator_pool.c
+ * @brief Blocks of one size in one array of the program, each found in one step.
+ */
+
 #include <stdint.h>
 #include <string.h>
 #include "../include/allocator_pool.h"
+#include "alignment.h"
 #include "complete_allocator.h"
-
-/**
- * Every block starts at a multiple of this.
- */
-#define POOL_ALIGNMENT _Alignof(max_align_t)
 
 /**
  * Tell whether a block is one of the pool's own.
@@ -22,7 +23,7 @@
  * @return int
  *   1 when it is in the pool's array; otherwise 0.
  */
-static int is_own_block(const struct allocator_pool *pool, const void *block) {
+static int pool_is_own_block(const struct allocator_pool *pool, const void *block) {
   uintptr_t start = (uintptr_t)pool->memory;
   uintptr_t address = (uintptr_t)block;
   return address >= start && address - start < pool->block_count * pool->block_size;
@@ -39,11 +40,44 @@ static int is_own_block(const struct allocator_pool *pool, const void *block) {
  * @return void*
  *   The block, or NULL when it has none, or when there is no larger allocator.
  */
-static void *ask_larger(const struct allocator_pool *pool, size_t size) {
+static void *pool_ask_larger(const struct allocator_pool *pool, size_t size) {
   if (pool->larger.allocate == NULL) {
     return NULL;
   }
   return pool->larger.allocate(size, pool->larger.context);
+}
+
+/**
+ * Take the block out that was freed last.
+ *
+ * @param struct allocator_pool *pool
+ *   The pool, which has a freed block.
+ *
+ * @return void*
+ *   The block. It held the address of the one that was freed before it.
+ */
+static void *pool_take_freed_block(struct allocator_pool *pool) {
+  void *freed_block = pool->free_block;
+  memcpy(&pool->free_block, freed_block, sizeof(pool->free_block));
+  return freed_block;
+}
+
+/**
+ * Take the next block that was never given.
+ *
+ * @param struct allocator_pool *pool
+ *   The pool.
+ *
+ * @return void*
+ *   The block, or NULL when each one was given before.
+ */
+static void *pool_take_new_block(struct allocator_pool *pool) {
+  if (pool->given_count == pool->block_count) {
+    return NULL;
+  }
+  unsigned char *new_block = pool->memory + pool->given_count * pool->block_size;
+  pool->given_count++;
+  return new_block;
 }
 
 /**
@@ -60,22 +94,15 @@ static void *ask_larger(const struct allocator_pool *pool, size_t size) {
 static void *allocate_in_pool(size_t size, void *context) {
   struct allocator_pool *pool = context;
   if (size > pool->largest_request) {
-    return ask_larger(pool, size);
+    return pool_ask_larger(pool, size);
   }
 
   // A freed one comes first. So a new one is only taken when all others are in
   // use, and the number of those that were ever given is the peak.
   if (pool->free_block != NULL) {
-    void *freed_block = pool->free_block;
-    memcpy(&pool->free_block, freed_block, sizeof(pool->free_block));
-    return freed_block;
+    return pool_take_freed_block(pool);
   }
-  if (pool->given_count == pool->block_count) {
-    return NULL;
-  }
-  unsigned char *new_block = pool->memory + pool->given_count * pool->block_size;
-  pool->given_count++;
-  return new_block;
+  return pool_take_new_block(pool);
 }
 
 /**
@@ -88,7 +115,7 @@ static void *allocate_in_pool(size_t size, void *context) {
  */
 static void free_in_pool(void *block, void *context) {
   struct allocator_pool *pool = context;
-  if (!is_own_block(pool, block)) {
+  if (!pool_is_own_block(pool, block)) {
     pool->larger.release(block, pool->larger.context);
     return;
   }
@@ -113,13 +140,13 @@ static void free_in_pool(void *block, void *context) {
  */
 static void *resize_in_pool(void *block, size_t size, void *context) {
   struct allocator_pool *pool = context;
-  if (!is_own_block(pool, block)) {
+  if (!pool_is_own_block(pool, block)) {
     return pool->larger.resize(block, size, pool->larger.context);
   }
   if (size <= pool->largest_request) {
     return block;
   }
-  void *larger_block = ask_larger(pool, size);
+  void *larger_block = pool_ask_larger(pool, size);
   if (larger_block == NULL) {
     return NULL;
   }
@@ -130,6 +157,44 @@ static void *resize_in_pool(void *block, size_t size, void *context) {
   return larger_block;
 }
 
+/**
+ * Give the size of a block in units of the alignment. In bytes, a very large size that is
+ * rounded up could wrap around to 0.
+ *
+ * @param size_t size
+ *   The size that the program wants, in bytes; not 0.
+ *
+ * @return size_t
+ *   The number of units. The block has room for an address, which it holds while it is
+ *   free.
+ */
+static size_t pool_block_units(size_t size) {
+  size_t needed_size = (size < sizeof(void *)) ? sizeof(void *) : size;
+  return (needed_size - 1) / ALLOCATOR_ALIGNMENT + 1;
+}
+
+/**
+ * Give how many blocks an array has room for.
+ *
+ * @param const void *memory
+ *   The array.
+ * @param size_t size
+ *   Its size in bytes.
+ * @param size_t block_units
+ *   The size of a block in units of the alignment.
+ *
+ * @return size_t
+ *   The number of blocks; the first one starts at the first address that is aligned.
+ */
+static size_t pool_count_blocks(const void *memory, size_t size, size_t block_units) {
+  size_t skipped_size = allocator_skipped_size(memory);
+  if (size < skipped_size) {
+    return 0;
+  }
+  size_t units = (size - skipped_size) / ALLOCATOR_ALIGNMENT;
+  return units / block_units;
+}
+
 /** {@inheritdoc} */
 int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size, size_t block_size, const struct allocator *larger) {
   if (pool == NULL || memory == NULL || block_size == 0) {
@@ -138,36 +203,19 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
   if (larger != NULL && !allocator_is_complete(larger)) {
     return 1;
   }
-
-  // The first block starts at the first address that is aligned.
-  size_t unaligned_size = (uintptr_t)memory % POOL_ALIGNMENT;
-  size_t skipped_size = (POOL_ALIGNMENT - unaligned_size) % POOL_ALIGNMENT;
-  if (size < skipped_size) {
-    return 1;
-  }
-
-  // A free block holds an address. The sizes are counted in units of the alignment,
-  // because the bytes of a very large block, rounded up, could wrap around to 0.
-  size_t needed_size = block_size;
-  if (needed_size < sizeof(pool->free_block)) {
-    needed_size = sizeof(pool->free_block);
-  }
-  size_t block_units = (needed_size - 1) / POOL_ALIGNMENT + 1;
-  size_t block_count = (size - skipped_size) / POOL_ALIGNMENT / block_units;
+  size_t block_units = pool_block_units(block_size);
+  size_t block_count = pool_count_blocks(memory, size, block_units);
   if (block_count == 0) {
     return 1;
   }
   unsigned char *bytes = memory;
-  pool->memory = bytes + skipped_size;
+  pool->memory = bytes + allocator_skipped_size(memory);
   pool->largest_request = block_size;
-  pool->block_size = block_units * POOL_ALIGNMENT;
+  pool->block_size = block_units * ALLOCATOR_ALIGNMENT;
   pool->block_count = block_count;
   pool->given_count = 0;
   pool->free_block = NULL;
-  pool->larger = (struct allocator){NULL, NULL, NULL, NULL};
-  if (larger != NULL) {
-    pool->larger = *larger;
-  }
+  pool->larger = (larger != NULL) ? *larger : (struct allocator){NULL, NULL, NULL, NULL};
   return 0;
 }
 

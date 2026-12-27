@@ -1,6 +1,11 @@
 #ifndef DEFAULT_ALLOCATOR_H
 #define DEFAULT_ALLOCATOR_H
 
+/**
+ * @file default_allocator.h
+ * @brief The allocator of a program that sets none, for the library only.
+ */
+
 #include "../include/allocator.h"
 
 /**
