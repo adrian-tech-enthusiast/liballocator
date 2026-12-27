@@ -58,18 +58,16 @@ static struct allocator allocator_stress_owner_of_new_blocks(struct allocator_st
 /**
  * Tell whether a block came from the strict allocator.
  *
- * @param struct allocator_stress *stress
- *   The stress allocator.
+ * @param const struct allocator_stress *stress
+ *   The stress allocator. The caller has the lock of the strict one's table.
  * @param const void *block
  *   The block.
  *
  * @return int
  *   1 when it did; otherwise 0.
  */
-static int allocator_stress_is_strict_block(struct allocator_stress *stress, const void *block) {
-  allocator_internal_block_table_lock(&stress->strict.table);
+static int allocator_stress_is_strict_block(const struct allocator_stress *stress, const void *block) {
   const struct allocator_block_record *found = allocator_internal_block_table_find(&stress->strict.table, block);
-  allocator_internal_block_table_unlock(&stress->strict.table);
   return found != NULL;
 }
 
@@ -90,11 +88,13 @@ static int allocator_stress_is_strict_block(struct allocator_stress *stress, con
  *   source.
  */
 static struct allocator allocator_stress_find_owner(struct allocator_stress *stress, const void *block, const struct allocator_block_record *record) {
-  int is_mistake = record->block == NULL && stress->is_running != 0;
-  if (is_mistake || allocator_stress_is_strict_block(stress, block)) {
+  if (record->block == NULL && stress->is_running != 0) {
     return allocator_strict_functions(&stress->strict);
   }
-  return stress->source;
+  allocator_internal_block_table_lock(&stress->strict.table);
+  int is_strict_block = allocator_stress_is_strict_block(stress, block);
+  allocator_internal_block_table_unlock(&stress->strict.table);
+  return (is_strict_block != 0) ? allocator_strict_functions(&stress->strict) : stress->source;
 }
 
 /**

@@ -11,6 +11,7 @@
 #include "chosen_allocator.h"
 #include "locked_arena.h"
 #include "thread_calls.h"
+#include "thread_group.h"
 #include "thread_unit_tests.h"
 
 /**
@@ -58,6 +59,36 @@ static int test_counter(void) {
   failure_count += unit_test_report("the counter", call_count == expected_call_count, "it counts every call of eight threads");
   failure_count += unit_test_report("the counter", block_count == 0 && bytes == 0, "no block of eight threads is left, and no byte");
   return failure_count;
+}
+
+/**
+ * Look for the counter of the program on another thread.
+ *
+ * @param void *argument
+ *   The counter that the first thread found.
+ *
+ * @return int
+ *   0 when it is the same one; otherwise 1.
+ */
+static int find_counter_of_program(void *argument) {
+  const struct allocator_counter *counter = allocator_counter_of_program();
+  return (counter == argument) ? 0 : 1;
+}
+
+/**
+ * Ask for the counter of the program on eight threads.
+ *
+ * @return int
+ *   0 when the test passed; otherwise 1.
+ */
+static int test_counter_of_program(void) {
+  struct allocator_counter *counter = allocator_counter_of_program();
+  void *arguments[THREAD_COUNT];
+  for (size_t i = 0; i < THREAD_COUNT; i++) {
+    arguments[i] = counter;
+  }
+  size_t failed_count = run_on_threads(find_counter_of_program, arguments);
+  return unit_test_report("the counter of the program", failed_count == 0, "eight threads find the same one");
 }
 
 /**
@@ -136,6 +167,7 @@ static int test_locked_arena(void) {
 int run_thread_unit_tests(void) {
   int failure_count = test_malloc();
   failure_count += test_counter();
+  failure_count += test_counter_of_program();
   failure_count += test_strict();
   failure_count += test_stress();
   failure_count += test_locked_arena();
