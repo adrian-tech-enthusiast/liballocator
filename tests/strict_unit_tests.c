@@ -5,6 +5,7 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
@@ -14,6 +15,11 @@
 #include "chosen_allocator.h"
 #include "marked_block.h"
 #include "strict_unit_tests.h"
+
+/**
+ * The room for the name of a check.
+ */
+#define NAME_SIZE 128
 
 /**
  * How many blocks the test frees that looks at those that are kept back, and what each of
@@ -183,7 +189,10 @@ static int start_setup(struct strict_setup *setup, size_t kept_size) {
   int strict_status = allocator_strict_start(&setup->strict, &counting, kept_size);
   allocator_strict_set_report(&setup->strict, count_finding, setup);
   setup->functions = allocator_strict_functions(&setup->strict);
-  return unit_test_report("the strict allocator", counter_status == 0 && strict_status == 0, "it starts");
+  if (counter_status != 0 || strict_status != 0) {
+    return unit_test_report("the strict allocator", 0, "it starts");
+  }
+  return 0;
 }
 
 /**
@@ -404,7 +413,9 @@ static int test_oldest_block(const struct kept_case *test) {
   for (size_t i = freed_count; i < FREED_COUNT; i++) {
     setup.functions.release(blocks[i], setup.functions.context);
   }
-  failure_count += finish_setup(&setup, 1, test->name);
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "a write into the oldest block, %s", test->name);  // Each name fits.
+  failure_count += finish_setup(&setup, 1, name);
   return failure_count;
 }
 
@@ -493,7 +504,9 @@ static int test_no_memory(failure_function fail, const char *name) {
     failure_count += start_setup(&setup, LARGE_KEPT_SIZE);
     fail(&setup.counter, call_number);
     result = use_three_requests(&setup.functions);
-    failure_count += finish_setup(&setup, 0, name);
+    char round_name[NAME_SIZE];
+    (void)snprintf(round_name, sizeof(round_name), "%s: request %zu", name, call_number);  // Each name fits.
+    failure_count += finish_setup(&setup, 0, round_name);
     call_number++;
   }
 

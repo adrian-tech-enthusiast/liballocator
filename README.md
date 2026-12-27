@@ -380,14 +380,14 @@ static enum allocator_job_result try_two_blocks(void *context) {
 
 int main(void) {
   // From here on, each block goes through the counter. It comes from malloc().
-  struct allocator_counter counter;
-  if (allocator_counter_install(&counter) != 0) {
+  struct allocator_counter *counter = allocator_counter_of_program();
+  if (allocator_counter_install(counter) != 0) {
     return EXIT_FAILURE;
   }
 
   // One request fails in each round, and none in the last one. 100 rounds are the limit.
   struct allocator_counter_report report;
-  report = allocator_counter_fail_each(&counter, try_two_blocks, NULL, 100);
+  report = allocator_counter_fail_each(counter, try_two_blocks, NULL, 100);
   printf("%zu requests failed in turn, ", report.failed_count);
   printf("and %zu rounds were wrong.\n", report.wrong_count);
   return (report.wrong_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
@@ -405,6 +405,11 @@ It prints:
   the run: the job freed one twice. `first_wrong` has the number of the first such round.
 - **A job that asks for nothing is wrong too:** its memory comes from elsewhere, and nothing was
   tested.
+- **In a program with several files,** each of them finds the same counter with
+  `allocator_counter_of_program()`. A test runner that knows nothing about this library takes
+  `allocator_counter_blocks_of_context()`, with the counter as its context, and finds the test that
+  leaves a block: `unit_test_run_groups()` of
+  [libtest](https://github.com/adrian-tech-enthusiast/libtest) does.
 - **The job can look at more,** such as the message of the program or its files. It gives
   `ALLOCATOR_JOB_WRONG` when something isn't right.
 - **It always ends,** also when the job never succeeds, or asks for more memory each time.
@@ -914,9 +919,11 @@ which six of them include:
 | `allocator_blocks_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
+| `allocator_counter_of_program()` | gives the one counter of a program, the same in each of its files |
 | `allocator_counter_start()` | starts a counter in front of another allocator |
 | `allocator_counter_functions()` | gives the counter as an allocator |
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
+| `allocator_counter_blocks_of_context()` | gives the blocks in use to a test runner, which only knows a context |
 | `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
 | `allocator_counter_fail_none()` | makes no call fail any more |
 | `allocator_counter_fail_each()` | runs a job again and again, and lets each of its requests fail in turn |
@@ -978,6 +985,10 @@ compiles as before:
 |---|---|
 | `allocator_job` | `allocator_job_function` |
 | `allocator_report` | `allocator_report_function` |
+
+A test program that has a counter of its own in one of its files, and a function that hands its
+number of blocks to a test runner, needs neither any more: there are
+`allocator_counter_of_program()` and `allocator_counter_blocks_of_context()`.
 
 ## From version 1 to version 2
 

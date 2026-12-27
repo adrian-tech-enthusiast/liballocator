@@ -237,7 +237,7 @@ int run_make_room_unit_tests(void) {
   struct allocator functions;
   int start_status = start_plain_counter(&counter, &functions);
   choose_allocator(&functions);
-  int failure_count = unit_test_report("the counter", start_status == 0, "it starts");
+  int failure_count = unit_test_report("the counter behind an array that grows", start_status == 0, "it starts");
   failure_count += test_growth(&counter);
   failure_count += test_no_memory(&counter);
   failure_count += test_refusals(&counter);

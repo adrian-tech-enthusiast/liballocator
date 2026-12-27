@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
 #include "../include/allocator.h"
@@ -15,6 +16,11 @@
 #include "chosen_allocator.h"
 #include "pool_calls.h"
 #include "pool_unit_tests.h"
+
+/**
+ * The room for the name of a check.
+ */
+#define NAME_SIZE 128
 
 /**
  * The numbers of these tests are the ones of a 64-bit PC: each block starts at a
@@ -564,12 +570,15 @@ static int play_pool_steps(struct allocator_pool *pool, const struct pool_script
   struct allocator functions = allocator_pool_functions(pool);
   struct block_player player = create_block_player(script->subject, functions, memory, script->size);
   size_t needed_blocks = allocator_pool_needed_blocks(pool);
-  int failure_count = unit_test_report("allocator_pool_needed_blocks()", needed_blocks == 0, "0 without a block");
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%s: 0 without a block", script->subject);  // Each name fits, here and below.
+  int failure_count = unit_test_report("allocator_pool_needed_blocks()", needed_blocks == 0, name);
   for (size_t i = 0; i < script->step_count; i++) {
     const struct pool_step *expected = &script->steps[i];
     failure_count += play_block_step(&player, &expected->step);
     needed_blocks = allocator_pool_needed_blocks(pool);
-    failure_count += unit_test_report("allocator_pool_needed_blocks()", needed_blocks == expected->needed_blocks, expected->step.name);
+    (void)snprintf(name, sizeof(name), "%s: %s", script->subject, expected->step.name);
+    failure_count += unit_test_report("allocator_pool_needed_blocks()", needed_blocks == expected->needed_blocks, name);
   }
   return failure_count;
 }

@@ -390,13 +390,16 @@ static size_t check_end(struct three_pools *all, size_t pool_index) {
 size_t run_pool_calls(uint64_t seed, int step_count) {
   struct three_pools all = {.owned_count = {0}};
   struct marked_block owners[OWNER_COUNT] = {{NULL, 0, 0}};
-  struct prng prng;
-  prng_seed(&prng, seed);
+  struct prng *prng = prng_create(seed);
+  if (prng == NULL) {
+    return 1;
+  }
   size_t wrong_count = start_pools(&all);
   for (int step = 0; step < step_count; step++) {
-    struct marked_block *owner = &owners[prng_next_below(&prng, OWNER_COUNT)];
-    wrong_count += make_random_call(&all, owner, &prng);
+    struct marked_block *owner = &owners[prng_next_below(prng, OWNER_COUNT)];
+    wrong_count += make_random_call(&all, owner, prng);
   }
+  prng_destroy(prng);
   for (size_t i = 0; i < OWNER_COUNT; i++) {
     if (owners[i].bytes != NULL) {
       wrong_count += free_block(&all, &owners[i]);

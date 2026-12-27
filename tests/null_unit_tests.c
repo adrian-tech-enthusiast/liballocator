@@ -75,12 +75,14 @@ static int check_number(size_t number, const char *name) {
  */
 static int test_counted_numbers(void) {
   size_t block_count = allocator_counter_blocks(NULL);
+  size_t context_count = allocator_counter_blocks_of_context(NULL);
   size_t call_count = allocator_counter_calls(NULL);
   size_t byte_count = allocator_counter_bytes(NULL);
   size_t peak = allocator_counter_peak(NULL);
   size_t mistake_count = allocator_strict_check(NULL);
   size_t last_mistake_count = allocator_strict_finish(NULL);
   int failure_count = check_number(block_count, "allocator_counter_blocks()");
+  failure_count += check_number(context_count, "allocator_counter_blocks_of_context()");
   failure_count += check_number(call_count, "allocator_counter_calls()");
   failure_count += check_number(byte_count, "allocator_counter_bytes()");
   failure_count += check_number(peak, "allocator_counter_peak()");

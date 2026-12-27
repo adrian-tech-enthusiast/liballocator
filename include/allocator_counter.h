@@ -192,6 +192,21 @@ int allocator_counter_start(struct allocator_counter *counter, const struct allo
 int allocator_counter_install(struct allocator_counter *counter);
 
 /**
+ * Give the counter of the program: the same one in each file, for a program that counts all of
+ * its blocks. So a test program needs no counter of its own:
+ *
+ *   struct allocator_counter *counter = allocator_counter_of_program();
+ *   if (allocator_counter_install(counter) != 0) {
+ *     return EXIT_FAILURE;
+ *   }
+ *
+ * @return struct allocator_counter*
+ *   The counter, which stays as long as the program. It counts nothing before it is installed or
+ *   started.
+ */
+struct allocator_counter *allocator_counter_of_program(void);
+
+/**
  * Start a counter as allocator_counter_start() does, once too, and let it know the size
  * of each block. A block that it didn't give itself isn't measured.
  *
@@ -227,6 +242,19 @@ struct allocator allocator_counter_functions(struct allocator_counter *counter);
  *   The number of blocks.
  */
 size_t allocator_counter_blocks(const struct allocator_counter *counter);
+
+/**
+ * Give the number of blocks in use, as allocator_counter_blocks() does, to a caller that
+ * doesn't know this library and only hands a context on: a test runner such as
+ * unit_test_run_groups() of libtest, which finds the test that leaves a block.
+ *
+ * @param const void *context
+ *   The counter.
+ *
+ * @return size_t
+ *   The number of blocks; SIZE_MAX for NULL.
+ */
+size_t allocator_counter_blocks_of_context(const void *context);
 
 /**
  * Give the number of calls that asked for memory: for a new block or for another

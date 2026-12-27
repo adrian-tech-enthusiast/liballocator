@@ -1,3 +1,4 @@
 allocator_counter_install() gives 1 for NULL, and then 0.
 Later it gives 1 and 1, and the counter has 1 block.
+The counter of the program is the same one, and has 1 block.
 At the end it has 0.

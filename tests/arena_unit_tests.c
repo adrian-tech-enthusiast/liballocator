@@ -359,12 +359,14 @@ static int check_numbers(const struct allocator_arena *arena, const struct count
  *   The steps.
  * @param size_t step_count
  *   The number of steps.
+ * @param const char *first_name
+ *   What the lines call the empty arena.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_numbers(const struct counted_step *steps, size_t step_count) {
-  static const struct counted_step before = {{"before the first block", FREE, 0, 0, 0}, 0, 304, 304};
+static int test_numbers(const struct counted_step *steps, size_t step_count, const char *first_name) {
+  const struct counted_step before = {{first_name, FREE, 0, 0, 0}, 0, 304, 304};
   _Alignas(16) unsigned char memory[COUNTED_SIZE];
   struct allocator_arena arena;
   int status = allocator_arena_start(&arena, memory, sizeof(memory));
@@ -438,8 +440,8 @@ static int test_needed_size(void) {
 int run_arena_unit_tests(void) {
   int failure_count = test_start();
   failure_count += test_scripts();
-  failure_count += test_numbers(rounded_steps, sizeof(rounded_steps) / sizeof(rounded_steps[0]));
-  failure_count += test_numbers(piece_steps, sizeof(piece_steps) / sizeof(piece_steps[0]));
+  failure_count += test_numbers(rounded_steps, sizeof(rounded_steps) / sizeof(rounded_steps[0]), "before the first block, whose size is rounded up");
+  failure_count += test_numbers(piece_steps, sizeof(piece_steps) / sizeof(piece_steps[0]), "before the first of several pieces");
   failure_count += test_alignment();
   failure_count += test_needed_size();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

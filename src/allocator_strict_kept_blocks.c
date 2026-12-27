@@ -25,7 +25,8 @@ static struct allocator_block_record allocator_strict_take_oldest(struct allocat
   strict->kept_bytes -= allocator_internal_strict_whole_size(oldest.size);
   strict->first_freed = oldest.next_freed;
 
-  // The source can give this address again. Then it is another block.
+  // No block is kept back any more. The source can give the address of the last one again, and
+  // then last_freed would stand for a block that is in use.
   if (strict->first_freed == NULL) {
     strict->last_freed = NULL;
   }

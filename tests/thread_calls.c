@@ -95,6 +95,7 @@ size_t run_calls_in_turn(const struct allocator *functions) {
   prepare_works(works, arguments);
   choose_allocator(functions);
   for (size_t i = 0; i < THREAD_COUNT; i++) {
+    // It always gives 0: what was wrong stands in the work itself.
     (void)do_work(arguments[i]);
   }
   choose_allocator(NULL);
