@@ -115,7 +115,7 @@ static int has_numbers(const int *numbers, int count) {
  * @return int*
  *   The block, or NULL.
  */
-static int *create_numbers(void) {
+static int* create_numbers(void) {
   int *numbers = allocator_allocate(NUMBER_COUNT, sizeof(int));
   if (numbers != NULL) {
     write_numbers(numbers, NUMBER_COUNT);

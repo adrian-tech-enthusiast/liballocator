@@ -36,7 +36,7 @@ static size_t given_count = 0;
  * @return void*
  *   The block, or NULL when it is too large or when all are given.
  */
-static void *allocate_kindly(size_t size, void *context) {
+static void* allocate_kindly(size_t size, void *context) {
   (void)context;
   if (size > LARGEST_SIZE || given_count == BLOCK_COUNT) {
     return NULL;
@@ -59,7 +59,7 @@ static void *allocate_kindly(size_t size, void *context) {
  * @return void*
  *   The block, or NULL when it gets too large.
  */
-static void *resize_kindly(void *block, size_t size, void *context) {
+static void* resize_kindly(void *block, size_t size, void *context) {
   (void)context;
   if (size > LARGEST_SIZE) {
     return NULL;

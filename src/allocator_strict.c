@@ -41,7 +41,7 @@ static size_t allocator_strict_count_request(struct allocator_strict *strict) {
  * @return unsigned char*
  *   The memory, which starts with the first guard; NULL when there is none.
  */
-static unsigned char *allocator_strict_get_whole_block(struct allocator_strict *strict, size_t size) {
+static unsigned char* allocator_strict_get_whole_block(struct allocator_strict *strict, size_t size) {
   size_t whole_size = allocator_internal_strict_whole_size(size);
   if (whole_size == SIZE_MAX) {
     return NULL;
@@ -62,7 +62,7 @@ static unsigned char *allocator_strict_get_whole_block(struct allocator_strict *
  * @return void*
  *   The block, or NULL.
  */
-static void *allocator_strict_give_block(struct allocator_strict *strict, size_t size, size_t request_number) {
+static void* allocator_strict_give_block(struct allocator_strict *strict, size_t size, size_t request_number) {
   unsigned char *whole_block = allocator_strict_get_whole_block(strict, size);
   if (whole_block == NULL) {
     return NULL;
@@ -196,7 +196,7 @@ static void free_strictly(void *block, void *context) {
  * @return void*
  *   The block, or NULL.
  */
-static void *allocate_strictly(size_t size, void *context) {
+static void* allocate_strictly(size_t size, void *context) {
   struct allocator_strict *strict = context;
   size_t request_number = allocator_strict_count_request(strict);
   return allocator_strict_give_block(strict, size, request_number);
@@ -230,7 +230,7 @@ static size_t smaller_size(size_t first, size_t second) {
  * @return void*
  *   The new block, or NULL, and then the old one is as it was.
  */
-static void *resize_strictly(void *block, size_t size, void *context) {
+static void* resize_strictly(void *block, size_t size, void *context) {
   struct allocator_strict *strict = context;
   size_t request_number = allocator_strict_count_request(strict);
   struct allocator_block_record record;

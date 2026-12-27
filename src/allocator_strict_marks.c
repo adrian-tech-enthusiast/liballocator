@@ -44,7 +44,7 @@ size_t allocator_internal_strict_whole_size(size_t size) {
 }
 
 /** {@inheritdoc} */
-unsigned char *allocator_internal_strict_fill_new(unsigned char *whole_block, size_t size) {
+unsigned char* allocator_internal_strict_fill_new(unsigned char *whole_block, size_t size) {
   unsigned char *block = whole_block + GUARD_SIZE;
   fill_bytes(whole_block, GUARD_SIZE, GUARD_PATTERN);
   fill_bytes(block, size, NEW_PATTERN);

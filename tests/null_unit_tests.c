@@ -29,7 +29,7 @@ static int check_functions(struct allocator functions, const char *name) {
   struct allocator_counter counter;
   int is_empty = functions.allocate == NULL && functions.resize == NULL && functions.release == NULL;
   int start_status = allocator_counter_start(&counter, &functions);
-  return unit_test_report("the functions of NULL", is_empty && start_status == 1, name);
+  return unit_test_report("the functions of NULL", is_empty != 0 && start_status == 1, name);
 }
 
 /**

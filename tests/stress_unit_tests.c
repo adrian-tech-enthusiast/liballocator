@@ -385,7 +385,7 @@ static int start_plain_setup(struct stress_setup *setup) {
  * @return void*
  *   The block. NULL when there is none, or when something didn't start.
  */
-static void *start_with_block(struct stress_setup *setup, size_t size) {
+static void* start_with_block(struct stress_setup *setup, size_t size) {
   int start_failures = start_plain_setup(setup);
   if (start_failures > 0) {
     return NULL;
@@ -512,7 +512,7 @@ static int check_right_report(const struct allocator_stress_report *report, cons
   int has_no_problem = report->problem == ALLOCATOR_STRESS_NO_PROBLEM && report->problem_count == 0;
   int is_measured = report->request_count == job->request_count && report->peak == job->peak;
   int is_counted = report->round_count == job->round_count && report->left_out_count == job->left_out_count;
-  int failure_count = unit_test_report("a right job has no problem", has_no_problem && report->done_count == 0, job->name);
+  int failure_count = unit_test_report("a right job has no problem", has_no_problem != 0 && report->done_count == 0, job->name);
   failure_count += unit_test_report("the requests and the peak", is_measured, job->name);
   failure_count += unit_test_report("the number of rounds", is_counted, job->name);
   return failure_count;
@@ -703,7 +703,7 @@ static int test_less_later(const struct change *change) {
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, ask_less_later, &setup.context, MOST_ROUNDS);
   const struct allocator_round expected = {change->kind, change->first, change->second, 0};
   int is_right = is_right_round(&report.round, &expected);
-  return unit_test_report("a job that asks for less later", report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && is_right, change->name);
+  return unit_test_report("a job that asks for less later", report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && is_right != 0, change->name);
 }
 
 /**
@@ -720,7 +720,7 @@ static int test_less_in_one_round(void) {
   const struct allocator_round third_request = {ALLOCATOR_ROUND_ONE, 3, 0, 0};
   struct allocator_stress_report report = allocator_stress_repeat(&setup.stress, ask_less_later, &setup.context, &third_request);
   int is_right = report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.request_number == 0;
-  return unit_test_report("a job that asks for less later", start_failures == 0 && is_right, "one round alone is no problem");
+  return unit_test_report("a job that asks for less later", start_failures == 0 && is_right != 0, "one round alone is no problem");
 }
 
 /**
@@ -735,7 +735,7 @@ static int test_more_later(void) {
   allocator_stress_set_seed(&setup.stress, SEED);
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, ask_more_later, &setup.context, MOST_ROUNDS);
   int is_right = report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && report.round.kind == ALLOCATOR_ROUND_NONE && report.round.is_strict != 0;
-  return unit_test_report("a job that asks for more later", start_failures == 0 && is_right, "the other peak is told");
+  return unit_test_report("a job that asks for more later", start_failures == 0 && is_right != 0, "the other peak is told");
 }
 
 /**

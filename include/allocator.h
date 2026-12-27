@@ -59,7 +59,7 @@ int allocator_set(const struct allocator *allocator);
  *   or more, or there is no memory left. In a build without malloc(), also when
  *   no allocator is set.
  */
-void *allocator_allocate(size_t count, size_t size);
+void* allocator_allocate(size_t count, size_t size);
 
 /**
  * Allocate a block with every byte 0, in place of calloc().
@@ -80,7 +80,7 @@ void *allocator_allocate(size_t count, size_t size);
  *   The block, which allocator_free() frees. NULL when allocator_allocate() would
  *   give it.
  */
-void *allocator_allocate_zeroed(size_t count, size_t size);
+void* allocator_allocate_zeroed(size_t count, size_t size);
 
 /**
  * Give a block another size. It may move, and then the old address is no longer
@@ -97,7 +97,7 @@ void *allocator_allocate_zeroed(size_t count, size_t size);
  *   The block with its new size. NULL when allocator_allocate() would give it:
  *   the old block is then as it was, and still has to be freed.
  */
-void *allocator_resize(void *block, size_t count, size_t size);
+void* allocator_resize(void *block, size_t count, size_t size);
 
 /**
  * Make room for one more item in an array that grows. When the array is full, its
@@ -119,7 +119,7 @@ void *allocator_resize(void *block, size_t count, size_t size);
  *   array and its capacity is there: both are then as they were, and the array still has
  *   to be freed. So keep its old address until the call has given a new one.
  */
-void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t size);
+void* allocator_make_room(void *block, size_t count, size_t *capacity, size_t size);
 
 /**
  * Free a block. errno stays as it was, also when the allocator behind it changes it. So

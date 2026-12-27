@@ -126,7 +126,7 @@ void allocator_internal_block_table_give_back(struct allocator_block_table *tabl
  * @return void*
  *   The block, which has no record yet; NULL when there is no memory.
  */
-void *allocator_internal_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size);
+void* allocator_internal_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size);
 
 /**
  * Put a record into a reserved place. The caller has the lock.
@@ -151,7 +151,7 @@ void allocator_internal_block_table_put(struct allocator_block_table *table, con
  *   The record in the table, valid until the lock is given back; NULL when there
  *   is none.
  */
-struct allocator_block_record *allocator_internal_block_table_find(const struct allocator_block_table *table, const void *block);
+struct allocator_block_record* allocator_internal_block_table_find(const struct allocator_block_table *table, const void *block);
 
 /**
  * Take a record out. Its place stays reserved. The caller has the lock.

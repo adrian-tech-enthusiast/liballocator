@@ -19,7 +19,7 @@
  * @return void*
  *   NULL.
  */
-static void *allocate_nothing(size_t size, void *context) {
+static void* allocate_nothing(size_t size, void *context) {
   (void)size;
   (void)context;
   return NULL;
@@ -44,7 +44,7 @@ static const struct allocator default_allocator = {allocate_nothing, NULL, NULL,
  * @return void*
  *   The block, or NULL.
  */
-static void *allocate_with_malloc(size_t size, void *context) {
+static void* allocate_with_malloc(size_t size, void *context) {
   (void)context;
   return malloc(size);
 }
@@ -62,7 +62,7 @@ static void *allocate_with_malloc(size_t size, void *context) {
  * @return void*
  *   The block, or NULL, and then the old one is as it was.
  */
-static void *resize_with_realloc(void *block, size_t size, void *context) {
+static void* resize_with_realloc(void *block, size_t size, void *context) {
   (void)context;
   return realloc(block, size);
 }
@@ -88,6 +88,6 @@ static const struct allocator default_allocator = {allocate_with_malloc, resize_
 #endif // ALLOCATOR_WITHOUT_MALLOC
 
 /** {@inheritdoc} */
-const struct allocator *allocator_internal_default(void) {
+const struct allocator* allocator_internal_default(void) {
   return &default_allocator;
 }

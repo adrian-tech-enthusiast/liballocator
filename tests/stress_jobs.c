@@ -51,7 +51,7 @@ static void start_job(struct job_context *job) {
  * @return void*
  *   The block, or NULL.
  */
-static void *ask(struct job_context *job, size_t size) {
+static void* ask(struct job_context *job, size_t size) {
   void *block = job->functions.allocate(size, job->functions.context);
   if (block == NULL) {
     write_log(job, 'x');
@@ -74,7 +74,7 @@ static void *ask(struct job_context *job, size_t size) {
  * @return void*
  *   The block, or NULL.
  */
-static void *ask_again(struct job_context *job, void *block, size_t size) {
+static void* ask_again(struct job_context *job, void *block, size_t size) {
   void *new_block = job->functions.resize(block, size, job->functions.context);
   if (new_block == NULL) {
     write_log(job, 'x');

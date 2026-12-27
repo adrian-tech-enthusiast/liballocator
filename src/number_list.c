@@ -23,7 +23,7 @@
  * @return size_t*
  *   The memory, with the numbers of the list; NULL when there is none.
  */
-static size_t *number_list_resize(const struct allocator_number_list *list, size_t size, const struct allocator *source) {
+static size_t* number_list_resize(const struct allocator_number_list *list, size_t size, const struct allocator *source) {
   if (list->numbers == NULL) {
     return source->allocate(size, source->context);
   }

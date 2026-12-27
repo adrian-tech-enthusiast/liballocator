@@ -40,7 +40,7 @@ static void let_other_thread_work(struct busy_source *busy) {
  * @return void*
  *   The block, or NULL.
  */
-static void *allocate_busily(size_t size, void *context) {
+static void* allocate_busily(size_t size, void *context) {
   struct busy_source *busy = context;
   let_other_thread_work(busy);
   busy->block_size = size;
@@ -61,7 +61,7 @@ static void *allocate_busily(size_t size, void *context) {
  * @return void*
  *   The new block, or NULL.
  */
-static void *resize_busily(void *block, size_t size, void *context) {
+static void* resize_busily(void *block, size_t size, void *context) {
   struct busy_source *busy = context;
   if (busy->is_refusing != 0) {
     busy->is_refusing = 0;

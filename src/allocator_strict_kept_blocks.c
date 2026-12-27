@@ -20,7 +20,7 @@
  *   The block.
  */
 static struct allocator_block_record allocator_strict_take_oldest(struct allocator_strict *strict) {
-  struct allocator_block_record *found = allocator_internal_block_table_find(&strict->table, strict->first_freed);
+  const struct allocator_block_record *found = allocator_internal_block_table_find(&strict->table, strict->first_freed);
   struct allocator_block_record oldest = allocator_internal_block_table_take(&strict->table, found);
   strict->kept_bytes -= allocator_internal_strict_whole_size(oldest.size);
   strict->first_freed = oldest.next_freed;
@@ -64,8 +64,8 @@ static struct allocator_block_record allocator_strict_take_above(struct allocato
  */
 static void allocator_strict_give_back(struct allocator_strict *strict, const struct allocator_block_record *record) {
   allocator_internal_strict_check_block(strict, record);
-  unsigned char *block = record->block;
-  strict->source.release(block - GUARD_SIZE, strict->source.context);
+  void *whole_block = (unsigned char *)record->block - GUARD_SIZE;
+  strict->source.release(whole_block, strict->source.context);
   allocator_internal_block_table_give_back(&strict->table, &strict->source);
 }
 

@@ -126,7 +126,7 @@ static void allocator_stress_record_block(struct allocator_stress *stress, void 
  * @return void*
  *   The block, or NULL.
  */
-static void *allocator_stress_get_block(struct allocator_stress *stress, const struct stress_request *request) {
+static void* allocator_stress_get_block(struct allocator_stress *stress, const struct stress_request *request) {
   int has_to_fail = allocator_internal_stress_choose_request(stress, request);
   if (has_to_fail != 0) {
     return NULL;
@@ -150,7 +150,7 @@ static void *allocator_stress_get_block(struct allocator_stress *stress, const s
  * @return void*
  *   The block, or NULL.
  */
-static void *allocate_under_stress(size_t size, void *context) {
+static void* allocate_under_stress(size_t size, void *context) {
   struct allocator_stress *stress = context;
   size_t number = allocator_internal_stress_count_request(stress);
   struct stress_request request = {.number = number, .old_size = 0, .size = size};
@@ -216,7 +216,7 @@ static void allocator_stress_put_back(struct allocator_stress *stress, struct al
  * @return void*
  *   The block, or NULL, and then the old one is as it was.
  */
-static void *resize_under_stress(void *block, size_t size, void *context) {
+static void* resize_under_stress(void *block, size_t size, void *context) {
   struct allocator_stress *stress = context;
   size_t number = allocator_internal_stress_count_request(stress);
   struct allocator_block_record record = allocator_internal_block_table_remove(&stress->table, block);
@@ -265,7 +265,7 @@ static void free_under_stress(void *block, void *context) {
  * @return const struct allocator_block_record*
  *   The record of the block that was asked for first; NULL when none is left.
  */
-static const struct allocator_block_record *allocator_stress_first_left_block(const struct allocator_stress *stress) {
+static const struct allocator_block_record* allocator_stress_first_left_block(const struct allocator_stress *stress) {
   const struct allocator_block_record *first = NULL;
   size_t first_number = SIZE_MAX;
   for (size_t i = 0; i < stress->table.capacity; i++) {

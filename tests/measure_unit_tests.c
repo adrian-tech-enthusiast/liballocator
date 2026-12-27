@@ -621,7 +621,7 @@ static int test_without_measuring(void) {
  * @return void*
  *   What the allocator gives for the new size, or NULL.
  */
-static void *use_unknown_address(const struct allocator *functions) {
+static void* use_unknown_address(const struct allocator *functions) {
   int number = 0;
   void *resized = functions->resize(&number, 100, functions->context);
   functions->release(&number, functions->context);
@@ -731,7 +731,7 @@ static int test_two_requests(void) {
  * @return void*
  *   The block, or NULL when something failed.
  */
-static void *start_busy_arena(struct busy_arena *crowded) {
+static void* start_busy_arena(struct busy_arena *crowded) {
   int start_failures = allocator_arena_start(&crowded->arena, crowded->memory, sizeof(crowded->memory));
   struct allocator pieces = allocator_arena_functions(&crowded->arena);
   start_failures += start_busy_counter(&crowded->measured, &pieces);
@@ -827,7 +827,7 @@ static int check_full_table(struct busy_counter *measured, void *block) {
   size_t bytes = allocator_counter_bytes(&measured->counter);
   size_t other_count = free_busy_blocks(&measured->busy);
   int is_full = other_count > 0 && other_count < BUSY_BLOCK_COUNT;
-  int failure_count = unit_test_report("a full table", resized == NULL && is_full, "another thread gets no more places");
+  int failure_count = unit_test_report("a full table", resized == NULL && is_full != 0, "another thread gets no more places");
   failure_count += unit_test_report("a full table", bytes == 10 + other_count, "the old block is still measured");
   return failure_count;
 }

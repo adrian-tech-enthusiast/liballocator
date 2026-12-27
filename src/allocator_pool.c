@@ -40,7 +40,7 @@ static int pool_is_own_block(const struct allocator_pool *pool, const void *bloc
  * @return void*
  *   The block, or NULL when it has none, or when there is no larger allocator.
  */
-static void *pool_ask_larger(const struct allocator_pool *pool, size_t size) {
+static void* pool_ask_larger(const struct allocator_pool *pool, size_t size) {
   if (pool->larger.allocate == NULL) {
     return NULL;
   }
@@ -56,7 +56,7 @@ static void *pool_ask_larger(const struct allocator_pool *pool, size_t size) {
  * @return void*
  *   The block. It held the address of the one that was freed before it.
  */
-static void *pool_take_freed_block(struct allocator_pool *pool) {
+static void* pool_take_freed_block(struct allocator_pool *pool) {
   void *freed_block = pool->free_block;
   memcpy(&pool->free_block, freed_block, sizeof(pool->free_block));
   return freed_block;
@@ -71,7 +71,7 @@ static void *pool_take_freed_block(struct allocator_pool *pool) {
  * @return void*
  *   The block, or NULL when each one was given before.
  */
-static void *pool_take_new_block(struct allocator_pool *pool) {
+static void* pool_take_new_block(struct allocator_pool *pool) {
   if (pool->given_count == pool->block_count) {
     return NULL;
   }
@@ -91,7 +91,7 @@ static void *pool_take_new_block(struct allocator_pool *pool) {
  * @return void*
  *   The block, or NULL when no block is free.
  */
-static void *allocate_in_pool(size_t size, void *context) {
+static void* allocate_in_pool(size_t size, void *context) {
   struct allocator_pool *pool = context;
   if (size > pool->largest_request) {
     return pool_ask_larger(pool, size);
@@ -138,7 +138,7 @@ static void free_in_pool(void *block, void *context) {
  *   The block, or NULL when there is no larger one, and then the old one is as it
  *   was.
  */
-static void *resize_in_pool(void *block, size_t size, void *context) {
+static void* resize_in_pool(void *block, size_t size, void *context) {
   struct allocator_pool *pool = context;
   if (!pool_is_own_block(pool, block)) {
     return pool->larger.resize(block, size, pool->larger.context);
