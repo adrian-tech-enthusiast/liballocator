@@ -629,7 +629,32 @@ static void *use_unknown_address(const struct allocator *functions) {
 }
 
 /**
- * Hand a counter an address that it never gave. Its source has to say what is wrong.
+ * Use an address that is no block while a counter has one block of 10 bytes. The table must
+ * not give away the place of that block.
+ *
+ * @param struct allocator_counter *counter
+ *   A counter that measures, without a block.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int check_unknown_address(struct allocator_counter *counter) {
+  struct allocator functions = allocator_counter_functions(counter);
+  void *block = functions.allocate(10, functions.context);
+  if (block == NULL) {
+    return unit_test_report("an address that is no block", 0, "there is a block beside it");
+  }
+  void *resized = use_unknown_address(&functions);
+  size_t bytes = allocator_counter_bytes(counter);
+  functions.release(block, functions.context);
+  size_t last_bytes = allocator_counter_bytes(counter);
+  int failure_count = unit_test_report("an address that is no block", resized == NULL, "the caller gets NULL for a new size");
+  failure_count += unit_test_report("an address that is no block", bytes == 10 && last_bytes == 0, "only the block beside it is measured, until it is freed");
+  return failure_count;
+}
+
+/**
+ * Put a counter before a strict allocator, and give it an address that is no block.
  *
  * @return int
  *   The number of tests that failed.
@@ -644,17 +669,9 @@ static int test_unknown_block(void) {
   if (start_failures > 0) {
     return unit_test_report("an address that is no block", 0, "both of them start");
   }
-  struct allocator functions = allocator_counter_functions(&counter);
-  void *block = functions.allocate(10, functions.context);
-  if (block == NULL) {
-    return unit_test_report("an address that is no block", 0, "there is a block beside it");
-  }
-  void *resized = use_unknown_address(&functions);
-  size_t bytes = allocator_counter_bytes(&counter);
-  functions.release(block, functions.context);
+  int failure_count = check_unknown_address(&counter);
   size_t mistake_count = allocator_strict_finish(&strict);
-  int failure_count = unit_test_report("an address that is no block", mistake_count == 2 && resized == NULL, "the source gets it, and tells it");
-  failure_count += unit_test_report("an address that is no block", bytes == 10, "nothing is measured");
+  failure_count += unit_test_report("an address that is no block", mistake_count == 2, "the source gets it each time, and tells it");
   return failure_count;
 }
 
