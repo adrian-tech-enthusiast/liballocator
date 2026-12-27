@@ -12,6 +12,7 @@
 #include "measure_unit_tests.h"
 #include "null_unit_tests.h"
 #include "number_list_unit_tests.h"
+#include "overlap_unit_tests.h"
 #include "pool_unit_tests.h"
 #include "set_unit_tests.h"
 #include "size_unit_tests.h"
@@ -38,6 +39,7 @@ static const struct unit_test_group groups[] = {
   {"the lists of numbers", run_number_list_unit_tests},
   {"the pool", run_pool_unit_tests},
   {"allocator_make_room()", run_make_room_unit_tests},
+  {"two blocks that overlap", run_overlap_unit_tests},
   {"calls with NULL", run_null_unit_tests},
 };
 

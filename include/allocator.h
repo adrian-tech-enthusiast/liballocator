@@ -1,7 +1,7 @@
 /**
  * @file allocator.h
  * @brief Allocate, resize and free the memory of a program in one place, which
- *   the program can replace.
+ *   the program can replace, and tell whether two blocks overlap.
  *
  * - **Nothing is added to a block,** before it or after it, and only
  *   allocator_allocate_zeroed() sets its bytes. So with malloc() behind the
@@ -131,5 +131,29 @@ void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t si
 void allocator_free(void *block);
 
 #endif // ALLOCATOR_FOR_ANALYZER
+
+/**
+ * Tell whether two blocks share a byte. Then a write into one of them changes the other,
+ * also when they start at different addresses. A function that writes its result into an
+ * array of the caller asks this before it starts.
+ *
+ * The blocks may come from anywhere: they are arrays, or parts of one array. C compares
+ * two addresses with < only inside one array, so this function compares the numbers that
+ * stand for them, as uintptr_t. That needs a machine whose addresses are plain numbers,
+ * one for each byte.
+ *
+ * @param const void *first
+ *   The one block. NULL shares nothing, whatever its size is.
+ * @param size_t first_size
+ *   Its bytes. An empty block shares nothing.
+ * @param const void *second
+ *   The other one.
+ * @param size_t second_size
+ *   Its bytes.
+ *
+ * @return int
+ *   1 when they do; otherwise 0, also when one starts right behind the other.
+ */
+int allocator_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size);
 
 #endif // ALLOCATOR_H
