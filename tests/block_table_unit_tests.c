@@ -119,12 +119,9 @@ struct slow_source {
  *   0 when the counter started; otherwise 1.
  */
 static int start_counted_table(struct counted_table *counted) {
-  const struct allocator *plain = plain_allocator();
-  int status = allocator_counter_start(&counted->counter, plain);
-  counted->source = allocator_counter_functions(&counted->counter);
   allocator_block_table_start(&counted->table);
   memset(expected_sizes, 0, sizeof(expected_sizes));
-  return status;
+  return start_plain_counter(&counted->counter, &counted->source);
 }
 
 /**
