@@ -1,7 +1,7 @@
 /**
  * @file allocator.h
  * @brief Allocate, resize and free the memory of a program in one place, which
- *   the program can replace, and tell whether two blocks overlap.
+ *   the program can replace, and tell whether blocks overlap.
  *
  * - **Nothing is added to a block,** before it or after it, and only
  *   allocator_allocate_zeroed() sets its bytes. So with malloc() behind the
@@ -155,5 +155,54 @@ void allocator_free(void *block);
  *   1 when they do; otherwise 0, also when one starts right behind the other.
  */
 int allocator_blocks_overlap(const void *first, size_t first_size, const void *second, size_t second_size);
+
+/**
+ * A block that a function reads or writes. allocator_blocks_are_apart() takes a list of
+ * them.
+ */
+struct allocator_block {
+
+  /**
+   * Its first byte. NULL is a block that the caller left out. It shares nothing, whatever
+   * its size is.
+   *
+   * @var const void *start.
+   */
+  const void *start;
+
+  /**
+   * Its bytes. An empty block shares nothing.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+
+  /**
+   * 1 when the function writes the block, also when it reads it too; 0 when it only reads
+   * it. Any other number counts as 1.
+   *
+   * @var int is_written.
+   */
+  int is_written;
+};
+
+/**
+ * Tell whether no block that a function writes shares a byte with another one of its
+ * blocks. A function with several arrays of its caller asks this once, before it starts.
+ *
+ * Two blocks that are only read may share their bytes. Each other pair is compared, so the
+ * order of the list doesn't matter. The time grows with the square of the number of
+ * blocks: the list is meant for the arrays of one call, and not for thousands of blocks.
+ *
+ * @param const struct allocator_block *blocks
+ *   The blocks, which may come from anywhere, as in allocator_blocks_overlap().
+ * @param size_t count
+ *   The number of blocks. An empty list is apart, also when it is NULL.
+ *
+ * @return int
+ *   1 when none does; otherwise 0. It is 0 too when the list is NULL and the number isn't
+ *   0, because nobody knows then.
+ */
+int allocator_blocks_are_apart(const struct allocator_block *blocks, size_t count);
 
 #endif // ALLOCATOR_H

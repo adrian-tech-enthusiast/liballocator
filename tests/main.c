@@ -4,6 +4,7 @@
  */
 
 #include <test.h>
+#include "apart_unit_tests.h"
 #include "arena_unit_tests.h"
 #include "block_table_unit_tests.h"
 #include "counter_unit_tests.h"
@@ -40,6 +41,7 @@ static const struct unit_test_group groups[] = {
   {"the pool", run_pool_unit_tests},
   {"allocator_make_room()", run_make_room_unit_tests},
   {"two blocks that overlap", run_overlap_unit_tests},
+  {"lists of blocks that overlap", run_apart_unit_tests},
   {"calls with NULL", run_null_unit_tests},
 };
 
