@@ -102,6 +102,13 @@ struct block_player {
   const unsigned char *memory;
 
   /**
+   * The size of the array in bytes.
+   *
+   * @var size_t memory_size.
+   */
+  size_t memory_size;
+
+  /**
    * The blocks.
    *
    * @var struct marked_block blocks[STEP_BLOCK_COUNT].
@@ -118,11 +125,13 @@ struct block_player {
  *   The allocator.
  * @param const unsigned char *memory
  *   The array that all places count from.
+ * @param size_t memory_size
+ *   Its size in bytes.
  *
  * @return struct block_player
  *   The player.
  */
-struct block_player create_block_player(const char *subject, struct allocator functions, const unsigned char *memory);
+struct block_player create_block_player(const char *subject, struct allocator functions, const unsigned char *memory, size_t memory_size);
 
 /**
  * Play one step.

@@ -7,8 +7,8 @@
 #include "block_steps.h"
 
 /** {@inheritdoc} */
-struct block_player create_block_player(const char *subject, struct allocator functions, const unsigned char *memory) {
-  struct block_player player = {.subject = subject, .functions = functions, .memory = memory};
+struct block_player create_block_player(const char *subject, struct allocator functions, const unsigned char *memory, size_t memory_size) {
+  struct block_player player = {.subject = subject, .functions = functions, .memory = memory, .memory_size = memory_size};
   return player;
 }
 
@@ -30,7 +30,9 @@ static int is_right_place(const struct block_player *player, const unsigned char
     return 0;
   }
   if (place == ELSEWHERE) {
-    return 1;
+    // The two may have nothing to do with each other, so their numbers are compared.
+    uintptr_t distance = (uintptr_t)bytes - (uintptr_t)player->memory;
+    return distance >= player->memory_size;
   }
   return bytes == player->memory + place;
 }
