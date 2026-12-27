@@ -18,7 +18,7 @@
  * @return int
  *   1 when it is there and has all three functions; otherwise 0.
  */
-int allocator_is_complete(const struct allocator *allocator);
+int allocator_internal_is_complete(const struct allocator *allocator);
 
 /**
  * Give an allocator that can't be used, for a call with NULL in place of one.
@@ -26,7 +26,7 @@ int allocator_is_complete(const struct allocator *allocator);
  * @return struct allocator
  *   The allocator, without a function.
  */
-struct allocator allocator_without_functions(void);
+struct allocator allocator_internal_without_functions(void);
 
 /**
  * Give the source of an allocator that stands before another one.
@@ -40,6 +40,6 @@ struct allocator allocator_without_functions(void);
  *   The source; NULL when it can't stand behind that one, or when it lacks a function, as
  *   the one of a build without malloc() does.
  */
-const struct allocator *allocator_source_or_default(const struct allocator *source, const struct allocator *front);
+const struct allocator *allocator_internal_source_or_default(const struct allocator *source, const struct allocator *front);
 
 #endif // COMPLETE_ALLOCATOR_H

@@ -2,6 +2,10 @@
  * @file allocator_type.h
  * @brief The types that several headers share, and the rules that all of them keep.
  *
+ * An allocator is three functions and what they get. Most allocators of this library stand in front
+ * of another one, their source: they count, check or refuse a request, and hand it on. So a program
+ * can put them in front of each other, and malloc() stands at the end.
+ *
  * Each header that needs this one includes it. A program doesn't include it itself, but
  * for allocator_set() it includes allocator.h: the counter, the arena, the pool, the
  * strict and the stress allocator leave that to the program, because for gcc's analyzer
@@ -91,6 +95,6 @@ enum allocator_job_result {
  * memory, frees all of it, and compares its result with the right one. It does the
  * same in each call.
  */
-typedef enum allocator_job_result (*allocator_job)(void *context);
+typedef enum allocator_job_result (*allocator_job_function)(void *context);
 
 #endif // ALLOCATOR_TYPE_H

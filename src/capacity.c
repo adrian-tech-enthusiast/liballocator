@@ -12,7 +12,7 @@
 #define FIRST_CAPACITY 16
 
 /** {@inheritdoc} */
-size_t allocator_next_capacity(size_t capacity) {
+size_t allocator_internal_next_capacity(size_t capacity) {
   if (capacity == 0) {
     return FIRST_CAPACITY;
   }

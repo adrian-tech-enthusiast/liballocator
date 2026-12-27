@@ -1,7 +1,7 @@
 /**
  * @file number_list.h
  * @brief A list of numbers for the library only, in memory from a source that the caller
- * names.
+ *   names.
  */
 
 #ifndef NUMBER_LIST_H
@@ -43,7 +43,7 @@ struct allocator_number_list {
  * @param struct allocator_number_list *list
  *   The list.
  */
-void allocator_number_list_start(struct allocator_number_list *list);
+void allocator_internal_number_list_start(struct allocator_number_list *list);
 
 /**
  * Put a number at the end of a list.
@@ -58,7 +58,7 @@ void allocator_number_list_start(struct allocator_number_list *list);
  * @return int
  *   0 when it is there; 1 when there is no memory, and then the list is as it was.
  */
-int allocator_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source);
+int allocator_internal_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source);
 
 /**
  * Put a number into a list that goes from the smallest to the largest, unless it is
@@ -74,7 +74,7 @@ int allocator_number_list_add(struct allocator_number_list *list, size_t number,
  * @return int
  *   0 when it is there; 1 when there is no memory, and then the list is as it was.
  */
-int allocator_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source);
+int allocator_internal_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source);
 
 /**
  * Add up the numbers of a list.
@@ -85,7 +85,7 @@ int allocator_number_list_insert(struct allocator_number_list *list, size_t numb
  * @return size_t
  *   The sum; 0 for a list without a number.
  */
-size_t allocator_number_list_sum(const struct allocator_number_list *list);
+size_t allocator_internal_number_list_sum(const struct allocator_number_list *list);
 
 /**
  * Give the memory of a list back. It is without a number then.
@@ -95,6 +95,6 @@ size_t allocator_number_list_sum(const struct allocator_number_list *list);
  * @param const struct allocator *source
  *   Where its memory came from.
  */
-void allocator_number_list_free(struct allocator_number_list *list, const struct allocator *source);
+void allocator_internal_number_list_free(struct allocator_number_list *list, const struct allocator *source);
 
 #endif // NUMBER_LIST_H

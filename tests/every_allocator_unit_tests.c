@@ -85,7 +85,7 @@ static int test_allocator(const struct allocator *allocator, const char *name) {
  */
 static int check_free_arena(struct allocator_arena *arena, const char *name) {
   struct allocator functions = allocator_arena_functions(arena);
-  void *largest = functions.allocate(ARENA_SIZE - 16, functions.context);
+  const void *largest = functions.allocate(ARENA_SIZE - 16, functions.context);
   return unit_test_report(name, largest != NULL, "one block fills the arena at the end");
 }
 

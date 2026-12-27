@@ -88,6 +88,6 @@ static const struct allocator default_allocator = {allocate_with_malloc, resize_
 #endif // ALLOCATOR_WITHOUT_MALLOC
 
 /** {@inheritdoc} */
-const struct allocator *allocator_default(void) {
+const struct allocator *allocator_internal_default(void) {
   return &default_allocator;
 }

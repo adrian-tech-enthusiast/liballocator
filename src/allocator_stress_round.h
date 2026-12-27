@@ -1,0 +1,29 @@
+/**
+ * @file allocator_stress_round.h
+ * @brief One round of a stress run, for the library only.
+ */
+
+#ifndef ALLOCATOR_STRESS_ROUND_H
+#define ALLOCATOR_STRESS_ROUND_H
+
+#include "../include/allocator_stress.h"
+
+/**
+ * Run a job once, while something fails. What happened stands in the fields of the
+ * stress allocator then.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ * @param const struct allocator_round *round
+ *   What fails.
+ * @param allocator_job_function job
+ *   The job.
+ * @param void *context
+ *   Handed to it as it is.
+ *
+ * @return enum allocator_job_result
+ *   What the job says about itself.
+ */
+enum allocator_job_result allocator_internal_stress_play(struct allocator_stress *stress, const struct allocator_round *round, allocator_job_function job, void *context);
+
+#endif // ALLOCATOR_STRESS_ROUND_H

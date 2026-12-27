@@ -644,7 +644,7 @@ static int check_unknown_address(struct allocator_counter *counter) {
   if (block == NULL) {
     return unit_test_report("an address that is no block", 0, "there is a block beside it");
   }
-  void *resized = use_unknown_address(&functions);
+  const void *resized = use_unknown_address(&functions);
   size_t bytes = allocator_counter_bytes(counter);
   functions.release(block, functions.context);
   size_t last_bytes = allocator_counter_bytes(counter);
@@ -767,7 +767,7 @@ static int test_old_address(int is_giving_back, size_t other_bytes, const char *
   measured->busy.asked_count = 1;
   measured->busy.asked_size = 30;
   measured->busy.is_giving_back = is_giving_back;
-  void *resized = measured->functions.resize(block, 70, measured->functions.context);
+  const void *resized = measured->functions.resize(block, 70, measured->functions.context);
   size_t bytes = allocator_counter_bytes(&measured->counter);
   int failure_count = unit_test_report("an old address: another thread gets it", measured->busy.last_address == old_address, name);
   failure_count += unit_test_report("an old address: the sizes aren't mixed up", resized != NULL && bytes == 70 + other_bytes, name);
@@ -823,7 +823,7 @@ static int check_full_table(struct busy_counter *measured, void *block) {
   measured->busy.asked_count = BUSY_BLOCK_COUNT;
   measured->busy.asked_size = 1;
   measured->busy.is_refusing = 1;
-  void *resized = measured->functions.resize(block, 20, measured->functions.context);
+  const void *resized = measured->functions.resize(block, 20, measured->functions.context);
   size_t bytes = allocator_counter_bytes(&measured->counter);
   size_t other_count = free_busy_blocks(&measured->busy);
   int is_full = other_count > 0 && other_count < BUSY_BLOCK_COUNT;

@@ -452,7 +452,7 @@ struct allocator allocator_stress_functions(struct allocator_stress *stress);
  *
  * @param struct allocator_stress *stress
  *   The stress allocator, which was started, and from which the job gets its memory.
- * @param allocator_job job
+ * @param allocator_job_function job
  *   The job.
  * @param void *context
  *   Handed to it as it is.
@@ -464,7 +464,7 @@ struct allocator allocator_stress_functions(struct allocator_stress *stress);
  * @return struct allocator_stress_report
  *   What it has shown. ALLOCATOR_STRESS_NO_PROBLEM in `problem`: nothing is wrong.
  */
-struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job job, void *context, size_t most_rounds);
+struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job_function job, void *context, size_t most_rounds);
 
 /**
  * Run a job in one round alone, such as the one of a report. A debugger can stop at
@@ -472,7 +472,7 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
  *
  * @param struct allocator_stress *stress
  *   The stress allocator, which was started, and from which the job gets its memory.
- * @param allocator_job job
+ * @param allocator_job_function job
  *   The job.
  * @param void *context
  *   Handed to it as it is.
@@ -483,6 +483,6 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
  *   What it has shown. Its counts are those of this round. A request that the round
  *   names and that never comes is no problem here, and `request_number` is 0 then.
  */
-struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, allocator_job job, void *context, const struct allocator_round *round);
+struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, allocator_job_function job, void *context, const struct allocator_round *round);
 
 #endif // ALLOCATOR_STRESS_H

@@ -22,6 +22,6 @@
  * @return size_t
  *   The number of bytes, less than ALLOCATOR_ALIGNMENT.
  */
-size_t allocator_skipped_size(const void *memory);
+size_t allocator_internal_skipped_size(const void *memory);
 
 #endif // ALIGNMENT_H

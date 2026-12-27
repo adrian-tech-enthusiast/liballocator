@@ -93,9 +93,9 @@ struct right_job {
   /**
    * The job.
    *
-   * @var allocator_job job.
+   * @var allocator_job_function job.
    */
-  allocator_job job;
+  allocator_job_function job;
 
   /**
    * The most rounds of a kind.
@@ -199,9 +199,9 @@ struct wrong_job {
   /**
    * The job.
    *
-   * @var allocator_job job.
+   * @var allocator_job_function job.
    */
-  allocator_job job;
+  allocator_job_function job;
 
   /**
    * The problem.
@@ -734,7 +734,7 @@ static int test_more_later(void) {
   int start_failures = start_plain_setup(&setup);
   allocator_stress_set_seed(&setup.stress, SEED);
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, ask_more_later, &setup.context, MOST_ROUNDS);
-  int is_right = report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && report.round.kind == ALLOCATOR_ROUND_NONE && report.round.is_strict == 1;
+  int is_right = report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && report.round.kind == ALLOCATOR_ROUND_NONE && report.round.is_strict != 0;
   return unit_test_report("a job that asks for more later", start_failures == 0 && is_right, "the other peak is told");
 }
 
@@ -777,7 +777,7 @@ static int test_small_source(void) {
   prepare_job(&setup.context, &setup.stress);
   setup.context.wanted_size = 5000;
   report = allocator_stress_run(&setup.stress, use_second_way, &setup.context, MOST_ROUNDS);
-  is_right = report.problem == ALLOCATOR_STRESS_NOT_RUN && report.round.is_strict == 1 && report.request_number == 1;
+  is_right = report.problem == ALLOCATOR_STRESS_NOT_RUN && report.round.is_strict != 0 && report.request_number == 1;
   failure_count += unit_test_report("a request that the source never grants", is_right, "there is no room for the guards of the strict allocator");
   return failure_count;
 }
@@ -901,9 +901,9 @@ struct refused_run {
   /**
    * The job, or NULL.
    *
-   * @var allocator_job job.
+   * @var allocator_job_function job.
    */
-  allocator_job job;
+  allocator_job_function job;
 
   /**
    * The most rounds of a kind.
@@ -1205,7 +1205,7 @@ static int test_unknown_block(void) {
   }
   struct allocator functions = allocator_stress_functions(&stress);
   int number = 0;
-  void *resized = functions.resize(&number, 100, functions.context);
+  const void *resized = functions.resize(&number, 100, functions.context);
   functions.release(&number, functions.context);
   size_t mistake_count = allocator_strict_finish(&strict);
   return unit_test_report("an address that is no block", resized == NULL && mistake_count == 2, "outside of a run, the source gets it");

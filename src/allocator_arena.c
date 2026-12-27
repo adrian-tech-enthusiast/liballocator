@@ -1,7 +1,7 @@
 /**
  * @file allocator_arena.c
  * @brief Blocks of any size in one array of the program, each in the first place where it
- * fits.
+ *   fits.
  */
 
 #include <stdint.h>
@@ -322,7 +322,7 @@ int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t si
   }
 
   // One piece needs room for its fields, and for a block of the smallest size.
-  size_t skipped_size = allocator_skipped_size(memory);
+  size_t skipped_size = allocator_internal_skipped_size(memory);
   if (size < skipped_size + ARENA_BLOCK_START + ARENA_BLOCK_START) {
     return 1;
   }
@@ -337,7 +337,7 @@ int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t si
 /** {@inheritdoc} */
 struct allocator allocator_arena_functions(struct allocator_arena *arena) {
   if (arena == NULL) {
-    return allocator_without_functions();
+    return allocator_internal_without_functions();
   }
   struct allocator functions = {allocate_in_arena, resize_in_arena, free_in_arena, arena};
   return functions;

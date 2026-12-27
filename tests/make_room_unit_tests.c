@@ -220,11 +220,11 @@ static int test_refusals(const struct allocator_counter *counter) {
   for (size_t i = 0; i < sizeof(refused_arrays) / sizeof(refused_arrays[0]); i++) {
     const struct refused_array *test = &refused_arrays[i];
     size_t capacity = test->capacity;
-    void *block = (test->has_block == 1) ? &number : NULL;
-    void *answer = allocator_make_room(block, test->count, &capacity, test->size);
+    void *block = (test->has_block != 0) ? &number : NULL;
+    const void *answer = allocator_make_room(block, test->count, &capacity, test->size);
     failure_count += unit_test_report("allocator_make_room() refuses", answer == NULL && capacity == test->capacity, test->name);
   }
-  void *answer = allocator_make_room(&number, 0, NULL, 4);
+  const void *answer = allocator_make_room(&number, 0, NULL, 4);
   size_t call_count = allocator_counter_calls(counter) - calls_before;
   failure_count += unit_test_report("allocator_make_room() refuses", answer == NULL, "no place for the capacity");
   failure_count += unit_test_report("allocator_make_room() refuses", call_count == 0, "nobody is asked for memory");

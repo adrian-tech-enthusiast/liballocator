@@ -521,7 +521,7 @@ static int test_late_larger(void) {
   functions.release(block, &pool);
   const struct allocator *plain = plain_allocator();
   int status = allocator_pool_set_larger(&pool, plain);
-  void *large_block = functions.allocate(17, &pool);
+  const void *large_block = functions.allocate(17, &pool);
   return unit_test_report("allocator_pool_set_larger()", status == 1 && large_block == NULL, "after the first block, it is refused");
 }
 
@@ -668,7 +668,7 @@ static int test_two_pools(const struct pool_order *order) {
 }
 
 /**
- * Keep the kind of the last mistake: an allocator_report.
+ * Keep the kind of the last mistake: an allocator_report_function.
  *
  * @param const struct allocator_finding *finding
  *   What the strict allocator found.

@@ -474,7 +474,7 @@ static int resize_own_array(const struct allocator *functions, const void **wron
  */
 static int leave_block(const struct allocator *functions, const void **wrong_block) {
   void *first_block = functions->allocate(10, functions->context);
-  void *second_block = functions->allocate(20, functions->context);
+  const void *second_block = functions->allocate(20, functions->context);
   void *third_block = functions->allocate(30, functions->context);
   if (first_block == NULL || second_block == NULL || third_block == NULL) {
     return 0;
@@ -501,7 +501,7 @@ static int leave_resized_block(const struct allocator *functions, const void **w
   if (block == NULL) {
     return 0;
   }
-  void *new_block = functions->resize(block, 25, functions->context);
+  const void *new_block = functions->resize(block, 25, functions->context);
   *wrong_block = new_block;
   return new_block != NULL;
 }
@@ -591,7 +591,7 @@ static int test_kindly(const struct mistake_case *test) {
   struct allocator functions = start_kind_allocator();
   const void *wrong_block = NULL;
   int is_right = test->run(&functions, &wrong_block);
-  return unit_test_report("a kind allocator hides it", is_right == 1, test->name);
+  return unit_test_report("a kind allocator hides it", is_right != 0, test->name);
 }
 
 /**
@@ -641,7 +641,7 @@ static int test_right_program(void) {
   int is_kindly_right = do_it_right(&kind_functions, &wrong_block);
   int is_strictly_right = do_it_right(&functions, &wrong_block);
   size_t mistake_count = allocator_strict_finish(&strict);
-  int is_right = is_kindly_right == 1 && is_strictly_right == 1;
+  int is_right = is_kindly_right != 0 && is_strictly_right != 0;
   return unit_test_report("a right program", is_right && mistake_count == 0, "it is right with both allocators");
 }
 
