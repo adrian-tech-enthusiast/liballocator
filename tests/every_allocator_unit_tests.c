@@ -38,15 +38,17 @@
  *
  * @param uint64_t seed
  *   Their seed.
+ * @param const char *allocator_name
+ *   What to call the allocator.
  *
  * @return int
  *   0 when no byte was lost; otherwise 1.
  */
-static int test_random_calls(uint64_t seed) {
+static int test_random_calls(uint64_t seed, const char *allocator_name) {
   char name[80];
   size_t wrong_count = run_random_calls(seed, 5000, 3000);
-  int length = snprintf(name, sizeof(name), "5000 random steps with seed %d lose no byte", (int)seed);
-  return unit_test_report("all three functions", wrong_count == 0, (length > 0) ? name : "5000 random steps");
+  (void)snprintf(name, sizeof(name), "5000 random steps with seed %d lose no byte", (int)seed);  // Every int fits.
+  return unit_test_report(allocator_name, wrong_count == 0, name);
 }
 
 /**
@@ -63,10 +65,10 @@ static int test_random_calls(uint64_t seed) {
 static int test_allocator(const struct allocator *allocator, const char *name) {
   printf("The next tests run on %s.\n", name);
   choose_allocator(allocator);
-  int status = run_allocator_unit_tests();
+  int status = run_allocator_unit_tests(name);
   int failure_count = (status == EXIT_SUCCESS) ? 0 : 1;
   for (uint64_t seed = 1; seed <= SEED_COUNT; seed++) {
-    failure_count += test_random_calls(seed);
+    failure_count += test_random_calls(seed, name);
   }
   choose_allocator(NULL);
   return failure_count;
@@ -261,6 +263,7 @@ int run_every_allocator_unit_tests(void) {
   failure_count += test_stress();
   unsigned char *memory = allocator_allocate(ARENA_SIZE, 1);
   if (memory == NULL) {
+    // The group fails anyway.
     (void)unit_test_report("an array for the arenas and the pools", 0, "it is there");
     return EXIT_FAILURE;
   }

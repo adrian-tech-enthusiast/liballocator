@@ -16,9 +16,9 @@
  *   EXIT_SUCCESS when there is a block; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  struct allocator_counter counter;
+  struct allocator_counter *counter = allocator_counter_of_program();
   int null_status = allocator_counter_install(NULL);
-  int first_status = allocator_counter_install(&counter);
+  int first_status = allocator_counter_install(counter);
   printf("allocator_counter_install() gives %d for NULL, and then %d.\n", null_status, first_status);
   if (first_status != 0) {
     return EXIT_FAILURE;
@@ -31,11 +31,16 @@ int main(void) {
   // The choice is closed, and the counter goes on.
   struct allocator_counter late_counter;
   int late_status = allocator_counter_install(&late_counter);
-  int second_status = allocator_counter_install(&counter);
-  size_t block_count = allocator_counter_blocks(&counter);
+  int second_status = allocator_counter_install(counter);
+  size_t block_count = allocator_counter_blocks(counter);
   printf("Later it gives %d and %d, and the counter has %zu block.\n", late_status, second_status, block_count);
+
+  // Another part of the program finds the same counter.
+  const struct allocator_counter *found_counter = allocator_counter_of_program();
+  size_t found_count = allocator_counter_blocks_of_context(found_counter);
+  printf("The counter of the program is %s one, and has %zu block.\n", (found_counter == counter) ? "the same" : "another", found_count);
   allocator_free(block);
-  block_count = allocator_counter_blocks(&counter);
+  block_count = allocator_counter_blocks(counter);
   printf("At the end it has %zu.\n", block_count);
   return EXIT_SUCCESS;
 }

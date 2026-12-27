@@ -14,6 +14,11 @@
 #include "complete_allocator.h"
 
 /**
+ * The counter of the program, which every file of it finds with allocator_counter_of_program().
+ */
+static struct allocator_counter program_counter;
+
+/**
  * Count a call that asks for memory.
  *
  * @param struct allocator_counter *counter
@@ -191,6 +196,11 @@ int allocator_counter_install(struct allocator_counter *counter) {
 }
 
 /** {@inheritdoc} */
+struct allocator_counter *allocator_counter_of_program(void) {
+  return &program_counter;
+}
+
+/** {@inheritdoc} */
 int allocator_counter_start_measuring(struct allocator_counter *counter, const struct allocator *source) {
   int status = allocator_counter_start(counter, source);
   if (status == 0) {
@@ -214,6 +224,11 @@ size_t allocator_counter_blocks(const struct allocator_counter *counter) {
     return SIZE_MAX;
   }
   return atomic_load(&counter->block_count);
+}
+
+/** {@inheritdoc} */
+size_t allocator_counter_blocks_of_context(const void *context) {
+  return allocator_counter_blocks(context);
 }
 
 /** {@inheritdoc} */
