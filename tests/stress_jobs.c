@@ -178,12 +178,9 @@ enum allocator_job_result resize_one_block(void *context) {
     }
     block = new_block;
   }
-  int is_right = strcmp(block, "123") == 0;
+  int difference = strcmp(block, "123");
   give_back(job, block);
-  if (is_right == 0) {
-    return ALLOCATOR_JOB_WRONG;
-  }
-  return ALLOCATOR_JOB_DONE;
+  return (difference == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
 }
 
 /** {@inheritdoc} */
@@ -235,21 +232,17 @@ enum allocator_job_result lose_block_after_two(void *context) {
   struct job_context *job = context;
   start_job(job);
   void *blocks[4];
+  size_t missing_count = 0;
   for (size_t i = 0; i < 4; i++) {
     blocks[i] = ask(job, 10 + i);
+    missing_count += (blocks[i] == NULL) ? 1 : 0;
   }
   int is_lost = blocks[1] == NULL && blocks[2] == NULL && blocks[3] != NULL;
-  int is_done = blocks[0] != NULL && blocks[1] != NULL && blocks[2] != NULL;
-  if (is_lost == 0) {
-    give_back(job, blocks[0]);
-  }
-  for (size_t i = 1; i < 4; i++) {
+  size_t first_freed = (is_lost != 0) ? 1 : 0;
+  for (size_t i = first_freed; i < 4; i++) {
     give_back(job, blocks[i]);
   }
-  if (is_done == 1 && blocks[3] != NULL) {
-    return ALLOCATOR_JOB_DONE;
-  }
-  return ALLOCATOR_JOB_FAILED;
+  return (missing_count == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_FAILED;
 }
 
 /** {@inheritdoc} */
@@ -261,11 +254,8 @@ enum allocator_job_result fail_at_rare_choice(void *context) {
   if (start > 0) {
     start++;
   }
-  int is_rare = strcmp(&job->log[start], "x.x.x") == 0;
-  if (is_rare == 1) {
-    return ALLOCATOR_JOB_WRONG;
-  }
-  return result;
+  int difference = strcmp(&job->log[start], "x.x.x");
+  return (difference == 0) ? ALLOCATOR_JOB_WRONG : result;
 }
 
 /** {@inheritdoc} */
@@ -373,12 +363,11 @@ enum allocator_job_result hide_failure(void *context) {
   void *block = ask(job, 40);
   void *second_block = ask(job, 400);
   enum allocator_job_result result = ALLOCATOR_JOB_DONE;
+  if (second_block == NULL) {
+    result = ALLOCATOR_JOB_WRONG;
+  }
   if (block == NULL) {
     result = ALLOCATOR_JOB_FAILED;
-  } else if (second_block == NULL) {
-    result = ALLOCATOR_JOB_WRONG;
-  } else {
-    // Both are there.
   }
   give_back(job, block);
   give_back(job, second_block);
@@ -387,13 +376,13 @@ enum allocator_job_result hide_failure(void *context) {
 
 /** {@inheritdoc} */
 enum allocator_job_result fail_without_reason(void *context) {
-  use_two_blocks(context);
+  (void)use_two_blocks(context);  // The job hides how it went.
   return ALLOCATOR_JOB_FAILED;
 }
 
 /** {@inheritdoc} */
 enum allocator_job_result give_unknown_result(void *context) {
-  use_two_blocks(context);
+  (void)use_two_blocks(context);  // The job hides how it went.
   return (enum allocator_job_result)3;
 }
 
