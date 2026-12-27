@@ -217,9 +217,36 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
 }
 
 /**
+ * Tell whether a pool stands in a row of pools: the first allocator, the larger one of
+ * that, and so on.
+ *
+ * The row always has an end. A circle would need a pool that hands its requests back to
+ * an earlier one, and allocator_pool_set_larger() refuses that.
+ *
+ * @param const struct allocator_pool *pool
+ *   The pool.
+ * @param const struct allocator *first
+ *   The first allocator of the row. An allocator that is no pool ends it.
+ *
+ * @return int
+ *   1 when it does; otherwise 0.
+ */
+static int pool_stands_in_row(const struct allocator_pool *pool, const struct allocator *first) {
+  const struct allocator *next = first;
+  while (next->allocate == allocate_in_pool) {
+    const struct allocator_pool *next_pool = next->context;
+    if (next_pool == pool) {
+      return 1;
+    }
+    next = &next_pool->larger;
+  }
+  return 0;
+}
+
+/**
  * Tell whether a pool can hand its larger requests to an allocator from now on.
  *
- * @param struct allocator_pool *pool
+ * @param const struct allocator_pool *pool
  *   The pool, or NULL.
  * @param const struct allocator *larger
  *   The allocator, or NULL.
@@ -227,12 +254,11 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
  * @return int
  *   1 when it can; otherwise 0.
  */
-static int pool_larger_is_allowed(struct allocator_pool *pool, const struct allocator *larger) {
+static int pool_larger_is_allowed(const struct allocator_pool *pool, const struct allocator *larger) {
   if (pool == NULL || pool->larger.allocate != NULL || pool->given_count > 0) {
     return 0;
   }
-  struct allocator own_functions = allocator_pool_functions(pool);
-  return allocator_can_stand_behind(larger, &own_functions);
+  return allocator_is_complete(larger) && !pool_stands_in_row(pool, larger);
 }
 
 /** {@inheritdoc} */

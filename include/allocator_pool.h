@@ -4,7 +4,7 @@
  *
  * It is for a program that has to know how long each call takes at most, and for
  * a device without malloc(). A block is given and freed in the same few steps,
- * however many there are: no function here has a loop.
+ * however many there are, without a loop.
  *
  * - **Several sizes** take several pools, one behind the other, from the smallest
  *   blocks to the largest. A request goes to the first one whose blocks are large
@@ -98,6 +98,8 @@ struct allocator_pool {
  * Start a pool, with all of its blocks free. A request above the size of its blocks
  * fails, unless allocator_pool_set_larger() names an allocator for it.
  *
+ * Start it again only when none of its blocks is in use: it gives each one anew.
+ *
  * @param struct allocator_pool *pool
  *   The pool.
  * @param void *memory
@@ -121,14 +123,18 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
  * next pool, or any other one. It is set once, before the pool gives its first block,
  * because a block has to go back to the allocator that gave it.
  *
+ * It sees a row of pools to its end, but not through another allocator between two of
+ * them. So start the last allocator of a row first.
+ *
  * @param struct allocator_pool *pool
  *   The pool, which was started.
  * @param const struct allocator *larger
  *   The allocator, which is copied.
  *
  * @return int
- *   0 when it is set. 1 when it is NULL, lacks a function or is the pool itself, when
- *   another one is set, or when the pool has given a block.
+ *   0 when it is set. 1 when it is NULL or lacks a function, when it is the pool itself
+ *   or a pool whose larger requests come back to this one, when another one is set, or
+ *   when the pool has given a block.
  */
 int allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger);
 

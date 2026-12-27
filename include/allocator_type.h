@@ -2,9 +2,10 @@
  * @file allocator_type.h
  * @brief The types that several headers share, and the rules that all of them keep.
  *
- * The other headers include this one, and a program needs none of its own. The
- * counter and the arena leave allocator.h to the program, because for gcc's
- * analyzer another header takes its place.
+ * Each header that needs this one includes it. A program doesn't include it itself, but
+ * for allocator_set() it includes allocator.h: the counter, the arena, the pool, the
+ * strict and the stress allocator leave that to the program, because for gcc's analyzer
+ * another header takes its place.
  *
  * Whatever allocator of this library a program takes, it gets the same answers:
  *

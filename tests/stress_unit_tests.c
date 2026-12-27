@@ -771,6 +771,8 @@ static int test_small_source(void) {
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, use_second_way, &setup.context, MOST_ROUNDS);
   int is_right = report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.request_count == 2 && report.round_count == 218;
   int failure_count = unit_test_report("a request that the source never grants", is_right, "the job takes its second way in each round");
+  size_t done_count = count_second_ways(setup.context.log);
+  failure_count += unit_test_report("a request that the source never grants", report.done_count == done_count, "the report counts each round that did its work, the first one too");
 
   prepare_job(&setup.context, &setup.stress);
   setup.context.wanted_size = 5000;

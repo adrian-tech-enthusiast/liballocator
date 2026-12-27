@@ -15,7 +15,10 @@
  *   as they were.
  * - **Each block has a guard on both sides,** which nobody may change.
  *
- * What it finds, it tells a function of the program. The library prints nothing.
+ * What it finds, it tells a function of the program. The library prints nothing. A
+ * wrong call does nothing else: a block that was freed already, or that it doesn't know,
+ * isn't freed, and another size for it gives NULL.
+ *
  * Reading an old, a freed or an unset value can't be told: the value is wrong, and
  * the test has to notice.
  *
@@ -210,11 +213,16 @@ struct allocator_strict {
  * Start a strict allocator, without a block and without a mistake. It counts what it
  * finds, and allocator_strict_set_report() lets it also tell.
  *
+ * Start it once. After a second start it knows none of its blocks any more: the memory of
+ * its table is lost, and each block from before is an unknown one.
+ *
  * @param struct allocator_strict *strict
  *   The strict allocator.
  * @param const struct allocator *source
- *   Where the blocks come from, which is copied. NULL stands for malloc(). The strict
- *   allocator's own functions are refused: it would ask itself without end.
+ *   Where the blocks come from, which is copied and was started before. NULL stands for
+ *   malloc(). The strict allocator's own functions are refused: it would ask itself
+ *   without end. So would two allocators that get each other's functions, and that isn't
+ *   noticed.
  * @param size_t kept_size
  *   How many bytes of freed blocks are kept back at most, with their guards. The
  *   more there are, the later a write into a freed block is still found. With 0, a
@@ -272,7 +280,8 @@ size_t allocator_strict_check(struct allocator_strict *strict);
  * Look at every block for the last time, tell which ones the program never freed,
  * and give those that are kept back to the source. A block that was never freed
  * stays usable, and can still be freed. It is told and counted once, also when this
- * function is called after each group of tests.
+ * function is called after each group of tests. When it got another size since the last
+ * call, it is told again, because each new size is a new block.
  *
  * No other thread may use the strict allocator during the call. The findings come
  * in any order.

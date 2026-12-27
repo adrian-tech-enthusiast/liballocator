@@ -711,6 +711,53 @@ static int test_second_end(void) {
 }
 
 /**
+ * End, give the block that is left another size, and end again: the new size is a new block.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_end_after_new_size(void) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
+  void *block = setup.functions.allocate(10, setup.functions.context);
+  if (block == NULL) {
+    return failure_count + unit_test_report("an end after a new size", 0, "there is a block");
+  }
+  size_t first_count = allocator_strict_finish(&setup.strict);
+  void *larger_block = setup.functions.resize(block, 20, setup.functions.context);
+  if (larger_block == NULL) {
+    return failure_count + unit_test_report("an end after a new size", 0, "the block gets larger");
+  }
+  size_t second_count = allocator_strict_finish(&setup.strict);
+  int is_right = first_count == 1 && second_count == 2 && setup.last_request_number == 2;
+  failure_count += unit_test_report("an end after a new size", is_right, "the block is told again, with the number of its new size");
+  setup.functions.release(larger_block, setup.functions.context);
+  return failure_count + finish_setup(&setup, 2, "an end after a new size");
+}
+
+/**
+ * Ask for another size of a block that was freed, and of an array that is no block.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_new_size_of_no_block(void) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
+  void *block = setup.functions.allocate(10, setup.functions.context);
+  if (block == NULL) {
+    return failure_count + unit_test_report("another size", 0, "there is a block");
+  }
+  setup.functions.release(block, setup.functions.context);
+  void *after_free = setup.functions.resize(block, 5, setup.functions.context);
+  failure_count += unit_test_report("another size", after_free == NULL, "a block that was freed gives NULL");
+  int number = 0;
+  void *unknown = setup.functions.resize(&number, 5, setup.functions.context);
+  failure_count += unit_test_report("another size", unknown == NULL, "an address that is no block gives NULL");
+  return failure_count + finish_setup(&setup, 2, "another size of no block");
+}
+
+/**
  * Make a mistake without a function that is told.
  *
  * @return int
@@ -759,6 +806,8 @@ int run_strict_unit_tests(void) {
   failure_count += test_same_address();
   failure_count += test_damaged_block_left();
   failure_count += test_second_end();
+  failure_count += test_end_after_new_size();
+  failure_count += test_new_size_of_no_block();
   failure_count += test_without_report();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

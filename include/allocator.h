@@ -109,14 +109,15 @@ void *allocator_resize(void *block, size_t count, size_t size);
  *   The number of items in it.
  * @param size_t *capacity
  *   How many items it has room for: 0 while there is no array. It changes only when the
- *   array gets larger.
+ *   array gets larger. NULL is refused.
  * @param size_t size
  *   The size of one item. 0 is refused.
  *
  * @return void*
  *   The array with room for one more item, at its old or at a new address. NULL when
  *   there is no memory, when there are more items than room, or when only one of the
- *   array and its capacity is there: both are then as they were.
+ *   array and its capacity is there: both are then as they were, and the array still has
+ *   to be freed. So keep its old address until the call has given a new one.
  */
 void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t size);
 

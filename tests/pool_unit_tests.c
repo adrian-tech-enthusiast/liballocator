@@ -414,6 +414,96 @@ static int test_set_larger(void) {
 }
 
 /**
+ * Three pools, for blocks of 16, 32 and 64 bytes.
+ */
+struct three_pools {
+
+  /**
+   * Their arrays: a block of 64 bytes fits, wherever they start.
+   *
+   * @var unsigned char memory[3][80].
+   */
+  unsigned char memory[3][80];
+
+  /**
+   * The pools.
+   *
+   * @var struct allocator_pool pools[3].
+   */
+  struct allocator_pool pools[3];
+
+  /**
+   * The functions of each one.
+   *
+   * @var struct allocator functions[3].
+   */
+  struct allocator functions[3];
+};
+
+/**
+ * Start three pools, none of which has a larger allocator.
+ *
+ * @param struct three_pools *three
+ *   Gets the pools.
+ *
+ * @return int
+ *   0 when they started; otherwise the number of calls that failed.
+ */
+static int start_three_pools(struct three_pools *three) {
+  static const size_t block_sizes[3] = {16, 32, 64};
+  int failure_count = 0;
+  for (size_t i = 0; i < 3; i++) {
+    failure_count += allocator_pool_start(&three->pools[i], three->memory[i], sizeof(three->memory[i]), block_sizes[i]);
+    three->functions[i] = allocator_pool_functions(&three->pools[i]);
+  }
+  return failure_count;
+}
+
+/**
+ * Put two pools behind each other. A request that is too large for both would go round
+ * without end.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_circle_of_two(void) {
+  struct three_pools three;
+  int failure_count = start_three_pools(&three);
+  failure_count += allocator_pool_set_larger(&three.pools[0], &three.functions[1]);
+  int status = allocator_pool_set_larger(&three.pools[1], &three.functions[0]);
+  return unit_test_report("allocator_pool_set_larger()", failure_count == 0 && status == 1, "two pools can't stand behind each other");
+}
+
+/**
+ * Put three pools in a row, and try to close it to a circle.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_circle_of_three(void) {
+  struct three_pools three;
+  int row_failures = start_three_pools(&three);
+  row_failures += allocator_pool_set_larger(&three.pools[0], &three.functions[1]);
+  row_failures += allocator_pool_set_larger(&three.pools[1], &three.functions[2]);
+  int failure_count = unit_test_report("allocator_pool_set_larger()", row_failures == 0, "three pools can stand in a row");
+  int status = allocator_pool_set_larger(&three.pools[2], &three.functions[0]);
+  failure_count += unit_test_report("allocator_pool_set_larger()", status == 1, "the last of three can't go back to the first");
+  if (failure_count > 0) {
+    return failure_count;
+  }
+
+  // The refusal leaves the last pool open for malloc().
+  const struct allocator *plain = plain_allocator();
+  status = allocator_pool_set_larger(&three.pools[2], plain);
+  void *block = three.functions[0].allocate(1000, &three.pools[0]);
+  failure_count = unit_test_report("allocator_pool_set_larger()", status == 0 && block != NULL, "a large request goes through the whole row");
+  if (block != NULL) {
+    three.functions[0].release(block, &three.pools[0]);
+  }
+  return failure_count;
+}
+
+/**
  * Give a pool a larger allocator after its first block.
  *
  * @return int
@@ -660,6 +750,8 @@ int run_pool_unit_tests(void) {
   }
   int failure_count = test_start();
   failure_count += test_set_larger();
+  failure_count += test_circle_of_two();
+  failure_count += test_circle_of_three();
   failure_count += test_late_larger();
   failure_count += test_scripts();
   failure_count += test_two_pools(&pool_orders[0]);

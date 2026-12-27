@@ -530,6 +530,40 @@ void allocator_counter_fail_none(struct allocator_counter *counter) {
 }
 
 /**
+ * What each round of allocator_counter_fail_each() needs.
+ */
+struct counter_run {
+
+  /**
+   * The counter.
+   *
+   * @var struct allocator_counter *counter.
+   */
+  struct allocator_counter *counter;
+
+  /**
+   * The job.
+   *
+   * @var allocator_job job.
+   */
+  allocator_job job;
+
+  /**
+   * What the job gets.
+   *
+   * @var void *context.
+   */
+  void *context;
+
+  /**
+   * How many blocks were in use before the first round.
+   *
+   * @var size_t first_block_count.
+   */
+  size_t first_block_count;
+};
+
+/**
  * What one round of allocator_counter_fail_each() has shown.
  */
 struct counter_round {
@@ -550,31 +584,44 @@ struct counter_round {
 };
 
 /**
+ * Tell whether the blocks in use are right after a round.
+ *
+ * @param const struct counter_run *run
+ *   The run.
+ * @param size_t blocks_before
+ *   How many there were before the round.
+ *
+ * @return int
+ *   1 when they are; otherwise 0: the job left a block, or it freed one twice.
+ */
+static int run_has_right_blocks(const struct counter_run *run, size_t blocks_before) {
+  size_t block_count = allocator_counter_blocks(run->counter);
+
+  // A round may free what an earlier one has left, but nothing from before the run.
+  return block_count <= blocks_before && block_count >= run->first_block_count;
+}
+
+/**
  * Run a job once, while one of its requests fails.
  *
- * @param struct allocator_counter *counter
- *   The counter.
- * @param allocator_job job
- *   The job.
- * @param void *context
- *   What the job gets.
+ * @param const struct counter_run *run
+ *   The run.
  * @param size_t request
  *   The number of the request, from 1.
  *
  * @return struct counter_round
  *   What the round has shown.
  */
-static struct counter_round counter_play_round(struct allocator_counter *counter, allocator_job job, void *context, size_t request) {
-  size_t calls_before = allocator_counter_calls(counter);
-  size_t blocks_before = allocator_counter_blocks(counter);
-  allocator_counter_fail_once(counter, request);
-  enum allocator_job_result result = job(context);
-  size_t call_count = allocator_counter_calls(counter) - calls_before;
-  size_t blocks_after = allocator_counter_blocks(counter);
+static struct counter_round run_play_round(const struct counter_run *run, size_t request) {
+  size_t calls_before = allocator_counter_calls(run->counter);
+  size_t blocks_before = allocator_counter_blocks(run->counter);
+  allocator_counter_fail_once(run->counter, request);
+  enum allocator_job_result result = run->job(run->context);
+  size_t call_count = allocator_counter_calls(run->counter) - calls_before;
 
   int has_failed = call_count >= request;
   enum allocator_job_result expected = (has_failed != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
-  int is_right = result == expected && blocks_after <= blocks_before;
+  int is_right = result == expected && run_has_right_blocks(run, blocks_before);
   return (struct counter_round){.has_failed = has_failed, .is_right = is_right};
 }
 
@@ -622,10 +669,13 @@ struct allocator_counter_report allocator_counter_fail_each(struct allocator_cou
     return report;
   }
 
+  size_t first_block_count = allocator_counter_blocks(counter);
+  const struct counter_run run = {.counter = counter, .job = job, .context = context, .first_block_count = first_block_count};
+
   // The first round without a failure is the last one: the job had all its memory.
   struct counter_round round = {.has_failed = 1};
   for (size_t number = 1; round.has_failed != 0 && number <= most_rounds; number++) {
-    round = counter_play_round(counter, job, context, number);
+    round = run_play_round(&run, number);
     report_add_round(&report, number, round);
   }
   allocator_counter_fail_none(counter);

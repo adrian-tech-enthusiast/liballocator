@@ -20,8 +20,19 @@ struct allocator allocator_without_functions(void) {
   return functions;
 }
 
-/** {@inheritdoc} */
-int allocator_can_stand_behind(const struct allocator *allocator, const struct allocator *front) {
+/**
+ * Tell whether an allocator can stand behind another one, which hands its calls on. One
+ * that stands behind itself would ask itself without end.
+ *
+ * @param const struct allocator *allocator
+ *   The allocator, or NULL.
+ * @param const struct allocator *front
+ *   The one that hands its calls on.
+ *
+ * @return int
+ *   1 when it can be used and isn't the one before it; otherwise 0.
+ */
+static int allocator_can_stand_behind(const struct allocator *allocator, const struct allocator *front) {
   if (!allocator_is_complete(allocator)) {
     return 0;
   }

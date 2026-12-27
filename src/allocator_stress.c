@@ -346,7 +346,7 @@ static void run_play_first_round(struct stress_run *run) {
     run->is_over = 1;
   }
   report_add_problem(&run->report, run->stress, problem);
-  run->report.round_count++;
+  report_count_round(&run->report, run->stress, result);
 }
 
 /**

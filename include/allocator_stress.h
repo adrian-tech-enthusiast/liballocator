@@ -400,11 +400,16 @@ struct allocator_stress {
 /**
  * Start a stress allocator, without a block.
  *
+ * Start it once. After a second start it knows none of its blocks any more: the memory of
+ * its table is lost, and each block from before is an unknown one.
+ *
  * @param struct allocator_stress *stress
  *   The stress allocator.
  * @param const struct allocator *source
- *   Where the blocks come from, which is copied. NULL stands for malloc(). The stress
- *   allocator's own functions are refused: it would ask itself without end.
+ *   Where the blocks come from, which is copied and was started before. NULL stands for
+ *   malloc(). The stress allocator's own functions are refused: it would ask itself
+ *   without end. So would two allocators that get each other's functions, and that isn't
+ *   noticed.
  *
  * @return int
  *   0 when it is started. 1 when the stress allocator is NULL, when the source lacks a
