@@ -1,24 +1,18 @@
+/**
+ * @file thread_calls.c
+ * @brief The same random calls, on eight threads at once and on one after the other.
+ */
+
 #include <stdint.h>
-#include <threads.h>
+#include "chosen_allocator.h"
 #include "random_calls.h"
 #include "thread_calls.h"
-
-/**
- * The threads.
- */
-#define THREAD_COUNT 8
+#include "thread_group.h"
 
 /**
  * The work of one thread.
  */
 struct thread_work {
-
-  /**
-   * The thread.
-   *
-   * @var thrd_t thread.
-   */
-  thrd_t thread;
 
   /**
    * The seed of its random calls.
@@ -38,14 +32,34 @@ struct thread_work {
 /**
  * Give each thread its work.
  *
- * @param struct thread_work *works
- *   The work of all threads.
+ * @param struct thread_work works_out[THREAD_COUNT]
+ *   Receives the work of all threads.
+ * @param void *arguments_out[THREAD_COUNT]
+ *   Receives the address of each work.
  */
-static void prepare_works(struct thread_work *works) {
-  for (int i = 0; i < THREAD_COUNT; i++) {
-    works[i].seed = (uint64_t)i + 1;
-    works[i].wrong_count = 0;
+static void prepare_works(struct thread_work works_out[THREAD_COUNT], void *arguments_out[THREAD_COUNT]) {
+  for (size_t i = 0; i < THREAD_COUNT; i++) {
+    works_out[i].seed = i + 1;
+    works_out[i].wrong_count = 0;
+    arguments_out[i] = &works_out[i];
   }
+}
+
+/**
+ * Add up what went wrong in all threads.
+ *
+ * @param const struct thread_work works[THREAD_COUNT]
+ *   Their work, which is done.
+ *
+ * @return size_t
+ *   The sum.
+ */
+static size_t sum_wrong_counts(const struct thread_work works[THREAD_COUNT]) {
+  size_t wrong_count = 0;
+  for (size_t i = 0; i < THREAD_COUNT; i++) {
+    wrong_count += works[i].wrong_count;
+  }
+  return wrong_count;
 }
 
 /**
@@ -57,43 +71,32 @@ static void prepare_works(struct thread_work *works) {
  * @return int
  *   0.
  */
-static int run_thread(void *argument) {
+static int do_work(void *argument) {
   struct thread_work *work = argument;
   work->wrong_count = run_random_calls(work->seed, 2000, 200);
   return 0;
 }
 
 /** {@inheritdoc} */
-size_t run_thread_calls(void) {
+size_t run_thread_calls(const struct allocator *functions) {
   struct thread_work works[THREAD_COUNT];
-  prepare_works(works);
-  int started_count = 0;
-  for (int i = 0; i < THREAD_COUNT; i++) {
-    int status = thrd_create(&works[i].thread, run_thread, &works[i]);
-    if (status != thrd_success) {
-      break;
-    }
-    started_count++;
-  }
-  size_t wrong_count = (size_t)(THREAD_COUNT - started_count);
-  for (int i = 0; i < started_count; i++) {
-    int status = thrd_join(works[i].thread, NULL);
-    if (status != thrd_success) {
-      wrong_count++;
-    }
-    wrong_count += works[i].wrong_count;
-  }
-  return wrong_count;
+  void *arguments[THREAD_COUNT];
+  prepare_works(works, arguments);
+  choose_allocator(functions);
+  size_t failed_count = run_on_threads(do_work, arguments);
+  choose_allocator(NULL);
+  return failed_count + sum_wrong_counts(works);
 }
 
 /** {@inheritdoc} */
-size_t run_calls_in_turn(void) {
+size_t run_calls_in_turn(const struct allocator *functions) {
   struct thread_work works[THREAD_COUNT];
-  prepare_works(works);
-  size_t wrong_count = 0;
-  for (int i = 0; i < THREAD_COUNT; i++) {
-    run_thread(&works[i]);
-    wrong_count += works[i].wrong_count;
+  void *arguments[THREAD_COUNT];
+  prepare_works(works, arguments);
+  choose_allocator(functions);
+  for (size_t i = 0; i < THREAD_COUNT; i++) {
+    (void)do_work(arguments[i]);
   }
-  return wrong_count;
+  choose_allocator(NULL);
+  return sum_wrong_counts(works);
 }

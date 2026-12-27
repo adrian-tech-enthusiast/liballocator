@@ -1,3 +1,8 @@
+/**
+ * @file busy_source.h
+ * @brief A source during whose calls another thread is at work.
+ */
+
 #ifndef BUSY_SOURCE_H
 #define BUSY_SOURCE_H
 
@@ -30,6 +35,14 @@ struct busy_source {
    * @var struct allocator front.
    */
   struct allocator front;
+
+  /**
+   * The size of the block that the test itself asked for last, in bytes. A new size keeps
+   * its bytes.
+   *
+   * @var size_t block_size.
+   */
+  size_t block_size;
 
   /**
    * How many blocks the other thread asks for during the next call. 0 when it does
