@@ -9,6 +9,7 @@
 #include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_pool.h"
 #include "chosen_allocator.h"
 #include "counter_unit_tests.h"
 
@@ -588,6 +589,109 @@ static int test_rounds(void) {
   return failure_count;
 }
 
+/**
+ * Ask for two blocks. When the second one is missing, keep the first one for good.
+ *
+ * @param void *context
+ *   The void* that gets the block that is kept.
+ *
+ * @return enum allocator_job_result
+ *   What the job says about itself.
+ */
+static enum allocator_job_result keep_first_block(void *context) {
+  void **kept_block = context;
+  void *first = allocator_allocate(1, 1);
+  if (first == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  void *second = allocator_allocate(1, 1);
+  if (second == NULL) {
+    *kept_block = first;
+    return ALLOCATOR_JOB_FAILED;
+  }
+  allocator_free(second);
+  allocator_free(first);
+  return ALLOCATOR_JOB_DONE;
+}
+
+/**
+ * Run the job above. Its block is still there in the round after, and that one is right.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_kept_block(void) {
+  struct allocator_counter counter;
+  int failure_count = choose_new_counter(&counter);
+  void *kept_block = NULL;
+  const struct allocator_counter_report expected = {2, 1, 2};
+  struct allocator_counter_report report = allocator_counter_fail_each(&counter, keep_first_block, &kept_block, 100);
+  int is_right = is_same_report(&report, &expected);
+  allocator_free(kept_block);
+  choose_allocator(NULL);
+  return failure_count + unit_test_report("allocator_counter_fail_each()", is_right, "a block that is kept makes one round wrong, and not the next one");
+}
+
+/**
+ * How many blocks the pool below has, and their size in bytes.
+ */
+#define POOL_BLOCK_COUNT 10
+#define POOL_BLOCK_SIZE 16
+
+/**
+ * Ask for a block, and free it twice.
+ *
+ * @param void *context
+ *   The struct allocator that gives it.
+ *
+ * @return enum allocator_job_result
+ *   What the job says about itself: nothing of its mistake.
+ */
+static enum allocator_job_result free_block_twice(void *context) {
+  const struct allocator *functions = context;
+  void *block = functions->allocate(1, functions->context);
+  if (block == NULL) {
+    return ALLOCATOR_JOB_FAILED;
+  }
+  functions->release(block, functions->context);
+  functions->release(block, functions->context);
+  return ALLOCATOR_JOB_DONE;
+}
+
+/**
+ * Run the job above, while other blocks are in use. They come from a pool, where a second
+ * free does no harm.
+ *
+ * @param size_t block_count
+ *   The number of other blocks.
+ * @param const char *name
+ *   The name of the test.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_freed_twice(size_t block_count, const char *name) {
+  _Alignas(16) unsigned char memory[POOL_BLOCK_COUNT * POOL_BLOCK_SIZE];
+  struct allocator_pool pool;
+  int start_failures = allocator_pool_start(&pool, memory, sizeof(memory), POOL_BLOCK_SIZE);
+  struct allocator pool_functions = allocator_pool_functions(&pool);
+  struct allocator_counter counter;
+  start_failures += allocator_counter_start(&counter, &pool_functions);
+  if (start_failures > 0) {
+    return unit_test_report("allocator_counter_fail_each()", 0, name);
+  }
+  struct allocator functions = allocator_counter_functions(&counter);
+  size_t given_count = 0;
+  for (size_t i = 0; i < block_count; i++) {
+    void *block = functions.allocate(1, functions.context);
+    given_count += (block == NULL) ? 0 : 1;
+  }
+  const struct allocator_counter_report expected = {1, 1, 2};
+  struct allocator_counter_report report = allocator_counter_fail_each(&counter, free_block_twice, &functions, 100);
+  int is_right = given_count == block_count && is_same_report(&report, &expected);
+  return unit_test_report("allocator_counter_fail_each()", is_right, name);
+}
+
 /** {@inheritdoc} */
 int run_counter_unit_tests(void) {
   int failure_count = test_start();
@@ -597,6 +701,9 @@ int run_counter_unit_tests(void) {
   failure_count += test_failures();
   failure_count += test_each_in_turn();
   failure_count += test_rounds();
+  failure_count += test_kept_block();
+  failure_count += test_freed_twice(0, "it notices a block that is freed twice");
+  failure_count += test_freed_twice(5, "it notices that when other blocks are in use too");
   failure_count += test_failing_resize();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

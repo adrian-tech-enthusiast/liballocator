@@ -160,11 +160,15 @@ struct allocator_counter_report {
 /**
  * Start a counter, with nothing counted and no call that fails.
  *
+ * Start it once. After a second start it knows none of its blocks any more: the memory of
+ * its table is lost, and its numbers are wrong.
+ *
  * @param struct allocator_counter *counter
  *   The counter.
  * @param const struct allocator *source
- *   Where the blocks come from, which is copied. NULL stands for malloc(). The counter's
- *   own functions are refused: it would ask itself without end.
+ *   Where the blocks come from, which is copied and was started before. NULL stands for
+ *   malloc(). The counter's own functions are refused: it would ask itself without end.
+ *   So would two allocators that get each other's functions, and that isn't noticed.
  *
  * @return int
  *   0 when it is started. 1 when the counter is NULL, when the source lacks a function or
@@ -188,13 +192,13 @@ int allocator_counter_start(struct allocator_counter *counter, const struct allo
 int allocator_counter_install(struct allocator_counter *counter);
 
 /**
- * Start a counter as allocator_counter_start() does, and let it know the size of
- * each block. A block that it didn't give itself isn't measured.
+ * Start a counter as allocator_counter_start() does, once too, and let it know the size
+ * of each block. A block that it didn't give itself isn't measured.
  *
  * @param struct allocator_counter *counter
  *   The counter.
  * @param const struct allocator *source
- *   Where the blocks come from, which is copied. NULL stands for malloc().
+ *   Where the blocks come from, as for allocator_counter_start().
  *
  * @return int
  *   0 when it is started; 1 in the cases of allocator_counter_start().
@@ -322,11 +326,13 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
  * - when a request failed, and the job gives something else than ALLOCATOR_JOB_FAILED;
  * - when none failed, and the job gives something else than ALLOCATOR_JOB_DONE;
  * - when a block is left that wasn't there before the round;
+ * - when fewer blocks are in use than before the run: the job freed one twice;
  * - when it is the first one, and the job asks this counter for nothing: then its memory
  *   comes from elsewhere, and nothing was tested.
  *
- * Afterwards no call fails any more, also when one was to fail before. The job may use
- * several threads, but no other thread may use the counter during the run.
+ * Afterwards no call fails because of its number any more, also when one was to fail
+ * before. The limits stay. The job may use several threads, but no other thread may use
+ * the counter during the run.
  * allocator_stress_run() tries more ways to fail, and takes longer.
  *
  * @param struct allocator_counter *counter
@@ -346,7 +352,7 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
 struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job job, void *context, size_t most_rounds);
 
 /**
- * Make no call fail any more.
+ * Make no call fail because of its number any more. The limits stay.
  *
  * @param struct allocator_counter *counter
  *   The counter.

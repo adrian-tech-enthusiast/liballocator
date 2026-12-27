@@ -11,22 +11,23 @@ program can replace. It stands before the memory functions of C
 ## Features
 
 - **Four functions** take the place of `malloc()`, `calloc()`, `realloc()` and `free()`.
-- **The size is checked:** you give the number of items and the size of one. A 0 is refused, and so is
-  a product that is too large for a `size_t`. Otherwise it would wrap around, and the block would be
-  too short. Two more functions work out a size that has several parts.
-- **An array that grows:** one call makes room for the next item, and doubles the array when it is full.
+- **The size is checked:** you give the number of items and the size of one. A 0 is refused, and so
+  is a product that is too large for a `size_t`. Otherwise it would wrap around, and the block would
+  be too short. Two more functions work out a size that has several parts.
+- **An array that grows:** one call makes room for the next item, and doubles the array when it is
+  full.
 - **Your own allocator,** set with one call: every library that allocates here uses it too.
 - **Without `malloc()`:** a device that has none builds the library without it, and takes its blocks
   from one array of a fixed size.
-- **A pool** gives and frees blocks of one size in the same few steps, however many there are. Several
-  pools behind each other serve several sizes.
-- **For tests:** a counter says how many blocks are left, makes a chosen call fail, or lets each one fail in
-  turn. A strict allocator brings mistakes to light that `malloc()` hides, and one call runs a job under
-  every way that memory can fail.
-- **The worst case is known before the start:** the counter measures the most bytes that a program has in
-  use at the same time, and can set a limit for them.
-- **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and Valgrind
-  see it as it is, and find a leak, a block that is freed twice, or one byte too many.
+- **A pool** gives and frees blocks of one size in the same few steps, however many there are.
+  Several pools behind each other serve several sizes.
+- **For tests:** a counter says how many blocks are left, makes a chosen call fail, or lets each one
+  fail in turn. A strict allocator brings mistakes to light that `malloc()` hides, and one call runs
+  a job under every way that memory can fail.
+- **The worst case is known before the start:** the counter measures the most bytes that a program
+  has in use at the same time, and can set a limit for them.
+- **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and
+  Valgrind see it as it is, and find a leak, a block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
 - **No dependencies:** plain C11 and its standard library.
 
@@ -40,12 +41,12 @@ program can replace. It stands before the memory functions of C
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
 | [Fast Efficient Fixed-Size Memory Pool: No Loops and No Overhead](https://arxiv.org/abs/2210.16471), Ben Kenwright, 2022 | the free blocks are a list inside themselves, and the start of a pool touches none of them. There, each call adds one unused block to the list; here, a new block is only taken when no freed one is left. The alignment and the pools behind each other are ours | `allocator_pool_start()`, `allocator_pool_functions()` |
 
-- **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others work out
-  the size of a struct with an array at its end.
-- **C23 has checked arithmetic too:** `ckd_mul()` and `ckd_add()` in `<stdckdint.h>` (ISO/IEC 9899:2024,
-  section 7.20). They give a sign that the result didn't fit, and put the wrapped number beside it. In a
-  chain of steps, a program can forget to look at a sign. A size that no allocation gives can't be
-  forgotten, so these two functions give a number.
+- **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others
+  work out the size of a struct with an array at its end.
+- **C23 has checked arithmetic too:** `ckd_mul()` and `ckd_add()` in `<stdckdint.h>` (ISO/IEC
+  9899:2024, section 7.20). They give a sign that the result didn't fit, and put the wrapped number
+  beside it. In a chain of steps, a program can forget to look at a sign. A size that no allocation
+  gives can't be forgotten, so these two functions give a number.
 
 ## Requirements
 
@@ -53,8 +54,8 @@ You need a C compiler, such as `gcc` or `clang`.
 
 ## Installation
 
-The newest version is on the
-[releases page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
+The newest version is on the [releases
+page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
 version 1.4.1:
 
 1. Download the library and its headers:
@@ -75,8 +76,8 @@ version 1.4.1:
    ```
 
 To put the library into your program instead, link `liballocator.a` from the same release. To build
-both yourself, clone the repository and run `.github/build.sh install`, which writes to `/usr/local`,
-or to the folder in `PREFIX`.
+both yourself, clone the repository and run `.github/build.sh install`, which writes to
+`/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -118,14 +119,15 @@ It prints:
 The last square is 25.
 ```
 
-A new block holds bytes that nobody set, as with `malloc()`. Give each value its start in a loop, or take
-`allocator_allocate_zeroed()` when 0 is the value that you want.
+A new block holds bytes that nobody set, as with `malloc()`. Give each value its start in a loop, or
+take `allocator_allocate_zeroed()` when 0 is the value that you want.
 
 ### A size with several parts
 
-`allocator_allocate()` checks the product of its two numbers. When one of them is a result itself, such
-as threads times rows, work it out with `allocator_size.h`. A step that doesn't fit gives `SIZE_MAX`, and
-so does every sum or product after it. No block has this size, so one look at the end is enough:
+`allocator_allocate()` checks the product of its two numbers. When one of them is a result itself,
+such as threads times rows, work it out with `allocator_size.h`. A step that doesn't fit gives
+`SIZE_MAX`, and so does every sum or product after it. No block has this size, so one look at the
+end is enough:
 
 ```c
 #include <stdio.h>
@@ -172,8 +174,8 @@ Too many threads: no block.
 
 ### An array that grows
 
-When nobody knows how many items will come, `allocator_make_room()` makes room for one more. The array
-starts as `NULL` with a capacity of 0, and doubles each time it is full:
+When nobody knows how many items will come, `allocator_make_room()` makes room for one more. The
+array starts as `NULL` with a capacity of 0, and doubles each time it is full:
 
 ```c
 #include <stdio.h>
@@ -204,13 +206,13 @@ It prints:
 The last one is 9801, and there is room for 128.
 ```
 
-Without memory, it gives `NULL`, and the array and its capacity are as they were. So keep the old address
-until you have the new one.
+Without memory, it gives `NULL`, and the array and its capacity are as they were. So keep the old
+address until you have the new one.
 
 ### Your own allocator
 
-Without a word from you, the blocks come from `malloc()`. A program that wants something else fills a
-`struct allocator`, and sets it at its start. This one shows each call:
+Without a word from you, the blocks come from `malloc()`. A program that wants something else fills
+a `struct allocator`, and sets it at its start. This one shows each call:
 
 ```c
 #include <stdio.h>
@@ -260,18 +262,19 @@ allocate 32 bytes
 free
 ```
 
-- **Set it once, before the first block and the first thread.** After the first request for a block it
-  is refused, because that block would go back to the wrong allocator.
-- **Your functions** give blocks that are aligned like those of `malloc()`, are safe with threads when
-  your program has several, and never call this library. They never see a size of 0, or `NULL` for a
-  block.
-- **Don't load a second copy of the library while the program runs,** as `dlopen()` does with a plugin
-  that has it inside. There would be two allocators, and a block could go back to the wrong one.
+- **Set it once, before the first block and the first thread.** After the first request for a block
+  it is refused, because that block would go back to the wrong allocator.
+- **Your functions** give blocks that are aligned like those of `malloc()`, are safe with threads
+  when your program has several, and never call this library. They never see a size of 0, or `NULL`
+  for a block.
+- **Don't load a second copy of the library while the program runs,** as `dlopen()` does with a
+  plugin that has it inside. There would be two allocators, and a block could go back to the wrong
+  one.
 
 ### A test for "no memory left"
 
-`malloc()` almost never fails, so what a program does then is rarely tested. With the counter, a test
-makes each request fail in turn, and sees whether the program notices it and leaves no block:
+`malloc()` almost never fails, so what a program does then is rarely tested. With the counter, a
+test makes each request fail in turn, and sees whether the program notices it and leaves no block:
 
 ```c
 #include <stdio.h>
@@ -310,8 +313,10 @@ int main(void) {
   }
 
   // One request fails in each round, and none in the last one. 100 rounds are the limit.
-  struct allocator_counter_report report = allocator_counter_fail_each(&counter, try_two_blocks, NULL, 100);
-  printf("%zu requests failed in turn, and %zu rounds were wrong.\n", report.failed_count, report.wrong_count);
+  struct allocator_counter_report report;
+  report = allocator_counter_fail_each(&counter, try_two_blocks, NULL, 100);
+  printf("%zu requests failed in turn, ", report.failed_count);
+  printf("and %zu rounds were wrong.\n", report.wrong_count);
   return (report.wrong_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 ```
@@ -322,21 +327,23 @@ It prints:
 2 requests failed in turn, and 0 rounds were wrong.
 ```
 
-- **A round is wrong** when a request failed and the job doesn't say so, when none failed and the job isn't
-  done, or when a block is left. `first_wrong` has the number of the first one.
-- **A job that asks for nothing is wrong too:** its memory comes from elsewhere, and nothing was tested.
+- **A round is wrong** when a request failed and the job doesn't say so, when none failed and the
+  job isn't done, or when a block is left. It is wrong too when fewer blocks are in use than before
+  the run: the job freed one twice. `first_wrong` has the number of the first such round.
+- **A job that asks for nothing is wrong too:** its memory comes from elsewhere, and nothing was
+  tested.
 - **The job can look at more,** such as the message of the program or its files. It gives
   `ALLOCATOR_JOB_WRONG` when something isn't right.
 - **It always ends,** also when the job never succeeds, or asks for more memory each time.
 - **To let one request fail alone,** there is `allocator_counter_fail_once()`.
-  `allocator_counter_fail_from()` makes all later ones fail too, and `allocator_counter_fail_none()` ends
-  both.
+  `allocator_counter_fail_from()` makes all later ones fail too, and `allocator_counter_fail_none()`
+  ends both.
 
 ### How much memory does a program need at most?
 
-Start the counter with `allocator_counter_start_measuring()`, and run the largest job that you plan for.
-`allocator_counter_peak()` then gives the most bytes that were in use at the same time. With that number
-as the limit, the same job works, and a larger one is refused cleanly:
+Start the counter with `allocator_counter_start_measuring()`, and run the largest job that you plan
+for. `allocator_counter_peak()` then gives the most bytes that were in use at the same time. With
+that number as the limit, the same job works, and a larger one is refused cleanly:
 
 ```c
 #include <stdio.h>
@@ -387,7 +394,8 @@ int main(void) {
   }
   int same_status = copy_half(1000);
   int larger_status = copy_half(1002);
-  printf("With that limit: the same job gives %d, and a larger one %d.\n", same_status, larger_status);
+  printf("With that limit: the same job gives %d, ", same_status);
+  printf("and a larger one %d.\n", larger_status);
   size_t bytes = allocator_counter_bytes(&counter);
   printf("%zu bytes are left.\n", bytes);
   return EXIT_SUCCESS;
@@ -404,36 +412,36 @@ With that limit: the same job gives 0, and a larger one 1.
 
 - **For the finished program too:** a server with a limit refuses one request, and goes on with the
   others. Without one, the system may end the whole process when no memory is left.
-- **The peak counts what the program asks for.** `malloc()` needs some more: a few bytes for each block,
-  and the old block beside the new one while it moves a block to its new size. For an array of a fixed
-  size, `allocator_arena_needed_size()` gives the number with all of that.
-- **Memory in small pieces:** after a long time, a device can have enough free memory in total, but no
-  large piece. `allocator_counter_limit_block()` brings that up in a test. It refuses each block above a
-  size, and gives the smaller ones.
-- **It costs time:** the counter keeps the size of each block in a table. `allocator_counter_start()`
-  starts it without one, and then it knows no bytes.
-- **It costs more with several threads,** with a table or without: all threads change the same counts.
-  When two of them allocate many small blocks at the same time, they can take longer than one alone. A
-  program that allocates once for each task, and not for each item, doesn't notice it.
+- **The peak counts what the program asks for.** `malloc()` needs some more: a few bytes for each
+  block, and the old block beside the new one while it moves a block to its new size. For an array
+  of a fixed size, `allocator_arena_needed_size()` gives the number with all of that.
+- **Memory in small pieces:** after a long time, a device can have enough free memory in total, but
+  no large piece. `allocator_counter_limit_block()` brings that up in a test. It refuses each block
+  above a size, and gives the smaller ones.
+- **It costs time:** the counter keeps the size of each block in a table.
+  `allocator_counter_start()` starts it without one, and then it knows no bytes.
+- **It costs more with several threads,** with a table or without: all threads change the same
+  counts. When two of them allocate many small blocks at the same time, they can take longer than
+  one alone. A program that allocates once for each task, and not for each item, doesn't notice it.
 
 ### A program that asks for no memory after its start
 
-A device that runs for years often takes all its memory at the start, so that it can't run out later. Two
-lines after the start prove that a program does:
+A device that runs for years often takes all its memory at the start, so that it can't run out
+later. Two lines after the start prove that a program does:
 
 ```c
 size_t calls_at_start = allocator_counter_calls(&counter);
 allocator_counter_fail_from(&counter, 1);
 ```
 
-From here on every request fails, and each one is counted. At the end, `allocator_counter_calls()` has to
-give the same number as `calls_at_start`.
+From here on every request fails, and each one is counted. At the end, `allocator_counter_calls()`
+has to give the same number as `calls_at_start`.
 
 ### A test that finds hidden mistakes
 
-`malloc()` is kind. A block that grows often stays where it is, a freed one often keeps its bytes, and a
-new one is often full of zeros. So a mistake with memory can work for years, and fail on another machine.
-The strict allocator is as unkind as the C standard allows:
+`malloc()` is kind. A block that grows often stays where it is, a freed one often keeps its bytes,
+and a new one is often full of zeros. So a mistake with memory can work for years, and fail on
+another machine. The strict allocator is as unkind as the C standard allows:
 
 ```c
 #include <stdio.h>
@@ -451,7 +459,8 @@ static void show_mistake(const struct allocator_finding *finding, void *context)
   } else {
     what = "another mistake";
   }
-  fprintf(stream, "The block of request %zu, %zu bytes: %s.\n", finding->request_number, finding->size, what);
+  fprintf(stream, "The block of request %zu, ", finding->request_number);
+  fprintf(stream, "%zu bytes: %s.\n", finding->size, what);
 }
 
 // The function to test. The first loop goes one step too far, and the names are never freed.
@@ -495,8 +504,8 @@ The block of request 2, 16 bytes: never freed.
 Mistakes: 2.
 ```
 
-The number of a request is the same in every run of a program with one thread, so a debugger can stop
-there. This is how each mistake shows:
+The number of a request is the same in every run of a program with one thread, so a debugger can
+stop there. This is how each mistake shows:
 
 | The mistake | What the strict allocator does | How it shows |
 |---|---|---|
@@ -505,24 +514,25 @@ there. This is how each mistake shows:
 | a freed block that is read | its bytes are overwritten with `0x7FFDDDDD`, and it is kept back for a while | a wrong value |
 | a freed block that is written | its bytes are checked before it goes back, and at the end | it is told |
 | a write before or behind a block | a guard stands on both sides, 32 bytes each on a PC | it is told, at the next new size, at the free or at the end |
-| a block that is freed twice | while it is kept back, the table has it marked as freed; later it isn't there any more | it is told, and nothing is freed |
-| an address that never was a block | it isn't in the table of blocks | it is told, and nothing is freed |
+| a block that is freed twice | while it is kept back, the table has it marked as freed; later it isn't there any more | it is told, and nothing is freed; another size gives `NULL` |
+| an address that never was a block | it isn't in the table of blocks | it is told, and nothing is freed; another size gives `NULL` |
 | a block that is left | the table still has it at the end | it is told |
 
 - **"A wrong value"** means that your test has to notice. The allocator can't see who reads.
-- **To find the place of a write,** call `allocator_strict_check()` between two steps of your program. It
-  looks at every block, and tells what it finds.
-- **Only AddressSanitizer and Valgrind find** a byte that is read behind a block, and a write that goes
-  over the guard into another block. They also name the line of the program. The strict allocator hides
-  other things from them, such as an unset value. So run your tests with it, and also without it under
-  these tools.
+- **To find the place of a write,** call `allocator_strict_check()` between two steps of your
+  program. It looks at every block, and tells what it finds.
+- **Only AddressSanitizer and Valgrind find** a byte that is read behind a block, and a write that
+  goes over the guard into another block. They also name the line of the program. The strict
+  allocator hides other things from them, such as an unset value. So run your tests with it, and
+  also without it under these tools.
 - **It works where they don't exist,** such as on a small device with an arena as its source.
 
 ### Every way that memory can fail
 
-A test that makes one request fail at a time finds most mistakes, but not the rare ones. In this job, a
-block is lost only when a second request fails after the first failure, the one for a message about it.
-`allocator_stress_run()` tries what can happen, and names the round that shows the mistake:
+A test that makes one request fail at a time finds most mistakes, but not the rare ones. In this
+job, a block is lost only when a second request fails after the first failure, the one for a message
+about it. `allocator_stress_run()` tries what can happen, and names the round that shows the
+mistake:
 
 ```c
 #include <stdio.h>
@@ -599,23 +609,23 @@ These are the rounds. Each of them runs without and with the strict allocator:
 | what takes the bytes in use above a limit | one for each new peak of the job, one byte below it |
 | a block above a size | one for each size that the job asks for, one byte below it |
 
-- **The job** compares its result with the right one, and gives `ALLOCATOR_JOB_WRONG` when they differ. It
-  does the same in each call, on one thread.
-- **After each round** no block may be left, and no mistake with memory may have happened. A job that
-  says "failed" although it got all its memory is told too.
-- **`done_count`** says in how many rounds the job did its work although a request failed. Some jobs have
-  a second way without that memory. For one that has none, a number above 0 means that it hides a
-  failure.
-- **`problem_count`** is 0 only when rounds were played and nothing is wrong. A run that couldn't start, or
-  whose job never asked for memory, counts as one problem, `ALLOCATOR_STRESS_NOT_RUN`.
+- **The job** compares its result with the right one, and gives `ALLOCATOR_JOB_WRONG` when they
+  differ. It does the same in each call, on one thread.
+- **After each round** no block may be left, and no mistake with memory may have happened. A job
+  that says "failed" although it got all its memory is told too.
+- **`done_count`** says in how many rounds the job did its work although a request failed. Some jobs
+  have a second way without that memory. For one that has none, a number above 0 means that it hides
+  a failure.
+- **`problem_count`** is 0 only when rounds were played and nothing is wrong. A run that couldn't
+  start, or whose job never asked for memory, counts as one problem, `ALLOCATOR_STRESS_NOT_RUN`.
 - **The random rounds** are the same in each run. `allocator_stress_set_seed()` gives other ones.
-- **How long it takes** is up to you: a kind with more rounds than you allow is tested evenly, from its
-  first round to its last one, and `left_out_count` says how many are missing at least.
+- **How long it takes** is up to you: a kind with more rounds than you allow is tested evenly, from
+  its first round to its last one, and `left_out_count` says how many are missing at least.
 
 ### A device without `malloc()`
 
-Compile the library with `ALLOCATOR_WITHOUT_MALLOC`. Then it calls no memory function of C, and gives
-no block until your program has set its own allocator:
+Compile the library with `ALLOCATOR_WITHOUT_MALLOC`. Then it calls no memory function of C, and
+gives no block until your program has set its own allocator:
 
 ```bash
 gcc -std=c11 -O2 -DALLOCATOR_WITHOUT_MALLOC -Iinclude -c src/*.c
@@ -666,10 +676,10 @@ An array of 79 bytes is enough.
 - **It is for few blocks:** each call goes through them from the start of the array.
 - **It hides mistakes** from AddressSanitizer and Valgrind, which see one array. Test your program
   without it, too.
-- **It is for one thread at a time,** and never waits for another. A program with several threads puts
-  its own lock around it, in three functions of its own. This is the first one; the other two do the
-  same around `resize` and `release`. Without the lock, the third one leaves the block alone: a lost
-  block is better than two threads in the arena at once.
+- **It is for one thread at a time,** and never waits for another. A program with several threads
+  puts its own lock around it, in three functions of its own. This is the first one; the other two
+  do the same around `resize` and `release`. Without the lock, the third one leaves the block alone:
+  a lost block is better than two threads in the arena at once.
 
 ```c
 struct locked_arena {
@@ -690,9 +700,9 @@ static void *allocate_locked(size_t size, void *context) {
 
 ### Blocks of the same size, in the same few steps
 
-The arena goes through its blocks, so its time grows with their number. A pool has blocks of one size,
-and each call takes the same few steps: no function of it has a loop. A program with a few sizes puts
-pools behind each other:
+The arena goes through its blocks, so its time grows with their number. A pool has blocks of one
+size, and each call takes the same few steps, without a loop. A program with a few sizes puts pools
+behind each other:
 
 ```c
 #include <stdio.h>
@@ -750,13 +760,15 @@ Large blocks: 1 of 10.
 ```
 
 - **An empty pool gives nothing,** also when the next one has blocks left. So you can plan each pool
-  alone, and `allocator_pool_needed_blocks()` tells how many blocks it needs. When that is the number of all its
-  blocks, the pool may have been too small.
-- **A block that grows** stays where it is as long as it fits, and then moves to the next pool. One that
-  shrinks never moves.
-- **As the arena, it is for one thread at a time,** and it hides mistakes. It can't see a block that is
-  freed twice: test your program with the strict allocator in front of the pool. That one keeps a table
-  that grows, so for the test the last pool needs a larger allocator behind it.
+  alone, and `allocator_pool_needed_blocks()` tells how many blocks it needs. When that is the
+  number of all its blocks, the pool may have been too small.
+- **A block that grows** stays where it is as long as it fits, and then moves to the next pool. One
+  that shrinks never moves.
+- **The row has an end:** `allocator_pool_set_larger()` refuses a pool that hands its large requests
+  back to this one.
+- **As the arena, it is for one thread at a time,** and it hides mistakes. It can't see a block that
+  is freed twice: test your program with the strict allocator in front of the pool. That one keeps a
+  table that grows, so for the test the last pool needs a larger allocator behind it.
 
 ### `malloc()`, an arena or a pool?
 
@@ -775,8 +787,8 @@ bytes of the arena are in many places.
 ### gcc's static analyzer
 
 `gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
-other functions. `allocator_analyzer.h` shows it what the functions for blocks do. For that check, and only
-there, let it take the place of `allocator.h`, with a file in a folder of its own:
+other functions. `allocator_analyzer.h` shows it what the functions for blocks do. For that check,
+and only there, let it take the place of `allocator.h`, with a file in a folder of its own:
 
 ```bash
 mkdir analyzer
@@ -788,9 +800,9 @@ Without `-Wsystem-headers`, gcc is silent about a leak on a path that ends in `r
 is a macro of a system header. With the library in `/usr/local`, a folder of the system for gcc, it
 would miss a block that is freed twice too.
 
-The shared checks of [c-library-ci](https://github.com/adrian-tech-enthusiast/c-library-ci), from version
-1.8.0 on, put this header in place for a library that names liballocator in `.github/deps.txt`. They
-don't set `-Wsystem-headers`.
+The shared checks of [c-library-ci](https://github.com/adrian-tech-enthusiast/c-library-ci), from
+version 1.8.0 on, put this header in place for a library that names liballocator in
+`.github/deps.txt`. They don't set `-Wsystem-headers`.
 
 ### Compiling
 
@@ -809,11 +821,13 @@ gcc -o my_program my_program.c liballocator.a
 ## API
 
 Each function is described in its header, [`allocator.h`](include/allocator.h),
-[`allocator_size.h`](include/allocator_size.h), [`allocator_counter.h`](include/allocator_counter.h),
-[`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h),
-[`allocator_arena.h`](include/allocator_arena.h) or [`allocator_pool.h`](include/allocator_pool.h).
-`struct allocator`, the type of a job, and what `NULL` and `SIZE_MAX` mean in all of them stand in
-[`allocator_type.h`](include/allocator_type.h), which six of them include:
+[`allocator_size.h`](include/allocator_size.h),
+[`allocator_counter.h`](include/allocator_counter.h),
+[`allocator_strict.h`](include/allocator_strict.h),
+[`allocator_stress.h`](include/allocator_stress.h), [`allocator_arena.h`](include/allocator_arena.h)
+or [`allocator_pool.h`](include/allocator_pool.h). `struct allocator`, the type of a job, and what
+`NULL` and `SIZE_MAX` mean in all of them stand in [`allocator_type.h`](include/allocator_type.h),
+which six of them include:
 
 | Function | What it does |
 |---|---|
@@ -872,10 +886,13 @@ These calls still compile, and get another answer:
 |---|---|
 | `allocator_counter_bytes()` and `allocator_counter_peak()` gave 0 for a counter that doesn't measure | They give `SIZE_MAX` |
 | `allocator_counter_fail_each()` found nothing wrong with a job that asked the counter for no memory | The first round is wrong |
+| It missed a block that is freed twice when other blocks were in use before the run | The round is wrong |
 | A run of the stress allocator that couldn't start had a `problem_count` of 0 | It is 1 |
 | `allocator_stress_run()` with 0 rounds of each kind played the random rounds, and `allocator_stress_repeat()` played a round that doesn't exist, without a failure | Both say `ALLOCATOR_STRESS_NOT_RUN` |
-| `allocator_strict_finish()` counted a block that is left again in each call | It counts the block once |
+| The `done_count` of a run left out the two rounds in which only the source refused a request | It counts them |
+| `allocator_strict_finish()` counted a block that is left again in each call | It counts the block once, and again when it got another size since |
 | A counter, a strict or a stress allocator started with itself as its source, and called itself without end | The start gives 1 |
+| Pools that stand behind each other in a circle were started, and called each other without end | `allocator_pool_set_larger()` gives 1 for the one that would close the circle |
 | `NULL` in place of the allocator ended the program in most functions | A status is 1, a number is `SIZE_MAX`, and there are no functions |
 
 A test that sets a counter at its start needs only one call now, `allocator_counter_install()`.

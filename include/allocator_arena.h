@@ -59,6 +59,8 @@ struct allocator_arena {
 /**
  * Start an arena, with all of its array free.
  *
+ * Start it again only when none of its blocks is in use: it gives their memory anew.
+ *
  * @param struct allocator_arena *arena
  *   The arena.
  * @param void *memory

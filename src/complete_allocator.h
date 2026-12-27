@@ -1,7 +1,7 @@
 /**
  * @file complete_allocator.h
- * @brief Whether an allocator can be used, and whether it can stand behind another one,
- *   for the library only.
+ * @brief Whether an allocator can be used, and which one stands behind another one, for the
+ *   library only.
  */
 
 #ifndef COMPLETE_ALLOCATOR_H
@@ -27,20 +27,6 @@ int allocator_is_complete(const struct allocator *allocator);
  *   The allocator, without a function.
  */
 struct allocator allocator_without_functions(void);
-
-/**
- * Tell whether an allocator can stand behind another one, which hands its calls on. One
- * that stands behind itself would ask itself without end.
- *
- * @param const struct allocator *allocator
- *   The allocator, or NULL.
- * @param const struct allocator *front
- *   The one that hands its calls on.
- *
- * @return int
- *   1 when it can be used and isn't the one before it; otherwise 0.
- */
-int allocator_can_stand_behind(const struct allocator *allocator, const struct allocator *front);
 
 /**
  * Give the source of an allocator that stands before another one.
