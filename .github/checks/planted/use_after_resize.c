@@ -1,3 +1,8 @@
+/**
+ * @file use_after_resize.c
+ * @brief A planted mistake: a block is read at its old address.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 
@@ -20,5 +25,5 @@ int main(void) {
   }
   int result = numbers[0];
   allocator_free(more_numbers);
-  return result == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (result == 1) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

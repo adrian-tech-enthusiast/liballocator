@@ -403,11 +403,13 @@ struct allocator_stress {
  * @param struct allocator_stress *stress
  *   The stress allocator.
  * @param const struct allocator *source
- *   Where the blocks come from, which is copied. NULL stands for malloc().
+ *   Where the blocks come from, which is copied. NULL stands for malloc(). The stress
+ *   allocator's own functions are refused: it would ask itself without end.
  *
  * @return int
- *   0 when it is started. 1 when the stress allocator is NULL, when the source lacks
- *   a function, or when it is NULL in a build without malloc().
+ *   0 when it is started. 1 when the stress allocator is NULL, when the source lacks a
+ *   function or is the stress allocator itself, or when it is NULL in a build without
+ *   malloc().
  */
 int allocator_stress_start(struct allocator_stress *stress, const struct allocator *source);
 

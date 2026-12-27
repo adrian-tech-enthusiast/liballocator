@@ -19,48 +19,65 @@
 #define REQUEST_COUNT 7
 
 /**
- * Add numbers to an array until one finds no room.
- *
- * @param size_t *numbers
- *   The array, or NULL.
- * @param size_t *count
- *   The number of items in it, which rises.
- * @param size_t *capacity
- *   How many it has room for, which rises too.
- *
- * @return size_t*
- *   The array, with ITEM_COUNT numbers or as many as had room: each one is three times
- *   its index.
+ * An array that grows.
  */
-static size_t *add_numbers(size_t *numbers, size_t *count, size_t *capacity) {
-  size_t *array = numbers;
-  while (*count < ITEM_COUNT) {
-    size_t *larger_array = allocator_make_room(array, *count, capacity, sizeof(*array));
+struct grown_array {
+
+  /**
+   * Its numbers; NULL while there are none. Each one is three times its index.
+   *
+   * @var size_t *numbers.
+   */
+  size_t *numbers;
+
+  /**
+   * How many there are.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * How many it has room for.
+   *
+   * @var size_t capacity.
+   */
+  size_t capacity;
+};
+
+/**
+ * Add numbers to an array, up to the first one that finds no room.
+ *
+ * @param struct grown_array *array
+ *   The array.
+ * @param size_t last_count
+ *   How many numbers it has to have at the end.
+ */
+static void add_numbers(struct grown_array *array, size_t last_count) {
+  while (array->count < last_count) {
+    size_t *larger_array = allocator_make_room(array->numbers, array->count, &array->capacity, sizeof(*larger_array));
     if (larger_array == NULL) {
-      return array;
+      return;
     }
-    array = larger_array;
-    array[*count] = 3 * *count;
-    *count += 1;
+    array->numbers = larger_array;
+    array->numbers[array->count] = 3 * array->count;
+    array->count++;
   }
-  return array;
 }
 
 /**
  * Count the numbers of an array that aren't three times their index.
  *
- * @param const size_t *numbers
- *   The array, or NULL when the count is 0.
- * @param size_t count
- *   How many numbers it has.
+ * @param const struct grown_array *array
+ *   The array.
  *
  * @return size_t
  *   The number of wrong ones.
  */
-static size_t count_wrong_numbers(const size_t *numbers, size_t count) {
+static size_t count_wrong_numbers(const struct grown_array *array) {
   size_t wrong_count = 0;
-  for (size_t i = 0; i < count; i++) {
-    wrong_count += numbers[i] != 3 * i;
+  for (size_t i = 0; i < array->count; i++) {
+    wrong_count += (array->numbers[i] == 3 * i) ? 0 : 1;
   }
   return wrong_count;
 }
@@ -75,16 +92,42 @@ static size_t count_wrong_numbers(const size_t *numbers, size_t count) {
  *   The number of tests that failed.
  */
 static int test_growth(const struct allocator_counter *counter) {
-  size_t count = 0;
-  size_t capacity = 0;
+  struct grown_array array = {.numbers = NULL, .count = 0, .capacity = 0};
   size_t calls_before = allocator_counter_calls(counter);
-  size_t *numbers = add_numbers(NULL, &count, &capacity);
+  add_numbers(&array, ITEM_COUNT);
   size_t call_count = allocator_counter_calls(counter) - calls_before;
-  size_t wrong_count = count_wrong_numbers(numbers, count);
-  allocator_free(numbers);
-  int failure_count = unit_test_report("an array that grows", count == ITEM_COUNT && wrong_count == 0, "each number is where it was put");
-  failure_count += unit_test_report("an array that grows", capacity == LAST_CAPACITY && call_count == REQUEST_COUNT, "it doubles from 16 to 1024, with one request each time");
+  size_t wrong_count = count_wrong_numbers(&array);
+  allocator_free(array.numbers);
+  int failure_count = unit_test_report("an array that grows", array.count == ITEM_COUNT && wrong_count == 0, "each number is where it was put");
+  failure_count += unit_test_report("an array that grows", array.capacity == LAST_CAPACITY && call_count == REQUEST_COUNT, "it doubles from 16 to 1024, with one request each time");
   return failure_count;
+}
+
+/**
+ * Fill an array to its last place, without memory for a larger one, and add one more item
+ * then.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, which is chosen.
+ * @param struct grown_array *array
+ *   The array, which is full or empty.
+ *
+ * @return size_t
+ *   0 when the array stayed as it was, and could grow later; otherwise more.
+ */
+static size_t refuse_growth_once(struct allocator_counter *counter, struct grown_array *array) {
+  size_t old_capacity = array->capacity;
+  allocator_counter_fail_once(counter, 1);
+  add_numbers(array, ITEM_COUNT);
+  size_t wrong_count = count_wrong_numbers(array);
+  wrong_count += (array->capacity == old_capacity && array->count == old_capacity) ? 0 : 1;
+
+  // One more item finds room now, and then all that the larger array has room for.
+  add_numbers(array, array->count + 1);
+  wrong_count += (array->count == old_capacity + 1) ? 0 : 1;
+  size_t next_count = (array->capacity < ITEM_COUNT) ? array->capacity : ITEM_COUNT;
+  add_numbers(array, next_count);
+  return wrong_count;
 }
 
 /**
@@ -97,26 +140,14 @@ static int test_growth(const struct allocator_counter *counter) {
  *   The number of tests that failed.
  */
 static int test_no_memory(struct allocator_counter *counter) {
-  size_t *numbers = NULL;
-  size_t count = 0;
-  size_t capacity = 0;
+  struct grown_array array = {.numbers = NULL, .count = 0, .capacity = 0};
   size_t wrong_count = 0;
   for (size_t i = 0; i < REQUEST_COUNT; i++) {
-    size_t old_capacity = capacity;
-    allocator_counter_fail_once(counter, 1);
-    numbers = add_numbers(numbers, &count, &capacity);
-    wrong_count += capacity != old_capacity || count != old_capacity;
-    wrong_count += count_wrong_numbers(numbers, count);
-
-    // One more item finds room now, and the array is full again at the next request.
-    size_t *larger_array = allocator_make_room(numbers, count, &capacity, sizeof(*numbers));
-    wrong_count += larger_array == NULL;
-    numbers = (larger_array != NULL) ? larger_array : numbers;
+    wrong_count += refuse_growth_once(counter, &array);
   }
-  numbers = add_numbers(numbers, &count, &capacity);
-  wrong_count += count_wrong_numbers(numbers, count);
-  allocator_free(numbers);
-  return unit_test_report("an array that grows", wrong_count == 0 && count == ITEM_COUNT, "without memory, it stays as it was, and can grow later");
+  wrong_count += count_wrong_numbers(&array);
+  allocator_free(array.numbers);
+  return unit_test_report("an array that grows", wrong_count == 0 && array.count == ITEM_COUNT, "without memory, it stays as it was, and can grow later");
 }
 
 /**
@@ -203,10 +234,9 @@ static int test_refusals(const struct allocator_counter *counter) {
 /** {@inheritdoc} */
 int run_make_room_unit_tests(void) {
   struct allocator_counter counter;
-  const struct allocator *plain = plain_allocator();
-  int start_status = allocator_counter_start(&counter, plain);
-  struct allocator counting = allocator_counter_functions(&counter);
-  choose_allocator(&counting);
+  struct allocator functions;
+  int start_status = start_plain_counter(&counter, &functions);
+  choose_allocator(&functions);
   int failure_count = unit_test_report("the counter", start_status == 0, "it starts");
   failure_count += test_growth(&counter);
   failure_count += test_no_memory(&counter);
@@ -214,8 +244,5 @@ int run_make_room_unit_tests(void) {
   size_t block_count = allocator_counter_blocks(&counter);
   failure_count += unit_test_report("an array that grows", block_count == 0, "nothing is left");
   choose_allocator(NULL);
-  if (failure_count > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

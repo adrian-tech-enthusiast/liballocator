@@ -137,8 +137,5 @@ int run_null_unit_tests(void) {
   failure_count += test_counted_numbers();
   failure_count += test_numbers_of_arrays();
   failure_count += test_changes();
-  if (failure_count > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

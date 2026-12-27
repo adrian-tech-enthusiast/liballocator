@@ -1,10 +1,10 @@
-#ifndef BLOCK_TABLE_H
-#define BLOCK_TABLE_H
-
 /**
  * @file block_table.h
  * @brief The functions of the table that knows every block of an allocator, for the library only.
  */
+
+#ifndef BLOCK_TABLE_H
+#define BLOCK_TABLE_H
 
 #include "../include/allocator_block_table.h"
 #include "../include/allocator_type.h"

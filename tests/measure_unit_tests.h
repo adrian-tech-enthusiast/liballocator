@@ -1,3 +1,8 @@
+/**
+ * @file measure_unit_tests.h
+ * @brief The tests of a counter that measures bytes.
+ */
+
 #ifndef MEASURE_UNIT_TESTS_H
 #define MEASURE_UNIT_TESTS_H
 

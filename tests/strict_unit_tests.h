@@ -1,3 +1,9 @@
+/**
+ * @file strict_unit_tests.h
+ * @brief The tests of the strict allocator on right programs, at its limits and without
+ *   memory.
+ */
+
 #ifndef STRICT_UNIT_TESTS_H
 #define STRICT_UNIT_TESTS_H
 

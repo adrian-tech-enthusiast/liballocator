@@ -1,7 +1,13 @@
+/**
+ * @file chosen_allocator.h
+ * @brief The allocator of the test program, behind which each test chooses its own.
+ */
+
 #ifndef CHOSEN_ALLOCATOR_H
 #define CHOSEN_ALLOCATOR_H
 
 #include "../include/allocator.h"
+#include "../include/allocator_counter.h"
 
 /**
  * Give the allocator that the test program sets, once, at its start. It hands
@@ -29,5 +35,20 @@ const struct allocator *plain_allocator(void);
  *   The allocator, which is copied, or NULL for plain_allocator().
  */
 void choose_allocator(const struct allocator *allocator);
+
+/**
+ * Start a counter on C's own functions.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param struct allocator *functions_out
+ *   Receives the counter as an allocator. When it doesn't start, these are C's own
+ *   functions, and the counter says 0 to every question: so the test goes on to its end,
+ *   and shows what is wrong.
+ *
+ * @return int
+ *   0 when it started; otherwise 1.
+ */
+int start_plain_counter(struct allocator_counter *counter, struct allocator *functions_out);
 
 #endif // CHOSEN_ALLOCATOR_H

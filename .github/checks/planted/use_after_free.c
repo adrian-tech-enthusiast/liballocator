@@ -1,3 +1,8 @@
+/**
+ * @file use_after_free.c
+ * @brief A planted mistake: a block is read after it was freed.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 
@@ -14,5 +19,5 @@ int main(void) {
   }
   numbers[0] = 1;
   allocator_free(numbers);
-  return numbers[0] == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (numbers[0] == 1) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

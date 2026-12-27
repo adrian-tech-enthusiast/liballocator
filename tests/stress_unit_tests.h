@@ -1,3 +1,8 @@
+/**
+ * @file stress_unit_tests.h
+ * @brief The tests of the stress allocator.
+ */
+
 #ifndef STRESS_UNIT_TESTS_H
 #define STRESS_UNIT_TESTS_H
 

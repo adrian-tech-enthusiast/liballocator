@@ -1,3 +1,8 @@
+/**
+ * @file counter_unit_tests.h
+ * @brief The tests of what the counter counts, and which calls it makes fail.
+ */
+
 #ifndef COUNTER_UNIT_TESTS_H
 #define COUNTER_UNIT_TESTS_H
 

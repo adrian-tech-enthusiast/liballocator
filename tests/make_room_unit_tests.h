@@ -1,10 +1,10 @@
-#ifndef MAKE_ROOM_UNIT_TESTS_H
-#define MAKE_ROOM_UNIT_TESTS_H
-
 /**
  * @file make_room_unit_tests.h
  * @brief The tests for allocator_make_room().
  */
+
+#ifndef MAKE_ROOM_UNIT_TESTS_H
+#define MAKE_ROOM_UNIT_TESTS_H
 
 /**
  * Let arrays grow, and hand in arrays that can't.

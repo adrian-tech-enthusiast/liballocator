@@ -1,10 +1,10 @@
-#ifndef CAPACITY_H
-#define CAPACITY_H
-
 /**
  * @file capacity.h
  * @brief How an array grows, for the library only.
  */
+
+#ifndef CAPACITY_H
+#define CAPACITY_H
 
 #include <stddef.h>
 

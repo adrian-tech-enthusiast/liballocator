@@ -1,3 +1,8 @@
+/**
+ * @file busy_source.c
+ * @brief A source during whose calls another thread is at work.
+ */
+
 #include <string.h>
 #include "busy_source.h"
 
@@ -9,6 +14,7 @@
  */
 static void let_other_thread_work(struct busy_source *busy) {
   size_t asked_count = busy->asked_count;
+  size_t block_size = busy->block_size;
   busy->asked_count = 0;
   for (size_t i = 0; i < asked_count; i++) {
     busy->blocks[i] = busy->front.allocate(busy->asked_size, busy->front.context);
@@ -18,6 +24,9 @@ static void let_other_thread_work(struct busy_source *busy) {
       busy->blocks[i] = NULL;
     }
   }
+
+  // Its blocks came through this source too.
+  busy->block_size = block_size;
 }
 
 /**
@@ -34,6 +43,7 @@ static void let_other_thread_work(struct busy_source *busy) {
 static void *allocate_busily(size_t size, void *context) {
   struct busy_source *busy = context;
   let_other_thread_work(busy);
+  busy->block_size = size;
   return busy->source.allocate(size, busy->source.context);
 }
 
@@ -42,7 +52,7 @@ static void *allocate_busily(size_t size, void *context) {
  * is freed, and before anybody knows that.
  *
  * @param void *block
- *   The block, whose bytes are lost.
+ *   The block that the test asked for last.
  * @param size_t size
  *   The new size in bytes.
  * @param void *context
@@ -59,10 +69,14 @@ static void *resize_busily(void *block, size_t size, void *context) {
     return NULL;
   }
   void *new_block = busy->source.allocate(size, busy->source.context);
-  if (new_block != NULL) {
-    busy->source.release(block, busy->source.context);
-    let_other_thread_work(busy);
+  if (new_block == NULL) {
+    return NULL;
   }
+  size_t kept_size = (size < busy->block_size) ? size : busy->block_size;
+  memcpy(new_block, block, kept_size);
+  busy->block_size = size;
+  busy->source.release(block, busy->source.context);
+  let_other_thread_work(busy);
   return new_block;
 }
 

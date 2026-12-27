@@ -213,15 +213,17 @@ struct allocator_strict {
  * @param struct allocator_strict *strict
  *   The strict allocator.
  * @param const struct allocator *source
- *   Where the blocks come from, which is copied. NULL stands for malloc().
+ *   Where the blocks come from, which is copied. NULL stands for malloc(). The strict
+ *   allocator's own functions are refused: it would ask itself without end.
  * @param size_t kept_size
  *   How many bytes of freed blocks are kept back at most, with their guards. The
  *   more there are, the later a write into a freed block is still found. With 0, a
  *   freed block goes back to the source at once.
  *
  * @return int
- *   0 when it is started. 1 when the strict allocator is NULL, when the source
- *   lacks a function, or when it is NULL in a build without malloc().
+ *   0 when it is started. 1 when the strict allocator is NULL, when the source lacks a
+ *   function or is the strict allocator itself, or when it is NULL in a build without
+ *   malloc().
  */
 int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size);
 

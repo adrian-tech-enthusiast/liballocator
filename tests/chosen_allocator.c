@@ -1,4 +1,10 @@
+/**
+ * @file chosen_allocator.c
+ * @brief C's own functions as an allocator, and one that hands each call on.
+ */
+
 #include <stdlib.h>
+#include <string.h>
 #include "chosen_allocator.h"
 
 /**
@@ -123,9 +129,13 @@ const struct allocator *plain_allocator(void) {
 
 /** {@inheritdoc} */
 void choose_allocator(const struct allocator *allocator) {
-  if (allocator == NULL) {
-    choice = plain;
-    return;
-  }
-  choice = *allocator;
+  choice = (allocator != NULL) ? *allocator : plain;
+}
+
+/** {@inheritdoc} */
+int start_plain_counter(struct allocator_counter *counter, struct allocator *functions_out) {
+  memset(counter, 0, sizeof(*counter));
+  int status = allocator_counter_start(counter, &plain);
+  *functions_out = (status == 0) ? allocator_counter_functions(counter) : plain;
+  return status;
 }

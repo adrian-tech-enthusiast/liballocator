@@ -1,3 +1,8 @@
+/**
+ * @file no_null_check.c
+ * @brief A planted mistake: nobody looks whether there is a block.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 
@@ -12,5 +17,5 @@ int main(void) {
   numbers[0] = 1;
   int result = numbers[0];
   allocator_free(numbers);
-  return result == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (result == 1) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

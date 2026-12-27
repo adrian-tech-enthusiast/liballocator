@@ -1,3 +1,8 @@
+/**
+ * @file block_table_unit_tests.h
+ * @brief The tests of the table that knows the size of each block.
+ */
+
 #ifndef BLOCK_TABLE_UNIT_TESTS_H
 #define BLOCK_TABLE_UNIT_TESTS_H
 

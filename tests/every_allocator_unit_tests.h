@@ -1,3 +1,8 @@
+/**
+ * @file every_allocator_unit_tests.h
+ * @brief The same tests on every allocator of the library.
+ */
+
 #ifndef EVERY_ALLOCATOR_UNIT_TESTS_H
 #define EVERY_ALLOCATOR_UNIT_TESTS_H
 

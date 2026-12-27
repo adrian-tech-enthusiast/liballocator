@@ -514,7 +514,8 @@ static void *resize_strictly(void *block, size_t size, void *context) {
 
 /** {@inheritdoc} */
 int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size) {
-  const struct allocator *chosen_source = allocator_source_or_default(source);
+  struct allocator own_functions = allocator_strict_functions(strict);
+  const struct allocator *chosen_source = allocator_source_or_default(source, &own_functions);
   if (strict == NULL || chosen_source == NULL) {
     return 1;
   }

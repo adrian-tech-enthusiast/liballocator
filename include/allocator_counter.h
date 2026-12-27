@@ -163,11 +163,12 @@ struct allocator_counter_report {
  * @param struct allocator_counter *counter
  *   The counter.
  * @param const struct allocator *source
- *   Where the blocks come from, which is copied. NULL stands for malloc().
+ *   Where the blocks come from, which is copied. NULL stands for malloc(). The counter's
+ *   own functions are refused: it would ask itself without end.
  *
  * @return int
- *   0 when it is started. 1 when the counter is NULL, when the source lacks a
- *   function, or when it is NULL in a build without malloc().
+ *   0 when it is started. 1 when the counter is NULL, when the source lacks a function or
+ *   is the counter itself, or when it is NULL in a build without malloc().
  */
 int allocator_counter_start(struct allocator_counter *counter, const struct allocator *source);
 

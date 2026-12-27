@@ -1,3 +1,8 @@
+/**
+ * @file leak.c
+ * @brief A planted mistake: a block is never freed.
+ */
+
 #include <stdlib.h>
 #include <allocator.h>
 

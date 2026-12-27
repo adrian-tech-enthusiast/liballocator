@@ -1,3 +1,8 @@
+/**
+ * @file stress_jobs.h
+ * @brief Right and wrong jobs for the stress allocator.
+ */
+
 #ifndef STRESS_JOBS_H
 #define STRESS_JOBS_H
 
@@ -162,7 +167,7 @@ enum allocator_job_result use_no_memory(void *context);
 enum allocator_job_result lose_block_without_message(void *context);
 
 /**
- * The same, but only when a third request is given again.
+ * Lose a block as the job above does, but only when a third request is given again.
  *
  * @param void *context
  *   The struct job_context.

@@ -1,3 +1,8 @@
+/**
+ * @file allocator_unit_tests.c
+ * @brief The tests of the three functions that give, resize and free blocks.
+ */
+
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -99,6 +104,20 @@ static int has_numbers(const int *numbers, int count) {
 }
 
 /**
+ * Create a block with the numbers of these tests in it.
+ *
+ * @return int*
+ *   The block, or NULL.
+ */
+static int *create_numbers(void) {
+  int *numbers = allocator_allocate(NUMBER_COUNT, sizeof(int));
+  if (numbers != NULL) {
+    write_numbers(numbers, NUMBER_COUNT);
+  }
+  return numbers;
+}
+
+/**
  * Ask for a block of each size, with each function that gives one.
  *
  * @return int
@@ -129,16 +148,15 @@ static int test_sizes(void) {
  *   The number of tests that failed.
  */
 static int test_allocate(void) {
-  int *numbers = allocator_allocate(NUMBER_COUNT, sizeof(int));
+  int *numbers = create_numbers();
   if (numbers == NULL) {
     return unit_test_report("allocator_allocate()", 0, "a block for 100 numbers");
   }
-  write_numbers(numbers, NUMBER_COUNT);
   int is_right = has_numbers(numbers, NUMBER_COUNT);
-  int failure_count = unit_test_report("allocator_allocate()", is_right, "a block for 100 numbers holds them");
   int is_aligned = (uintptr_t)numbers % _Alignof(max_align_t) == 0;
-  failure_count += unit_test_report("allocator_allocate()", is_aligned, "a block is aligned for every type");
   allocator_free(numbers);
+  int failure_count = unit_test_report("allocator_allocate()", is_right, "a block for 100 numbers holds them");
+  failure_count += unit_test_report("allocator_allocate()", is_aligned, "a block is aligned for every type");
   return failure_count;
 }
 
@@ -170,57 +188,72 @@ static int test_allocate_zeroed(void) {
 }
 
 /**
- * Make a block larger and smaller, and ask for sizes that are refused.
+ * Ask for sizes that are refused: the block stays as it was.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_resize(void) {
-  int *numbers = allocator_allocate(NUMBER_COUNT, sizeof(int));
+static int test_refused_sizes(void) {
+  int *numbers = create_numbers();
   if (numbers == NULL) {
-    return unit_test_report("allocator_resize()", 0, "a block to resize");
+    return unit_test_report("allocator_resize()", 0, "a block for sizes that are refused");
   }
-  write_numbers(numbers, NUMBER_COUNT);
-
-  // A size that is refused leaves the block as it was.
   void *empty = allocator_resize(numbers, 0, sizeof(int));
   void *too_large = allocator_resize(numbers, SIZE_MAX / 2 + 2, 2);
   int is_unchanged = has_numbers(numbers, NUMBER_COUNT);
+  allocator_free(numbers);
   int failure_count = unit_test_report("allocator_resize()", empty == NULL, "no items are refused");
   failure_count += unit_test_report("allocator_resize()", too_large == NULL, "a product that is too large is refused");
   failure_count += unit_test_report("allocator_resize()", is_unchanged, "the block is as it was after both");
-
-  // Ten times as large: the old numbers are there, and there is room for more.
-  int *larger = allocator_resize(numbers, 10 * NUMBER_COUNT, sizeof(int));
-  if (larger == NULL) {
-    allocator_free(numbers);
-    return failure_count + unit_test_report("allocator_resize()", 0, "a larger block");
-  }
-  int has_kept_all = has_numbers(larger, NUMBER_COUNT);
-  failure_count += unit_test_report("allocator_resize()", has_kept_all, "a larger block keeps its numbers");
-  write_numbers(larger, 10 * NUMBER_COUNT);
-
-  // Down to 5 numbers.
-  int *smaller = allocator_resize(larger, 5, sizeof(int));
-  if (smaller == NULL) {
-    allocator_free(larger);
-    return failure_count + unit_test_report("allocator_resize()", 0, "a smaller block");
-  }
-  int has_kept_first = has_numbers(smaller, 5);
-  failure_count += unit_test_report("allocator_resize()", has_kept_first, "a smaller block keeps the first ones");
-  allocator_free(smaller);
   return failure_count;
 }
 
 /**
- * Work out a size in several steps, one of which doesn't fit. Going round, each
- * of them would end with a small number, and there would be a block.
+ * Make a block ten times as large, and fill it to its last byte.
+ *
+ * @return int
+ *   0 when the test passed; otherwise 1.
+ */
+static int test_larger_block(void) {
+  int *numbers = create_numbers();
+  int *larger = allocator_resize(numbers, 10 * NUMBER_COUNT, sizeof(int));
+  if (numbers == NULL || larger == NULL) {
+    allocator_free(numbers);
+    return unit_test_report("allocator_resize()", 0, "a larger block");
+  }
+  int has_kept_all = has_numbers(larger, NUMBER_COUNT);
+  write_numbers(larger, 10 * NUMBER_COUNT);
+  allocator_free(larger);
+  return unit_test_report("allocator_resize()", has_kept_all, "a larger block keeps its numbers");
+}
+
+/**
+ * Make a block smaller.
+ *
+ * @return int
+ *   0 when the test passed; otherwise 1.
+ */
+static int test_smaller_block(void) {
+  int *numbers = create_numbers();
+  int *smaller = allocator_resize(numbers, 5, sizeof(int));
+  if (numbers == NULL || smaller == NULL) {
+    allocator_free(numbers);
+    return unit_test_report("allocator_resize()", 0, "a smaller block");
+  }
+  int has_kept_first = has_numbers(smaller, 5);
+  allocator_free(smaller);
+  return unit_test_report("allocator_resize()", has_kept_first, "a smaller block keeps the first ones");
+}
+
+/**
+ * Work out sizes in several steps, one of which doesn't fit. Going round, each of them
+ * would end with a small number, and there would be a block.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_steps(void) {
-  // Two halves of SIZE_MAX and a bit more: 16 without the check.
+static int test_steps_that_go_round(void) {
+  // Two halves of SIZE_MAX and a bit more, twice: 16 without the check.
   size_t rows = allocator_size_multiply(SIZE_MAX / 2 + 5, 2);
   size_t cells = allocator_size_multiply(rows, 2);
   void *too_many_cells = allocator_allocate(cells, 1);
@@ -232,42 +265,48 @@ static int test_steps(void) {
   void *too_large = allocator_allocate(1, with_header);
   failure_count += unit_test_report("allocator_allocate()", too_large == NULL, "a sum with a step that doesn't fit");
   allocator_free(too_large);
+  return failure_count;
+}
 
-  // The same steps with small numbers: 10 rows of 2 cells, and 16 bytes more.
-  rows = allocator_size_multiply(5, 2);
-  cells = allocator_size_multiply(rows, 2);
-  with_header = allocator_size_add(cells, 16);
+/**
+ * Work out a size in steps that fit, and then a new size with one that doesn't.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_right_steps(void) {
+  // 10 rows of 2 cells, and 16 bytes more.
+  size_t rows = allocator_size_multiply(5, 2);
+  size_t cells = allocator_size_multiply(rows, 2);
+  size_t with_header = allocator_size_add(cells, 16);
   unsigned char *block = allocator_allocate(with_header, 1);
   if (block == NULL) {
-    return failure_count + unit_test_report("allocator_allocate()", 0, "36 bytes in several steps");
+    return unit_test_report("allocator_allocate()", 0, "36 bytes in several steps");
   }
-  for (size_t i = 0; i < 36; i++) {
-    block[i] = (unsigned char)i;
-  }
-  failure_count += unit_test_report("allocator_allocate()", with_header == 36 && block[35] == 35, "36 bytes in several steps");
+  memset(block, 7, 36);
+  int failure_count = unit_test_report("allocator_allocate()", with_header == 36, "36 bytes in several steps");
 
-  // A new size with such a step leaves the old block: 16 without the check.
+  // 16 without the check.
   size_t too_many_rows = allocator_size_multiply(SIZE_MAX / 4 + 2, 8);
   void *resized = allocator_resize(block, too_many_rows, 2);
-  failure_count += unit_test_report("allocator_resize()", resized == NULL && block[35] == 35, "a step that doesn't fit leaves the block");
+  failure_count += unit_test_report("allocator_resize()", resized == NULL && block[35] == 7, "a step that doesn't fit leaves the block");
   allocator_free(block);
   return failure_count;
 }
 
 /** {@inheritdoc} */
 int run_allocator_unit_tests(void) {
-  int failure_count = 0;
-  failure_count += test_sizes();
+  int failure_count = test_sizes();
   failure_count += test_allocate();
   failure_count += test_allocate_zeroed();
-  failure_count += test_resize();
-  failure_count += test_steps();
+  failure_count += test_refused_sizes();
+  failure_count += test_larger_block();
+  failure_count += test_smaller_block();
+  failure_count += test_steps_that_go_round();
+  failure_count += test_right_steps();
 
   // Nothing to compare: the program goes on.
   allocator_free(NULL);
   failure_count += unit_test_report("allocator_free()", 1, "NULL does nothing");
-  if (failure_count > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

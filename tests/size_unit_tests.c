@@ -1,3 +1,8 @@
+/**
+ * @file size_unit_tests.c
+ * @brief The tests of sizes that are multiplied and added.
+ */
+
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -161,6 +166,21 @@ static size_t add_by_halves(size_t first, size_t second) {
 }
 
 /**
+ * Write the numbers around each power of 2.
+ *
+ * @param size_t numbers_out[NUMBER_COUNT]
+ *   Receives them.
+ */
+static void write_numbers_near_powers(size_t numbers_out[NUMBER_COUNT]) {
+  for (size_t bit = 0; bit < SIZE_BITS; bit++) {
+    size_t power = (size_t)1 << bit;
+    numbers_out[bit * NUMBERS_PER_POWER] = power - 1;
+    numbers_out[bit * NUMBERS_PER_POWER + 1] = power;
+    numbers_out[bit * NUMBERS_PER_POWER + 2] = power + 1;
+  }
+}
+
+/**
  * Compare all pairs of numbers around the powers of 2 with the results that come
  * from their halves.
  *
@@ -169,23 +189,18 @@ static size_t add_by_halves(size_t first, size_t second) {
  */
 static int test_powers(void) {
   size_t numbers[NUMBER_COUNT];
-  for (size_t bit = 0; bit < SIZE_BITS; bit++) {
-    size_t power = (size_t)1 << bit;
-    numbers[bit * NUMBERS_PER_POWER] = power - 1;
-    numbers[bit * NUMBERS_PER_POWER + 1] = power;
-    numbers[bit * NUMBERS_PER_POWER + 2] = power + 1;
-  }
+  write_numbers_near_powers(numbers);
   size_t wrong_products = 0;
   size_t wrong_sums = 0;
-  for (size_t i = 0; i < NUMBER_COUNT; i++) {
-    for (size_t j = 0; j < NUMBER_COUNT; j++) {
-      size_t product = allocator_size_multiply(numbers[i], numbers[j]);
-      size_t expected_product = multiply_by_halves(numbers[i], numbers[j]);
-      size_t sum = allocator_size_add(numbers[i], numbers[j]);
-      size_t expected_sum = add_by_halves(numbers[i], numbers[j]);
-      wrong_products += product != expected_product;
-      wrong_sums += sum != expected_sum;
-    }
+  for (size_t i = 0; i < NUMBER_COUNT * NUMBER_COUNT; i++) {
+    size_t first = numbers[i / NUMBER_COUNT];
+    size_t second = numbers[i % NUMBER_COUNT];
+    size_t product = allocator_size_multiply(first, second);
+    size_t expected_product = multiply_by_halves(first, second);
+    size_t sum = allocator_size_add(first, second);
+    size_t expected_sum = add_by_halves(first, second);
+    wrong_products += (product == expected_product) ? 0 : 1;
+    wrong_sums += (sum == expected_sum) ? 0 : 1;
   }
   int failure_count = unit_test_report("allocator_size_multiply()", wrong_products == 0, "all pairs around the powers of 2");
   failure_count += unit_test_report("allocator_size_add()", wrong_sums == 0, "all pairs around the powers of 2");
@@ -196,8 +211,5 @@ static int test_powers(void) {
 int run_size_unit_tests(void) {
   int failure_count = test_edges();
   failure_count += test_powers();
-  if (failure_count > 0) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
+  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

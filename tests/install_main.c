@@ -20,6 +20,9 @@ int main(void) {
   int null_status = allocator_counter_install(NULL);
   int first_status = allocator_counter_install(&counter);
   printf("allocator_counter_install() gives %d for NULL, and then %d.\n", null_status, first_status);
+  if (first_status != 0) {
+    return EXIT_FAILURE;
+  }
   void *block = allocator_allocate(1, 1);
   if (block == NULL) {
     return EXIT_FAILURE;

@@ -1,3 +1,8 @@
+/**
+ * @file set_unit_tests.h
+ * @brief The tests of allocator_set(), and of what an allocator is asked for.
+ */
+
 #ifndef SET_UNIT_TESTS_H
 #define SET_UNIT_TESTS_H
 

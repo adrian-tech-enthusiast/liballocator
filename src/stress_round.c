@@ -573,7 +573,8 @@ static void allocator_stress_end_round(struct allocator_stress *stress) {
 
 /** {@inheritdoc} */
 int allocator_stress_start(struct allocator_stress *stress, const struct allocator *source) {
-  const struct allocator *checked_source = allocator_source_or_default(source);
+  struct allocator own_functions = allocator_stress_functions(stress);
+  const struct allocator *checked_source = allocator_source_or_default(source, &own_functions);
   if (stress == NULL || checked_source == NULL) {
     return 1;
   }

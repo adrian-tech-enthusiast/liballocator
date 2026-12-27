@@ -1,3 +1,8 @@
+/**
+ * @file locked_arena.c
+ * @brief An arena with a lock around it, for a program with several threads.
+ */
+
 #include "locked_arena.h"
 
 /**
