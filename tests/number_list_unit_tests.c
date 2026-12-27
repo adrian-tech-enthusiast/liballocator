@@ -58,7 +58,7 @@ static int test_add(void) {
 static int is_list_of(const struct allocator_number_list *list, const int is_there[LARGEST_NUMBER + 1]) {
   size_t place = 0;
   for (size_t number = 0; number <= LARGEST_NUMBER; number++) {
-    if (is_there[number] == 1) {
+    if (is_there[number] != 0) {
       if (place >= list->count || list->numbers[place] != number) {
         return 0;
       }
@@ -128,7 +128,7 @@ static int test_no_first_memory(void) {
   int status = allocator_internal_number_list_add(&list, 5, &functions);
   int is_empty = list.count == 0 && list.numbers == NULL;
   allocator_internal_number_list_free(&list, &functions);
-  return unit_test_report("a list without memory", start_status == 0 && status == 1 && is_empty, "the first number is refused");
+  return unit_test_report("a list without memory", start_status == 0 && status == 1 && is_empty != 0, "the first number is refused");
 }
 
 /**
@@ -151,7 +151,7 @@ static int test_full_list(void) {
   int same_status = allocator_internal_number_list_insert(&list, 126, &functions);
   int is_same = list.count == 64 && list.numbers[1] == 2 && list.numbers[63] == 126;
   int failure_count = unit_test_report("a list without memory", failed_count == 0, "there is room for 64 numbers");
-  failure_count += unit_test_report("a list without memory", insert_status == 1 && is_same, "a number that needs more room is refused, and the list is as it was");
+  failure_count += unit_test_report("a list without memory", insert_status == 1 && is_same != 0, "a number that needs more room is refused, and the list is as it was");
   failure_count += unit_test_report("a list without memory", same_status == 0, "a number that is there already needs none");
   allocator_internal_number_list_free(&list, &functions);
   size_t block_count = allocator_counter_blocks(&counter);

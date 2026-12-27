@@ -40,6 +40,6 @@ struct allocator allocator_internal_without_functions(void);
  *   The source; NULL when it can't stand behind that one, or when it lacks a function, as
  *   the one of a build without malloc() does.
  */
-const struct allocator *allocator_internal_source_or_default(const struct allocator *source, const struct allocator *front);
+const struct allocator* allocator_internal_source_or_default(const struct allocator *source, const struct allocator *front);
 
 #endif // COMPLETE_ALLOCATOR_H

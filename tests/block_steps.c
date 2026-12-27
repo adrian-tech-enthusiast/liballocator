@@ -50,7 +50,7 @@ static int is_right_place(const struct block_player *player, const unsigned char
  * @return unsigned char*
  *   The block, or NULL.
  */
-static unsigned char *ask_for_step(const struct allocator *functions, const struct block_step *step, unsigned char *block) {
+static unsigned char* ask_for_step(const struct allocator *functions, const struct block_step *step, unsigned char *block) {
   if (step->action == ALLOCATE) {
     return functions->allocate(step->size, functions->context);
   }

@@ -34,7 +34,7 @@ static atomic_int is_closed = 0;
  * @return const struct allocator*
  *   The program's own, or the default.
  */
-static const struct allocator *current_allocator(void) {
+static const struct allocator* current_allocator(void) {
   if (own_allocator.allocate != NULL) {
     return &own_allocator;
   }
@@ -72,7 +72,7 @@ int allocator_set(const struct allocator *allocator) {
 }
 
 /** {@inheritdoc} */
-void *allocator_allocate(size_t count, size_t size) {
+void* allocator_allocate(size_t count, size_t size) {
   size_t byte_count = allocator_size_multiply(count, size);
   if (!is_valid_size(byte_count)) {
     return NULL;
@@ -90,7 +90,7 @@ void *allocator_allocate(size_t count, size_t size) {
 }
 
 /** {@inheritdoc} */
-void *allocator_allocate_zeroed(size_t count, size_t size) {
+void* allocator_allocate_zeroed(size_t count, size_t size) {
   size_t byte_count = allocator_size_multiply(count, size);
   void *block = allocator_allocate(byte_count, 1);
   if (block == NULL) {
@@ -101,7 +101,7 @@ void *allocator_allocate_zeroed(size_t count, size_t size) {
 }
 
 /** {@inheritdoc} */
-void *allocator_resize(void *block, size_t count, size_t size) {
+void* allocator_resize(void *block, size_t count, size_t size) {
   if (block == NULL) {
     return allocator_allocate(count, size);
   }
@@ -138,7 +138,7 @@ static int is_growing_array(const void *block, size_t count, const size_t *capac
 }
 
 /** {@inheritdoc} */
-void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
+void* allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
   if (size == 0 || !is_growing_array(block, count, capacity)) {
     return NULL;
   }

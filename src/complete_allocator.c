@@ -44,7 +44,7 @@ static int allocator_can_stand_behind(const struct allocator *allocator, const s
 }
 
 /** {@inheritdoc} */
-const struct allocator *allocator_internal_source_or_default(const struct allocator *source, const struct allocator *front) {
+const struct allocator* allocator_internal_source_or_default(const struct allocator *source, const struct allocator *front) {
   const struct allocator *chosen_source = source;
   if (source == NULL) {
     chosen_source = allocator_internal_default();

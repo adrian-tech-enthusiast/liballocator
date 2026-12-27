@@ -19,6 +19,16 @@
 #define TRY_COUNT 5
 
 /**
+ * A function of the counter that says which call has to fail.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param size_t call_number
+ *   The number of the call.
+ */
+typedef void (*failure_function)(struct allocator_counter *counter, size_t call_number);
+
+/**
  * Which call has to fail, and what five calls then give.
  */
 struct failure_case {
@@ -33,9 +43,9 @@ struct failure_case {
   /**
    * The function that sets the failure.
    *
-   * @var void (*fail)(struct allocator_counter *counter, size_t call_number).
+   * @var failure_function fail.
    */
-  void (*fail)(struct allocator_counter *counter, size_t call_number);
+  failure_function fail;
 
   /**
    * The number it gets.

@@ -204,7 +204,7 @@ int allocator_counter_install(struct allocator_counter *counter);
  *   The counter, which stays as long as the program. It counts nothing before it is installed or
  *   started.
  */
-struct allocator_counter *allocator_counter_of_program(void);
+struct allocator_counter* allocator_counter_of_program(void);
 
 /**
  * Start a counter as allocator_counter_start() does, once too, and let it know the size

@@ -38,18 +38,18 @@ struct allocator {
    * Gives a block, aligned like one of malloc(), or NULL. The size in bytes is
    * never 0.
    *
-   * @var void *(*allocate)(size_t size, void *context).
+   * @var void* (*allocate)(size_t size, void *context).
    */
-  void *(*allocate)(size_t size, void *context);
+  void* (*allocate)(size_t size, void *context);
 
   /**
    * Gives a block another size, as realloc() does: it may move, and keeps the
    * bytes that fit into both sizes. When it gives NULL, the old block is as it
    * was. The block is never NULL, and the size in bytes never 0.
    *
-   * @var void *(*resize)(void *block, size_t size, void *context).
+   * @var void* (*resize)(void *block, size_t size, void *context).
    */
-  void *(*resize)(void *block, size_t size, void *context);
+  void* (*resize)(void *block, size_t size, void *context);
 
   /**
    * Frees a block. It is never NULL.

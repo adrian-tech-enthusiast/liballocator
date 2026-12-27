@@ -15,6 +15,6 @@
  *   malloc(), realloc() and free(). In a build with ALLOCATOR_WITHOUT_MALLOC,
  *   one that never gives a block, and has no functions to resize or free one.
  */
-const struct allocator *allocator_internal_default(void);
+const struct allocator* allocator_internal_default(void);
 
 #endif // DEFAULT_ALLOCATOR_H

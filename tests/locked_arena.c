@@ -16,7 +16,7 @@
  * @return void*
  *   The block, or NULL. NULL also when the lock can't be taken.
  */
-static void *allocate_locked(size_t size, void *context) {
+static void* allocate_locked(size_t size, void *context) {
   struct locked_arena *locked = context;
   int status = mtx_lock(&locked->lock);
   if (status != thrd_success) {
@@ -41,7 +41,7 @@ static void *allocate_locked(size_t size, void *context) {
  * @return void*
  *   The block, or NULL. NULL also when the lock can't be taken.
  */
-static void *resize_locked(void *block, size_t size, void *context) {
+static void* resize_locked(void *block, size_t size, void *context) {
   struct locked_arena *locked = context;
   int status = mtx_lock(&locked->lock);
   if (status != thrd_success) {

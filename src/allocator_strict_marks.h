@@ -37,7 +37,7 @@ size_t allocator_internal_strict_whole_size(size_t size);
  * @return unsigned char*
  *   The block, which begins behind the first guard.
  */
-unsigned char *allocator_internal_strict_fill_new(unsigned char *whole_block, size_t size);
+unsigned char* allocator_internal_strict_fill_new(unsigned char *whole_block, size_t size);
 
 /**
  * Fill a block that was freed. Its guards stay.

@@ -18,7 +18,7 @@
  * @return void*
  *   The block, or NULL.
  */
-static void *allocate_plainly(size_t size, void *context) {
+static void* allocate_plainly(size_t size, void *context) {
   (void)context;
   return malloc(size);
 }
@@ -36,7 +36,7 @@ static void *allocate_plainly(size_t size, void *context) {
  * @return void*
  *   The block, or NULL.
  */
-static void *resize_plainly(void *block, size_t size, void *context) {
+static void* resize_plainly(void *block, size_t size, void *context) {
   (void)context;
   return realloc(block, size);
 }
@@ -75,7 +75,7 @@ static struct allocator choice = {allocate_plainly, resize_plainly, free_plainly
  * @return void*
  *   The block, or NULL.
  */
-static void *hand_on_allocate(size_t size, void *context) {
+static void* hand_on_allocate(size_t size, void *context) {
   const struct allocator *chosen = context;
   return chosen->allocate(size, chosen->context);
 }
@@ -93,7 +93,7 @@ static void *hand_on_allocate(size_t size, void *context) {
  * @return void*
  *   The block, or NULL.
  */
-static void *hand_on_resize(void *block, size_t size, void *context) {
+static void* hand_on_resize(void *block, size_t size, void *context) {
   const struct allocator *chosen = context;
   return chosen->resize(block, size, chosen->context);
 }
@@ -118,12 +118,12 @@ static void hand_on_free(void *block, void *context) {
 static const struct allocator handing_on = {hand_on_allocate, hand_on_resize, hand_on_free, &choice};
 
 /** {@inheritdoc} */
-const struct allocator *chosen_allocator(void) {
+const struct allocator* chosen_allocator(void) {
   return &handing_on;
 }
 
 /** {@inheritdoc} */
-const struct allocator *plain_allocator(void) {
+const struct allocator* plain_allocator(void) {
   return &plain;
 }
 

@@ -19,7 +19,7 @@
  * @return void*
  *   The source's block, or NULL.
  */
-void *allocator_internal_counter_allocate_measured(struct allocator_counter *counter, size_t size);
+void* allocator_internal_counter_allocate_measured(struct allocator_counter *counter, size_t size);
 
 /**
  * Give a block another size, and measure it.
@@ -37,7 +37,7 @@ void *allocator_internal_counter_allocate_measured(struct allocator_counter *cou
  * @return void*
  *   The source's block, or NULL, and then the old one is as it was.
  */
-void *allocator_internal_counter_resize_measured(struct allocator_counter *counter, void *block, size_t size);
+void* allocator_internal_counter_resize_measured(struct allocator_counter *counter, void *block, size_t size);
 
 /**
  * Free a block, and measure it no more.

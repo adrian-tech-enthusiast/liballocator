@@ -141,7 +141,7 @@ end is enough:
 #include <allocator_size.h>
 
 // A header of 16 bytes, and behind it a table of numbers for each thread.
-static unsigned char *create_tables(size_t threads, size_t rows, size_t columns) {
+static unsigned char* create_tables(size_t threads, size_t rows, size_t columns) {
   size_t cells = allocator_size_multiply(rows, columns);
   size_t all_cells = allocator_size_multiply(cells, threads);
   size_t table_bytes = allocator_size_multiply(all_cells, sizeof(double));
@@ -292,13 +292,13 @@ a `struct allocator`, and sets it at its start. This one shows each call:
 #include <stdlib.h>
 #include <allocator.h>
 
-static void *show_allocate(size_t size, void *context) {
+static void* show_allocate(size_t size, void *context) {
   FILE *stream = context;
   fprintf(stream, "allocate %zu bytes\n", size);
   return malloc(size);
 }
 
-static void *show_resize(void *block, size_t size, void *context) {
+static void* show_resize(void *block, size_t size, void *context) {
   FILE *stream = context;
   fprintf(stream, "resize to %zu bytes\n", size);
   return realloc(block, size);
@@ -765,7 +765,7 @@ struct locked_arena {
   mtx_t lock;              // From <threads.h>. Use the lock of your system.
 };
 
-static void *allocate_locked(size_t size, void *context) {
+static void* allocate_locked(size_t size, void *context) {
   struct locked_arena *locked = context;
   if (mtx_lock(&locked->lock) != thrd_success) {
     return NULL;

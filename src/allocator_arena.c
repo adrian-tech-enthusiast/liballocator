@@ -210,7 +210,7 @@ static void arena_use_stretch(struct allocator_arena *arena, struct arena_stretc
  * @return void*
  *   The block in it, or NULL when no stretch is large enough.
  */
-static void *arena_place(struct allocator_arena *arena, size_t piece_size) {
+static void* arena_place(struct allocator_arena *arena, size_t piece_size) {
   struct arena_stretch stretch = arena_next_stretch(arena, 0);
   while (stretch.size != 0) {
     if (stretch.size >= piece_size) {
@@ -236,7 +236,7 @@ static void *arena_place(struct allocator_arena *arena, size_t piece_size) {
  * @return void*
  *   The block, or NULL when there is no room.
  */
-static void *allocate_in_arena(size_t size, void *context) {
+static void* allocate_in_arena(size_t size, void *context) {
   struct allocator_arena *arena = context;
   size_t piece_size = arena_piece_size_for(arena, size);
   if (piece_size == 0) {
@@ -273,7 +273,7 @@ static void free_in_arena(void *block, void *context) {
  * @return void*
  *   The new block, or NULL when there is no room, and then the old one is as it was.
  */
-static void *arena_move_block(struct allocator_arena *arena, void *block, size_t piece_size) {
+static void* arena_move_block(struct allocator_arena *arena, void *block, size_t piece_size) {
   void *new_block = arena_place(arena, piece_size);
   if (new_block == NULL) {
     return NULL;
@@ -299,7 +299,7 @@ static void *arena_move_block(struct allocator_arena *arena, void *block, size_t
  * @return void*
  *   The block, or NULL when there is no room, and then the old one is as it was.
  */
-static void *resize_in_arena(void *block, size_t size, void *context) {
+static void* resize_in_arena(void *block, size_t size, void *context) {
   struct allocator_arena *arena = context;
   size_t piece_size = arena_piece_size_for(arena, size);
   if (piece_size == 0) {

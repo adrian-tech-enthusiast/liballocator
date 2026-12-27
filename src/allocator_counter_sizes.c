@@ -106,7 +106,7 @@ static void counter_record_block(struct allocator_counter *counter, void *block,
 }
 
 /** {@inheritdoc} */
-void *allocator_internal_counter_allocate_measured(struct allocator_counter *counter, size_t size) {
+void* allocator_internal_counter_allocate_measured(struct allocator_counter *counter, size_t size) {
   int status = counter_claim(counter, size);
   if (status != 0) {
     return NULL;
@@ -134,7 +134,7 @@ void *allocator_internal_counter_allocate_measured(struct allocator_counter *cou
  * @return void*
  *   The source's block, or NULL, and then the old one is as it was.
  */
-static void *counter_resize_within_limit(struct allocator_counter *counter, const struct allocator_block_record *record, size_t size) {
+static void* counter_resize_within_limit(struct allocator_counter *counter, const struct allocator_block_record *record, size_t size) {
   // A block that doesn't grow is never refused, also above the limit.
   if (size <= record->size) {
     return counter->source.resize(record->block, size, counter->source.context);
@@ -175,7 +175,7 @@ static void counter_put_back(struct allocator_counter *counter, struct allocator
 }
 
 /** {@inheritdoc} */
-void *allocator_internal_counter_resize_measured(struct allocator_counter *counter, void *block, size_t size) {
+void* allocator_internal_counter_resize_measured(struct allocator_counter *counter, void *block, size_t size) {
   struct allocator_block_record record = allocator_internal_block_table_remove(&counter->table, block);
   if (record.block == NULL) {
     // The block isn't from this counter, so there is nothing to measure.

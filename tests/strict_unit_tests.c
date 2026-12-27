@@ -280,7 +280,7 @@ static int test_near_bytes(void) {
   }
   size_t wrong_count = change_near_bytes(&setup, block, 13);
   int is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == NEAR_BYTES && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == NEAR_BYTES;
-  failure_count += unit_test_report("a byte near a block", wrong_count == 0 && is_right_kind, "each one is told once");
+  failure_count += unit_test_report("a byte near a block", wrong_count == 0 && is_right_kind != 0, "each one is told once");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2 * NEAR_BYTES, "nothing near a block is told a second time");
   return failure_count;
@@ -536,7 +536,7 @@ static int test_request_numbers(void) {
   }
   int is_refused = unknown_block == NULL && refused_block == NULL && huge_block == NULL;
   size_t mistake_count = allocator_strict_finish(&setup.strict);
-  failure_count += unit_test_report("the number of a request", is_refused && mistake_count == 2, "the unknown block and the last one are told");
+  failure_count += unit_test_report("the number of a request", is_refused != 0 && mistake_count == 2, "the unknown block and the last one are told");
   failure_count += unit_test_report("the number of a request", setup.last_request_number == 4, "three that failed count too");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2, "a block can be freed after the end");
@@ -691,7 +691,7 @@ static int test_damaged_block_left(void) {
   block[10] ^= 1;
   size_t mistake_count = allocator_strict_finish(&setup.strict);
   int is_told = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == 1 && setup.finding_counts[ALLOCATOR_BLOCK_LEFT] == 1;
-  failure_count += unit_test_report("a damaged block that is left", mistake_count == 2 && is_told, "both mistakes are told at the end");
+  failure_count += unit_test_report("a damaged block that is left", mistake_count == 2 && is_told != 0, "both mistakes are told at the end");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2, "a damaged block that is left");
   return failure_count;

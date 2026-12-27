@@ -19,7 +19,7 @@
  * @return void*
  *   NULL.
  */
-static void *allocate_nothing(size_t size, void *context) {
+static void* allocate_nothing(size_t size, void *context) {
   (void)size;
   (void)context;
   return NULL;
@@ -38,7 +38,7 @@ static void *allocate_nothing(size_t size, void *context) {
  * @return void*
  *   NULL.
  */
-static void *resize_nothing(void *block, size_t size, void *context) {
+static void* resize_nothing(void *block, size_t size, void *context) {
   (void)block;
   (void)size;
   (void)context;

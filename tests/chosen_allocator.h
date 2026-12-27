@@ -16,7 +16,7 @@
  * @return const struct allocator*
  *   The allocator.
  */
-const struct allocator *chosen_allocator(void);
+const struct allocator* chosen_allocator(void);
 
 /**
  * Give C's own three functions as an allocator. The test program calls them
@@ -25,7 +25,7 @@ const struct allocator *chosen_allocator(void);
  * @return const struct allocator*
  *   The allocator.
  */
-const struct allocator *plain_allocator(void);
+const struct allocator* plain_allocator(void);
 
 /**
  * Choose where the blocks come from. Every block of the last one has to be

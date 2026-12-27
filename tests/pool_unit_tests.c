@@ -346,27 +346,23 @@ struct strict_pool {
 };
 
 /**
- * Tell whether a pool starts, or not, as a case says.
+ * Check that a pool starts, or not, as a case says.
  *
  * @param unsigned char *memory
  *   An array that starts at a multiple of 16.
  * @param const struct start_case *test
- *   The case.
+ *   The case. A number of 0 blocks means that the pool has to be refused.
  *
  * @return int
- *   1 when it does; otherwise 0.
+ *   0 when it does; otherwise 1.
  */
-static int is_right_start(unsigned char *memory, const struct start_case *test) {
+static int check_start(unsigned char *memory, const struct start_case *test) {
   struct allocator_pool pool;
+  int expected_status = (test->expected_count == 0) ? 1 : 0;
   int status = allocator_pool_start(&pool, memory + test->offset, test->size, test->block_size);
-  if (test->expected_count == 0) {
-    return status == 1;
-  }
-  if (status != 0) {
-    return 0;
-  }
-  size_t block_count = allocator_pool_capacity(&pool);
-  return block_count == test->expected_count;
+  size_t block_count = (status == 0) ? allocator_pool_capacity(&pool) : 0;
+  int is_right = status == expected_status && block_count == test->expected_count;
+  return unit_test_report("allocator_pool_start()", is_right, test->name);
 }
 
 /**
@@ -379,8 +375,7 @@ static int test_start(void) {
   _Alignas(16) unsigned char memory[96];
   int failure_count = 0;
   for (size_t i = 0; i < sizeof(start_cases) / sizeof(start_cases[0]); i++) {
-    int is_right = is_right_start(memory, &start_cases[i]);
-    failure_count += unit_test_report("allocator_pool_start()", is_right, start_cases[i].name);
+    failure_count += check_start(memory, &start_cases[i]);
   }
   struct allocator_pool pool;
   int no_pool_status = allocator_pool_start(NULL, memory, sizeof(memory), 16);
@@ -571,13 +566,13 @@ static int play_pool_steps(struct allocator_pool *pool, const struct pool_script
   struct block_player player = create_block_player(script->subject, functions, memory, script->size);
   size_t needed_blocks = allocator_pool_needed_blocks(pool);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s: 0 without a block", script->subject);  // Each name fits, here and below.
+  (void)snprintf(name, sizeof(name), "%s: 0 without a block", script->subject);  // The room is enough for each name.
   int failure_count = unit_test_report("allocator_pool_needed_blocks()", needed_blocks == 0, name);
   for (size_t i = 0; i < script->step_count; i++) {
     const struct pool_step *expected = &script->steps[i];
     failure_count += play_block_step(&player, &expected->step);
     needed_blocks = allocator_pool_needed_blocks(pool);
-    (void)snprintf(name, sizeof(name), "%s: %s", script->subject, expected->step.name);
+    (void)snprintf(name, sizeof(name), "%s: %s", script->subject, expected->step.name);  // The same.
     failure_count += unit_test_report("allocator_pool_needed_blocks()", needed_blocks == expected->needed_blocks, name);
   }
   return failure_count;

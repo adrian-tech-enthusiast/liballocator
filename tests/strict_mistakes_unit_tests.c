@@ -642,7 +642,7 @@ static int test_right_program(void) {
   int is_strictly_right = do_it_right(&functions, &wrong_block);
   size_t mistake_count = allocator_strict_finish(&strict);
   int is_right = is_kindly_right != 0 && is_strictly_right != 0;
-  return unit_test_report("a right program", is_right && mistake_count == 0, "it is right with both allocators");
+  return unit_test_report("a right program", is_right != 0 && mistake_count == 0, "it is right with both allocators");
 }
 
 /** {@inheritdoc} */

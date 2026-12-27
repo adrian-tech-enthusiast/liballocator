@@ -50,7 +50,7 @@ static int counter_has_to_refuse(const struct allocator_counter *counter, size_t
   size_t last_failure = atomic_load(&counter->last_failure);
   size_t block_limit = atomic_load(&counter->block_limit);
   int is_chosen = call >= first_failure && call <= last_failure;
-  return is_chosen || size > block_limit;
+  return is_chosen != 0 || size > block_limit;
 }
 
 /**
@@ -64,7 +64,7 @@ static int counter_has_to_refuse(const struct allocator_counter *counter, size_t
  * @return void*
  *   The source's block, or NULL.
  */
-static void *counter_allocate(struct allocator_counter *counter, size_t size) {
+static void* counter_allocate(struct allocator_counter *counter, size_t size) {
   if (counter->is_measuring == 0) {
     return counter->source.allocate(size, counter->source.context);
   }
@@ -82,7 +82,7 @@ static void *counter_allocate(struct allocator_counter *counter, size_t size) {
  * @return void*
  *   The source's block, or NULL.
  */
-static void *allocate_and_count(size_t size, void *context) {
+static void* allocate_and_count(size_t size, void *context) {
   struct allocator_counter *counter = context;
   size_t call = counter_count_call(counter);
   if (counter_has_to_refuse(counter, call, size)) {
@@ -108,7 +108,7 @@ static void *allocate_and_count(size_t size, void *context) {
  * @return void*
  *   The source's block, or NULL, and then the old one is as it was.
  */
-static void *resize_and_count(void *block, size_t size, void *context) {
+static void* resize_and_count(void *block, size_t size, void *context) {
   struct allocator_counter *counter = context;
   size_t call = counter_count_call(counter);
   if (counter_has_to_refuse(counter, call, size)) {
@@ -150,7 +150,7 @@ static void free_and_count(void *block, void *context) {
  *   The source. NULL when the counter can't start: it is NULL itself, the source lacks a
  *   function or is the counter, or malloc() isn't in this build.
  */
-static const struct allocator *counter_choose_source(struct allocator_counter *counter, const struct allocator *source) {
+static const struct allocator* counter_choose_source(struct allocator_counter *counter, const struct allocator *source) {
   if (counter == NULL) {
     return NULL;
   }
@@ -196,7 +196,7 @@ int allocator_counter_install(struct allocator_counter *counter) {
 }
 
 /** {@inheritdoc} */
-struct allocator_counter *allocator_counter_of_program(void) {
+struct allocator_counter* allocator_counter_of_program(void) {
   return &program_counter;
 }
 

@@ -186,7 +186,7 @@ static size_t add_block(struct counted_table *counted, size_t index, size_t size
  */
 static size_t remove_block(struct counted_table *counted, size_t index) {
   const void *block = addresses + index * ADDRESS_DISTANCE;
-  struct allocator_block_record *found = allocator_internal_block_table_find(&counted->table, block);
+  const struct allocator_block_record *found = allocator_internal_block_table_find(&counted->table, block);
   if (found == NULL) {
     return 1;
   }
@@ -323,7 +323,7 @@ static int test_full_table(void) {
   int start_status = start_counted_table(&counted);
   size_t block_count = fill_table(&counted);
   int failure_count = unit_test_report("no memory for a larger table", start_status == 0 && block_count == counted.table.capacity / 2, "half of the places can be used");
-  struct allocator_block_record *found = allocator_internal_block_table_find(&counted.table, addresses);
+  const struct allocator_block_record *found = allocator_internal_block_table_find(&counted.table, addresses);
   if (found == NULL) {
     return failure_count + unit_test_report("no memory for a larger table", 0, "the first record is there");
   }
@@ -347,7 +347,7 @@ static int test_full_table(void) {
  * @return void*
  *   The block, or NULL.
  */
-static void *allocate_slowly(size_t size, void *context) {
+static void* allocate_slowly(size_t size, void *context) {
   struct slow_source *slow = context;
   int place_count = slow->place_count;
   slow->place_count = 0;
@@ -493,7 +493,7 @@ static int test_largest_table(void) {
   int status = allocator_internal_block_table_reserve(&counted.table, &counted.source);
   size_t call_count = allocator_counter_calls(&counted.counter);
   int is_same = counted.table.reserved_count == counted.table.capacity / 2 && counted.table.records == NULL;
-  int failure_count = unit_test_report("the largest table", start_status == 0 && status == 1 && is_same, "it can't grow");
+  int failure_count = unit_test_report("the largest table", start_status == 0 && status == 1 && is_same != 0, "it can't grow");
   failure_count += unit_test_report("the largest table", call_count == 0, "the source is never asked");
   return failure_count;
 }

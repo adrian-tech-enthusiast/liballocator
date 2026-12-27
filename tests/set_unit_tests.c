@@ -152,7 +152,7 @@ static const struct call_case call_cases[] = {
  * @return void*
  *   The recorder's answer.
  */
-static void *record_allocate(size_t size, void *context) {
+static void* record_allocate(size_t size, void *context) {
   struct recorder *recorder = context;
   recorder->call_count++;
   recorder->function = 'a';
@@ -174,7 +174,7 @@ static void *record_allocate(size_t size, void *context) {
  * @return void*
  *   The recorder's answer.
  */
-static void *record_resize(void *block, size_t size, void *context) {
+static void* record_resize(void *block, size_t size, void *context) {
   struct recorder *recorder = context;
   recorder->call_count++;
   recorder->function = 'r';
@@ -229,7 +229,7 @@ static void choose_recorder(struct recorder *recorder, void *answer) {
  * @return void*
  *   What the program gets, or NULL.
  */
-static void *make_call(const struct call_case *test, void *block) {
+static void* make_call(const struct call_case *test, void *block) {
   switch (test->function) {
     case 'a':
       return allocator_allocate(test->count, test->size);

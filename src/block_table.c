@@ -159,7 +159,7 @@ static size_t block_table_reserve_or_tell_capacity(struct allocator_block_table 
  * @return struct allocator_block_record*
  *   The array, or NULL when there is no memory.
  */
-static struct allocator_block_record *create_records(size_t capacity, const struct allocator *source) {
+static struct allocator_block_record* create_records(size_t capacity, const struct allocator *source) {
   size_t size = allocator_size_multiply(capacity, sizeof(struct allocator_block_record));
   if (size == SIZE_MAX) {
     return NULL;
@@ -210,7 +210,7 @@ static void block_table_move_records(struct allocator_block_table *table, struct
  *   The array that nobody needs any more: the old one, or the new one; NULL when
  *   the table had none.
  */
-static struct allocator_block_record *block_table_replace_records(struct allocator_block_table *table, struct allocator_block_record *records, size_t capacity) {
+static struct allocator_block_record* block_table_replace_records(struct allocator_block_table *table, struct allocator_block_record *records, size_t capacity) {
   struct allocator_block_record *unused_records = records;
   allocator_internal_block_table_lock(table);
   if (table->capacity < capacity) {
@@ -278,7 +278,7 @@ void allocator_internal_block_table_give_back(struct allocator_block_table *tabl
 }
 
 /** {@inheritdoc} */
-void *allocator_internal_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size) {
+void* allocator_internal_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size) {
   int status = allocator_internal_block_table_reserve(table, source);
   if (status != 0) {
     return NULL;
@@ -300,7 +300,7 @@ void allocator_internal_block_table_put(struct allocator_block_table *table, con
 }
 
 /** {@inheritdoc} */
-struct allocator_block_record *allocator_internal_block_table_find(const struct allocator_block_table *table, const void *block) {
+struct allocator_block_record* allocator_internal_block_table_find(const struct allocator_block_table *table, const void *block) {
   if (table->capacity == 0) {
     return NULL;
   }
@@ -340,7 +340,7 @@ struct allocator_block_record allocator_internal_block_table_take(struct allocat
 struct allocator_block_record allocator_internal_block_table_remove(struct allocator_block_table *table, const void *block) {
   struct allocator_block_record record = {.block = NULL};
   allocator_internal_block_table_lock(table);
-  struct allocator_block_record *found = allocator_internal_block_table_find(table, block);
+  const struct allocator_block_record *found = allocator_internal_block_table_find(table, block);
   if (found != NULL) {
     record = allocator_internal_block_table_take(table, found);
   }

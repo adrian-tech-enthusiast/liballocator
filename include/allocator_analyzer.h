@@ -29,7 +29,7 @@
  * @return void*
  *   The block, or NULL.
  */
-static inline void *allocator_allocate(size_t count, size_t size) {
+static inline void* allocator_allocate(size_t count, size_t size) {
   return malloc(count * size);
 }
 
@@ -44,7 +44,7 @@ static inline void *allocator_allocate(size_t count, size_t size) {
  * @return void*
  *   The block, or NULL.
  */
-static inline void *allocator_allocate_zeroed(size_t count, size_t size) {
+static inline void* allocator_allocate_zeroed(size_t count, size_t size) {
   return calloc(count, size);
 }
 
@@ -61,7 +61,7 @@ static inline void *allocator_allocate_zeroed(size_t count, size_t size) {
  * @return void*
  *   The block with its new size, or NULL.
  */
-static inline void *allocator_resize(void *block, size_t count, size_t size) {
+static inline void* allocator_resize(void *block, size_t count, size_t size) {
   // After realloc() with NULL, the analyzer takes NULL for freed, and calls the next such
   // request a double free.
   if (block == NULL) {
@@ -85,7 +85,7 @@ static inline void *allocator_resize(void *block, size_t count, size_t size) {
  * @return void*
  *   The array with room for one more item, or NULL.
  */
-static inline void *allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
+static inline void* allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
   if (count < *capacity) {
     return block;
   }
