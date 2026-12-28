@@ -29,7 +29,7 @@ static void* allocate_nothing(size_t size, void *context) {
  * The default of a device without malloc(). Without a block, nobody resizes or
  * frees one.
  */
-static const struct allocator default_allocator = {allocate_nothing, NULL, NULL, NULL};
+static const struct allocator default_allocator = {.allocate = allocate_nothing, .resize = NULL, .release = NULL, .context = NULL};
 
 #else
 
@@ -83,7 +83,7 @@ static void free_with_free(void *block, void *context) {
 /**
  * C's own three functions.
  */
-static const struct allocator default_allocator = {allocate_with_malloc, resize_with_realloc, free_with_free, NULL};
+static const struct allocator default_allocator = {.allocate = allocate_with_malloc, .resize = resize_with_realloc, .release = free_with_free, .context = NULL};
 
 #endif // ALLOCATOR_WITHOUT_MALLOC
 

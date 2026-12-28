@@ -14,8 +14,8 @@
 #ifndef ALLOCATOR_H
 #define ALLOCATOR_H
 
-#include "allocator_type.h"
 #include <stddef.h>
+#include "allocator_type.h"
 
 #ifdef __STDC_NO_ATOMICS__
 #error "liballocator needs a compiler that has the atomics of C11, <stdatomic.h>."

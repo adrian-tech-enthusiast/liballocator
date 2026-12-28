@@ -71,7 +71,7 @@ static struct arena_piece arena_read_piece(const struct allocator_arena *arena, 
  *   1 when it holds a block; 0 when it is free.
  */
 static void arena_write_piece(struct allocator_arena *arena, size_t position, size_t size, size_t is_used) {
-  struct arena_piece piece = {size, is_used};
+  struct arena_piece piece = {.size = size, .is_used = is_used};
   memcpy(arena->memory + position, &piece, sizeof(piece));
 }
 
@@ -339,7 +339,7 @@ struct allocator allocator_arena_functions(struct allocator_arena *arena) {
   if (arena == NULL) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {allocate_in_arena, resize_in_arena, free_in_arena, arena};
+  struct allocator functions = {.allocate = allocate_in_arena, .resize = resize_in_arena, .release = free_in_arena, .context = arena};
   return functions;
 }
 

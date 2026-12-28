@@ -5,12 +5,11 @@
  */
 
 #include <stdint.h>
-#include "../include/allocator_size.h"
-#include "block_table.h"
-
 #ifndef __STDC_NO_THREADS__ // C11 lets a system leave its threads out.
 #include <threads.h>
 #endif
+#include "../include/allocator_size.h"
+#include "block_table.h"
 
 #ifdef __STDC_NO_THREADS__
 
@@ -45,7 +44,7 @@ static void let_others_work(void) {
 
 /**
  * 2 to the power of 64, divided by the golden ratio: an odd number whose products
- * spread neighbouring addresses over the whole table.
+ * spread neighboring addresses over the whole table.
  */
 #define HASH_FACTOR 0x9E3779B97F4A7C15U
 

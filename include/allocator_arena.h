@@ -25,8 +25,8 @@
 #ifndef ALLOCATOR_ARENA_H
 #define ALLOCATOR_ARENA_H
 
-#include "allocator_type.h"
 #include <stddef.h>
+#include "allocator_type.h"
 
 /**
  * An arena. The program declares one, and it has to stay as long as the program

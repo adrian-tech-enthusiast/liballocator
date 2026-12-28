@@ -10,8 +10,8 @@
 struct allocator_stress_report allocator_internal_stress_empty_report(void) {
   struct allocator_stress_report report = {
     .problem = ALLOCATOR_STRESS_NO_PROBLEM,
-    .round = {ALLOCATOR_ROUND_NONE, 0, 0, 0},
-    .finding = {ALLOCATOR_NO_MISTAKE, NULL, 0, 0},
+    .round = {.kind = ALLOCATOR_ROUND_NONE, .first = 0, .second = 0, .is_strict = 0},
+    .finding = {.mistake = ALLOCATOR_NO_MISTAKE, .block = NULL, .size = 0, .request_number = 0},
   };
   return report;
 }

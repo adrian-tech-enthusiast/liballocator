@@ -41,9 +41,9 @@
 #ifndef ALLOCATOR_STRICT_H
 #define ALLOCATOR_STRICT_H
 
+#include <stddef.h>
 #include "allocator_block_table.h"
 #include "allocator_type.h"
-#include <stddef.h>
 
 /**
  * What a program did wrong.

@@ -214,7 +214,7 @@ struct allocator allocator_counter_functions(struct allocator_counter *counter) 
   if (counter == NULL) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {allocate_and_count, resize_and_count, free_and_count, counter};
+  struct allocator functions = {.allocate = allocate_and_count, .resize = resize_and_count, .release = free_and_count, .context = counter};
   return functions;
 }
 

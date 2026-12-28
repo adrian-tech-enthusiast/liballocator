@@ -364,7 +364,7 @@ struct allocator allocator_stress_functions(struct allocator_stress *stress) {
   if (stress == NULL) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {allocate_under_stress, resize_under_stress, free_under_stress, stress};
+  struct allocator functions = {.allocate = allocate_under_stress, .resize = resize_under_stress, .release = free_under_stress, .context = stress};
   return functions;
 }
 

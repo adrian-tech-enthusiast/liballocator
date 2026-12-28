@@ -34,8 +34,8 @@
 #ifndef ALLOCATOR_POOL_H
 #define ALLOCATOR_POOL_H
 
-#include "allocator_type.h"
 #include <stddef.h>
+#include "allocator_type.h"
 
 /**
  * A pool. The program declares one, and it has to stay as long as the program uses
