@@ -406,6 +406,14 @@ struct round_job {
   int is_wrong_without_memory;
 
   /**
+   * 1 when it asks for one more block once one was missing, as for a message, and its result
+   * is wrong without this one.
+   *
+   * @var int is_asking_again.
+   */
+  int is_asking_again;
+
+  /**
    * How often it ran.
    *
    * @var size_t run_count.
@@ -455,6 +463,25 @@ static size_t ask_for_round_blocks(struct round_job *job, size_t block_count) {
 }
 
 /**
+ * Ask for one more block after a failure, when the job does that, and free it.
+ *
+ * @param const struct round_job *job
+ *   The job.
+ *
+ * @return int
+ *   0 when the block is missing; otherwise 1.
+ */
+static int round_job_can_go_on(const struct round_job *job) {
+  if (job->is_asking_again == 0) {
+    return 1;
+  }
+  void *message = allocator_allocate(10, 1);
+  int is_there = message != NULL;
+  allocator_free(message);
+  return is_there;
+}
+
+/**
  * Do the job of a test: ask for its blocks, stop at the first one that is missing, and
  * free the others.
  *
@@ -473,14 +500,14 @@ static enum allocator_job_result play_round_job(void *context) {
   if (missing_block == 0 || missing_block != job->leaking_block) {
     free_round_blocks(job);
   }
-  if (missing_block > 0 && job->is_wrong_without_memory != 0) {
+  if (missing_block > 0 && (job->is_wrong_without_memory != 0 || !round_job_can_go_on(job))) {
     return ALLOCATOR_JOB_WRONG;
   }
   return (missing_block > 0 || job->is_always_failing != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
 }
 
 /**
- * A job, the limit of its rounds, and the report that it has to give.
+ * A job, the limit of its rounds, and the reports that it has to give.
  */
 struct round_case {
 
@@ -506,14 +533,21 @@ struct round_case {
   size_t most_rounds;
 
   /**
-   * The report.
+   * The report when one request fails in each round.
    *
    * @var struct allocator_counter_report expected.
    */
   struct allocator_counter_report expected;
 
   /**
-   * How often the job has to run.
+   * The report when the requests after it fail too.
+   *
+   * @var struct allocator_counter_report expected_from.
+   */
+  struct allocator_counter_report expected_from;
+
+  /**
+   * How often the job has to run, in both ways.
    *
    * @var size_t run_count.
    */
@@ -525,18 +559,86 @@ struct round_case {
  * them.
  */
 static const struct round_case round_cases[] = {
-  {"three blocks", {.block_count = 3}, 100, {3, 0, 0}, 4},
-  {"three blocks, and just enough rounds", {.block_count = 3}, 4, {3, 0, 0}, 4},
-  {"three blocks, and one round too few", {.block_count = 3}, 3, {3, 1, 4}, 3},
-  {"no block: its memory comes from elsewhere", {.block_count = 0}, 100, {0, 1, 1}, 1},
-  {"no round", {.block_count = 3}, 0, {0, 1, 1}, 0},
-  {"it does its work without the second block", {.block_count = 3, .spare_block = 2}, 100, {3, 1, 2}, 4},
-  {"it does its work without the second block, and has one round too few", {.block_count = 3, .spare_block = 2}, 3, {3, 2, 2}, 3},
-  {"it gives a wrong result without memory", {.block_count = 3, .is_wrong_without_memory = 1}, 100, {3, 3, 1}, 4},
-  {"it fails always", {.block_count = 2, .is_always_failing = 1}, 100, {2, 1, 3}, 3},
-  {"it fails always, and needs no block", {.is_always_failing = 1}, 100, {0, 1, 1}, 1},
-  {"it asks for one block more each time", {.block_count = 1, .growth = 1}, 5, {5, 1, 6}, 5},
-  {"it leaves the first block when the second one is missing", {.block_count = 3, .leaking_block = 2}, 100, {3, 1, 2}, 4},
+  {"three blocks", {.block_count = 3}, 100, {3, 0, 0}, {3, 0, 0}, 4},
+  {"three blocks, and just enough rounds", {.block_count = 3}, 4, {3, 0, 0}, {3, 0, 0}, 4},
+  {"three blocks, and one round too few", {.block_count = 3}, 3, {3, 1, 4}, {3, 1, 4}, 3},
+  {"no block: its memory comes from elsewhere", {.block_count = 0}, 100, {0, 1, 1}, {0, 1, 1}, 1},
+  {"no round", {.block_count = 3}, 0, {0, 1, 1}, {0, 1, 1}, 0},
+  {"it does its work without the second block", {.block_count = 3, .spare_block = 2}, 100, {3, 1, 2}, {3, 0, 0}, 4},
+  {"it does its work without the second block, and has one round too few", {.block_count = 3, .spare_block = 2}, 3, {3, 2, 2}, {3, 1, 4}, 3},
+  {"it does its work without the last block", {.block_count = 3, .spare_block = 3}, 100, {3, 1, 3}, {3, 1, 3}, 4},
+  {"it gives a wrong result without memory", {.block_count = 3, .is_wrong_without_memory = 1}, 100, {3, 3, 1}, {3, 3, 1}, 4},
+  {"it asks for memory again after a failure", {.block_count = 3, .is_asking_again = 1}, 100, {3, 0, 0}, {3, 3, 1}, 4},
+  {"it fails always", {.block_count = 2, .is_always_failing = 1}, 100, {2, 1, 3}, {2, 1, 3}, 3},
+  {"it fails always, and needs no block", {.is_always_failing = 1}, 100, {0, 1, 1}, {0, 1, 1}, 1},
+  {"it asks for one block more each time", {.block_count = 1, .growth = 1}, 5, {5, 1, 6}, {5, 1, 6}, 5},
+  {"it leaves the first block when the second one is missing", {.block_count = 3, .leaking_block = 2}, 100, {3, 1, 2}, {3, 1, 2}, 4},
+};
+
+/**
+ * A function that runs a job, and lets its requests fail in turn.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param allocator_job_function job
+ *   The job.
+ * @param void *context
+ *   Handed to it as it is.
+ * @param size_t most_rounds
+ *   The most rounds.
+ *
+ * @return struct allocator_counter_report
+ *   What it has seen.
+ */
+typedef struct allocator_counter_report (*run_function)(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds);
+
+/**
+ * One of the two ways to let the requests of a job fail in turn.
+ */
+struct run_way {
+
+  /**
+   * The name of the function.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The name of the check of the rounds.
+   *
+   * @var const char *rounds_name.
+   */
+  const char *rounds_name;
+
+  /**
+   * The name of the check of what comes afterwards.
+   *
+   * @var const char *afterwards_name.
+   */
+  const char *afterwards_name;
+
+  /**
+   * The function.
+   *
+   * @var run_function run.
+   */
+  run_function run;
+
+  /**
+   * 1 when the requests after the failing one fail too.
+   *
+   * @var int is_failing_on.
+   */
+  int is_failing_on;
+};
+
+/**
+ * The two ways.
+ */
+static const struct run_way run_ways[] = {
+  {"allocator_counter_fail_each()", "the number of rounds", "no request fails afterwards", allocator_counter_fail_each, 0},
+  {"allocator_counter_fail_from_each()", "the number of rounds, when all later requests fail too", "no request fails after such a run", allocator_counter_fail_from_each, 1},
 };
 
 /**
@@ -559,23 +661,26 @@ static int is_same_report(const struct allocator_counter_report *report, const s
  *
  * @param struct allocator_counter *counter
  *   The counter, which is chosen and has no block.
+ * @param const struct run_way *way
+ *   The way to do it.
  * @param const struct round_case *test
- *   The job and its report.
+ *   The job and its reports.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_round_case(struct allocator_counter *counter, const struct round_case *test) {
+static int test_round_case(struct allocator_counter *counter, const struct run_way *way, const struct round_case *test) {
   struct round_job job = test->job;
+  const struct allocator_counter_report *expected = (way->is_failing_on != 0) ? &test->expected_from : &test->expected;
 
   // A failure that was set before has no part in it, and none stays afterwards.
   allocator_counter_fail_from(counter, 2);
-  struct allocator_counter_report report = allocator_counter_fail_each(counter, play_round_job, &job, test->most_rounds);
+  struct allocator_counter_report report = way->run(counter, play_round_job, &job, test->most_rounds);
   void *block = allocator_allocate(1, 1);
-  int is_right = is_same_report(&report, &test->expected);
-  int failure_count = unit_test_report("allocator_counter_fail_each()", is_right, test->name);
-  failure_count += unit_test_report("the number of rounds", job.run_count == test->run_count, test->name);
-  failure_count += unit_test_report("no request fails afterwards", block != NULL, test->name);
+  int is_right = is_same_report(&report, expected);
+  int failure_count = unit_test_report(way->name, is_right, test->name);
+  failure_count += unit_test_report(way->rounds_name, job.run_count == test->run_count, test->name);
+  failure_count += unit_test_report(way->afterwards_name, block != NULL, test->name);
   allocator_free(block);
   free_round_blocks(&job);
   return failure_count;
@@ -584,21 +689,24 @@ static int test_round_case(struct allocator_counter *counter, const struct round
 /**
  * Let each request of the jobs fail in turn, and ask for rounds that can't be.
  *
+ * @param const struct run_way *way
+ *   The way to do it.
+ *
  * @return int
  *   The number of tests that failed.
  */
-static int test_rounds(void) {
+static int test_rounds(const struct run_way *way) {
   struct allocator_counter counter;
   int failure_count = choose_new_counter(&counter);
   for (size_t i = 0; i < sizeof(round_cases) / sizeof(round_cases[0]); i++) {
-    failure_count += test_round_case(&counter, &round_cases[i]);
+    failure_count += test_round_case(&counter, way, &round_cases[i]);
   }
   struct round_job job = {.block_count = 1};
-  struct allocator_counter_report without_counter = allocator_counter_fail_each(NULL, play_round_job, &job, 100);
-  struct allocator_counter_report without_job = allocator_counter_fail_each(&counter, NULL, &job, 100);
+  struct allocator_counter_report without_counter = way->run(NULL, play_round_job, &job, 100);
+  struct allocator_counter_report without_job = way->run(&counter, NULL, &job, 100);
   choose_allocator(NULL);
-  failure_count += unit_test_report("allocator_counter_fail_each()", without_counter.wrong_count == 1 && job.run_count == 0, "no counter is wrong");
-  failure_count += unit_test_report("allocator_counter_fail_each()", without_job.wrong_count == 1, "no job is wrong");
+  failure_count += unit_test_report(way->name, without_counter.wrong_count == 1 && job.run_count == 0, "no counter is wrong");
+  failure_count += unit_test_report(way->name, without_job.wrong_count == 1, "no job is wrong");
   return failure_count;
 }
 
@@ -747,7 +855,8 @@ int run_counter_unit_tests(void) {
   failure_count += test_blocks_of_context();
   failure_count += test_failures();
   failure_count += test_each_in_turn();
-  failure_count += test_rounds();
+  failure_count += test_rounds(&run_ways[0]);
+  failure_count += test_rounds(&run_ways[1]);
   failure_count += test_kept_block();
   failure_count += test_freed_twice(0, "it notices a block that is freed twice");
   failure_count += test_freed_twice(5, "it notices that when other blocks are in use too");

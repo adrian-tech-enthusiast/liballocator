@@ -7,6 +7,7 @@
 #include "apart_unit_tests.h"
 #include "arena_unit_tests.h"
 #include "block_table_unit_tests.h"
+#include "counter_text_unit_tests.h"
 #include "counter_unit_tests.h"
 #include "every_allocator_unit_tests.h"
 #include "make_room_unit_tests.h"
@@ -29,6 +30,7 @@ static const struct unit_test_group groups[] = {
   {"allocator_set(), first of all: it sets the allocator that the others use", run_set_unit_tests},
   {"the three functions on every allocator", run_every_allocator_unit_tests},
   {"the counter", run_counter_unit_tests},
+  {"the words for the report of a counter", run_counter_text_unit_tests},
   {"the arena", run_arena_unit_tests},
   {"several threads", run_thread_unit_tests},
   {"the sizes", run_size_unit_tests},

@@ -91,9 +91,9 @@ enum allocator_job_result {
 };
 
 /**
- * A job, for allocator_counter_fail_each() and allocator_stress_run(): it asks for
- * memory, frees all of it, and compares its result with the right one. It does the
- * same in each call.
+ * A job, for allocator_counter_fail_each(), allocator_counter_fail_from_each() and
+ * allocator_stress_run(): it asks for memory, frees all of it, and compares its result
+ * with the right one. It does the same in each call.
  */
 typedef enum allocator_job_result (*allocator_job_function)(void *context);
 
