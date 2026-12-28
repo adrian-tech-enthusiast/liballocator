@@ -10,6 +10,11 @@
 #include "../include/allocator_type.h"
 
 /**
+ * The number of threads.
+ */
+#define THREAD_COUNT 8
+
+/**
  * Make random calls on eight threads at once. The program has set chosen_allocator().
  *
  * @param const struct allocator *functions

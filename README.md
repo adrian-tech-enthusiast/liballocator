@@ -33,7 +33,7 @@ program can replace. It stands before the memory functions of C
 - **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and
   Valgrind see it as it is, and find a leak, a block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
-- **No dependencies:** plain C11 and its standard library.
+- **No dependencies:** a program needs only plain C11 and its standard library.
 
 ## Standards and papers
 
@@ -56,6 +56,13 @@ program can replace. It stands before the memory functions of C
 ## Requirements
 
 You need a C compiler, such as `gcc` or `clang`.
+
+The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
+uses liballocator doesn't need it:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | has small functions for numbers |
 
 ## Installation
 
