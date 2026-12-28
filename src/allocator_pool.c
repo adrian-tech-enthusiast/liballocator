@@ -275,7 +275,7 @@ struct allocator allocator_pool_functions(struct allocator_pool *pool) {
   if (pool == NULL) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {allocate_in_pool, resize_in_pool, free_in_pool, pool};
+  struct allocator functions = {.allocate = allocate_in_pool, .resize = resize_in_pool, .release = free_in_pool, .context = pool};
   return functions;
 }
 

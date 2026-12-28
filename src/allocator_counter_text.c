@@ -4,9 +4,9 @@
  *   snprintf(): a program without the function doesn't link it from the static library.
  */
 
-#include <num.h>
 #include <stdio.h>
 #include <string.h>
+#include <num.h>
 #include "../include/allocator_counter.h"
 #include "allocator_counter_text.h"
 

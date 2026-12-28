@@ -161,16 +161,16 @@ static const struct block_step reuse_steps[] = {
 
 /**
  * Give a block other sizes, in its place and in another one. It starts with a piece of
- * 64 bytes, and a neighbour with another one stands behind it.
+ * 64 bytes, and a neighbor with another one stands behind it.
  */
 static const struct block_step resize_steps[] = {
   {"a block", ALLOCATE, 0, 48, 16},
-  {"its neighbour", ALLOCATE, 1, 48, 80},
+  {"its neighbor", ALLOCATE, 1, 48, 80},
   {"a smaller block stays in its place", RESIZE, 0, 16, 16},
   {"what it leaves can be used", ALLOCATE, 2, 16, 48},
   {"and is freed again", FREE, 2, 0, 0},
   {"a larger one stays too, when there is room behind it", RESIZE, 0, 48, 16},
-  {"a block moves behind its neighbour, with its bytes", RESIZE, 0, 100, 144},
+  {"a block moves behind its neighbor, with its bytes", RESIZE, 0, 100, 144},
   {"its old place is free", ALLOCATE, 2, 48, 16},
   {"one byte more than there is room for", RESIZE, 0, 177, REFUSED},
   {"exactly as much as there is room for", RESIZE, 0, 176, 144},

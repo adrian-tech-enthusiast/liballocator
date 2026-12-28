@@ -20,7 +20,7 @@
  * It is written once, before the first block and the first thread, and only
  * read from then on.
  */
-static struct allocator own_allocator = {NULL, NULL, NULL, NULL};
+static struct allocator own_allocator = {.allocate = NULL, .resize = NULL, .release = NULL, .context = NULL};
 
 /**
  * 1 from the first request or the first allocator on: no allocator can be set

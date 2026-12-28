@@ -43,11 +43,11 @@
 #ifndef ALLOCATOR_STRESS_H
 #define ALLOCATOR_STRESS_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include "allocator_block_table.h"
 #include "allocator_strict.h"
 #include "allocator_type.h"
-#include <stddef.h>
-#include <stdint.h>
 
 /**
  * What fails in a round.

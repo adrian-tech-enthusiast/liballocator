@@ -32,10 +32,10 @@
 #ifndef ALLOCATOR_COUNTER_H
 #define ALLOCATOR_COUNTER_H
 
-#include "allocator_block_table.h"
-#include "allocator_type.h"
 #include <stdatomic.h>
 #include <stddef.h>
+#include "allocator_block_table.h"
+#include "allocator_type.h"
 
 /**
  * A counter. The program declares one, and it has to stay as long as the program

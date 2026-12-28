@@ -3,9 +3,9 @@
  * @brief Run a job without memory in both ways, for the one line of a test.
  */
 
-#include <num.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <num.h>
 #include "../include/allocator_counter.h"
 #include "allocator_counter_text.h"
 

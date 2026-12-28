@@ -167,7 +167,7 @@ static void report_add_round(struct allocator_counter_report *report, size_t num
  *   What the rounds have shown. Without a counter or a job nothing runs, and that is wrong.
  */
 static struct allocator_counter_report run_play(struct counter_run *run, size_t most_rounds) {
-  struct allocator_counter_report report = {0, 0, 0};
+  struct allocator_counter_report report = {.failed_count = 0, .wrong_count = 0, .first_wrong = 0};
   if (run->counter == NULL || run->job == NULL) {
     report.wrong_count = 1;
     return report;

@@ -87,7 +87,7 @@ void allocator_internal_strict_tell(struct allocator_strict *strict, enum alloca
   strict->mistake_count++;
   allocator_internal_block_table_unlock(&strict->table);
   if (strict->report != NULL) {
-    struct allocator_finding finding = {mistake, record->block, record->size, record->request_number};
+    struct allocator_finding finding = {.mistake = mistake, .block = record->block, .size = record->size, .request_number = record->request_number};
     strict->report(&finding, strict->context);
   }
 }
@@ -149,9 +149,9 @@ static void check_area(struct allocator_strict *strict, const struct allocator_b
 
 /** {@inheritdoc} */
 void allocator_internal_strict_check_block(struct allocator_strict *strict, const struct allocator_block_record *record) {
-  struct strict_area guard_before = {-(ptrdiff_t)GUARD_SIZE, GUARD_SIZE, GUARD_PATTERN, ALLOCATOR_WRITTEN_BEFORE};
-  struct strict_area guard_behind = {(ptrdiff_t)record->size, GUARD_SIZE, GUARD_PATTERN, ALLOCATOR_WRITTEN_BEHIND};
-  struct strict_area freed_bytes = {0, record->size, FREED_PATTERN, ALLOCATOR_WRITTEN_AFTER_FREE};
+  struct strict_area guard_before = {.start = -(ptrdiff_t)GUARD_SIZE, .size = GUARD_SIZE, .pattern = GUARD_PATTERN, .mistake = ALLOCATOR_WRITTEN_BEFORE};
+  struct strict_area guard_behind = {.start = (ptrdiff_t)record->size, .size = GUARD_SIZE, .pattern = GUARD_PATTERN, .mistake = ALLOCATOR_WRITTEN_BEHIND};
+  struct strict_area freed_bytes = {.start = 0, .size = record->size, .pattern = FREED_PATTERN, .mistake = ALLOCATOR_WRITTEN_AFTER_FREE};
   check_area(strict, record, &guard_before);
   check_area(strict, record, &guard_behind);
   if (record->is_freed != 0) {

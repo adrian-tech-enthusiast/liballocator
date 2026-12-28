@@ -268,7 +268,7 @@ struct allocator allocator_strict_functions(struct allocator_strict *strict) {
   if (strict == NULL) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {allocate_strictly, resize_strictly, free_strictly, strict};
+  struct allocator functions = {.allocate = allocate_strictly, .resize = resize_strictly, .release = free_strictly, .context = strict};
   return functions;
 }
 

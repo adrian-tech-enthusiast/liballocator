@@ -17,7 +17,7 @@ int allocator_internal_is_complete(const struct allocator *allocator) {
 
 /** {@inheritdoc} */
 struct allocator allocator_internal_without_functions(void) {
-  struct allocator functions = {NULL, NULL, NULL, NULL};
+  struct allocator functions = {.allocate = NULL, .resize = NULL, .release = NULL, .context = NULL};
   return functions;
 }
 
