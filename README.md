@@ -33,7 +33,8 @@ program can replace. It stands before the memory functions of C
 - **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and
   Valgrind see it as it is, and find a leak, a block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
-- **No dependencies:** a program needs only plain C11 and its standard library.
+- **No dependencies:** a program needs only plain C11 and its standard library. Only the build of
+  the library needs one more header, of libnum.
 
 ## Standards and papers
 
@@ -728,10 +729,12 @@ These are the rounds. Each of them runs without and with the strict allocator:
 ### A device without `malloc()`
 
 Compile the library with `ALLOCATOR_WITHOUT_MALLOC`. Then it calls no memory function of C, and
-gives no block until your program has set its own allocator:
+gives no block until your program has set its own allocator. The build needs the header of libnum,
+which stands beside this library here:
 
 ```bash
-gcc -std=c11 -O2 -DALLOCATOR_WITHOUT_MALLOC -Iinclude -c src/*.c
+git clone --depth 1 --branch v1.5.0 https://github.com/adrian-tech-enthusiast/libnum.git ../libnum
+gcc -std=c11 -O2 -DALLOCATOR_WITHOUT_MALLOC -Iinclude -I../libnum/include -c src/*.c
 ar rcs liballocator.a *.o
 ```
 
@@ -1003,7 +1006,10 @@ A request goes this way in a test that has installed a counter:
 3. The counter counts the request. When this is the one that has to fail, it gives `NULL`.
 4. Otherwise it asks its source, which is `malloc()`, and hands the block back.
 
-The functions with `internal` in their names are for these files only.
+The functions with `internal` in their names are for these files only. So is
+`allocator_block_table.h`: no program calls anything in it. It is installed because the counter, the
+strict and the stress allocator have such a table as a field, and a program that declares one of
+them needs its size.
 
 ## From version 2 to version 3
 
