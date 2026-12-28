@@ -11,19 +11,19 @@
 #include "number_list.h"
 
 /**
- * Get larger memory for the numbers of a list.
+ * Get a larger array for the numbers of a list. The list itself stays as it is.
  *
  * @param const struct allocator_number_list *list
  *   The list.
  * @param size_t size
- *   The size of the memory in bytes.
+ *   The size of the array in bytes.
  * @param const struct allocator *source
  *   Where it comes from.
  *
  * @return size_t*
- *   The memory, with the numbers of the list; NULL when there is none.
+ *   The array, with the numbers of the list; NULL when there is no memory.
  */
-static size_t* number_list_resize(const struct allocator_number_list *list, size_t size, const struct allocator *source) {
+static size_t* number_list_get_larger_array(const struct allocator_number_list *list, size_t size, const struct allocator *source) {
   if (list->numbers == NULL) {
     return source->allocate(size, source->context);
   }
@@ -50,7 +50,7 @@ static int number_list_make_room(struct allocator_number_list *list, const struc
   if (size == SIZE_MAX) {
     return 1;
   }
-  size_t *numbers = number_list_resize(list, size, source);
+  size_t *numbers = number_list_get_larger_array(list, size, source);
   if (numbers == NULL) {
     return 1;
   }

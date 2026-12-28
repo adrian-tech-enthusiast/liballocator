@@ -7,8 +7,9 @@
 #define EVERY_ALLOCATOR_UNIT_TESTS_H
 
 /**
- * Run the tests of the four functions, and random calls, on each allocator:
- * malloc(), the counter, the arena, a counter on an arena, and three pools.
+ * Run the tests of the four functions, and random calls, on each allocator: malloc(), the
+ * counter, the strict and the stress allocator, the arena, a counter and a strict allocator
+ * on an arena, and three pools.
  *
  * @return int
  *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.

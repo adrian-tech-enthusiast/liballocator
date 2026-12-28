@@ -37,8 +37,8 @@ struct allocator allocator_internal_without_functions(void);
  *   The allocator that hands its calls on to the source.
  *
  * @return const struct allocator*
- *   The source; NULL when it can't stand behind that one, or when it lacks a function, as
- *   the one of a build without malloc() does.
+ *   The source; NULL when it can't stand behind that one, when it lacks a function, or when
+ *   the program names none in a build without malloc().
  */
 const struct allocator* allocator_internal_source_or_default(const struct allocator *source, const struct allocator *front);
 

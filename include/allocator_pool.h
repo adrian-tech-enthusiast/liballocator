@@ -15,8 +15,8 @@
  *   allocator_arena.h.
  * - **It can't see a wrong address.** A block that is freed twice is given to two
  *   owners later, and an address inside a block is taken for a block. A block from
- *   elsewhere goes to the larger allocator, and without one the program jumps to
- *   address 0. A strict allocator in front of the pool finds all three mistakes:
+ *   elsewhere goes to the larger allocator. Without one, it isn't freed, and gets no
+ *   other size. A strict allocator in front of the pool finds all three mistakes:
  *   allocator_strict.h.
  * - **It hides mistakes.** AddressSanitizer and Valgrind see one array. Look for
  *   such mistakes without the pool.

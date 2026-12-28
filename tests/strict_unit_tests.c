@@ -30,19 +30,16 @@
 #define FREED_SIZE (100 + GUARDS_SIZE)
 
 /**
- * The bytes of both guards of a block, as in src/allocator_strict.c.
+ * The bytes of the guard on each side of a block, as in src/allocator_strict_marks.h, and of
+ * both.
  */
-#define GUARDS_SIZE (4 * _Alignof(max_align_t))
+#define GUARD_BYTES (2 * _Alignof(max_align_t))
+#define GUARDS_SIZE (2 * GUARD_BYTES)
 
 /**
  * More than all tests need, so that every freed block is kept back.
  */
 #define LARGE_KEPT_SIZE 100000
-
-/**
- * How many bytes on each side of a block are damaged.
- */
-#define NEAR_BYTES _Alignof(max_align_t)
 
 /**
  * A strict allocator whose blocks come from malloc(), through a counter that sees
@@ -239,7 +236,8 @@ static int test_start(void) {
 }
 
 /**
- * Change each byte beside a block, on both sides, and look for mistakes after each change.
+ * Change each byte of both guards of a block, from the nearest to the farthest, and look for
+ * mistakes after each change.
  *
  * @param struct strict_setup *setup
  *   The strict allocator.
@@ -251,11 +249,11 @@ static int test_start(void) {
  * @return size_t
  *   How many changes were not told at once, each one once.
  */
-static size_t change_near_bytes(struct strict_setup *setup, unsigned char *block, size_t size) {
-  unsigned char *before = block - NEAR_BYTES;
+static size_t change_guards(struct strict_setup *setup, unsigned char *block, size_t size) {
+  unsigned char *before = block - GUARD_BYTES;
   size_t wrong_count = 0;
-  for (size_t i = 0; i < NEAR_BYTES; i++) {
-    before[NEAR_BYTES - 1 - i] ^= 1;
+  for (size_t i = 0; i < GUARD_BYTES; i++) {
+    before[GUARD_BYTES - 1 - i] ^= 1;
     size_t before_count = allocator_strict_check(&setup->strict);
     block[size + i] ^= 1;
     size_t behind_count = allocator_strict_check(&setup->strict);
@@ -266,24 +264,23 @@ static size_t change_near_bytes(struct strict_setup *setup, unsigned char *block
 }
 
 /**
- * Damage each byte near a block of 13 bytes: those of the guards that are as far away as
- * the alignment.
+ * Damage each byte of both guards of a block of 13 bytes.
  *
  * @return int
  *   The number of tests that failed.
  */
-static int test_near_bytes(void) {
+static int test_guards(void) {
   struct strict_setup setup;
   int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
   unsigned char *block = setup.functions.allocate(13, setup.functions.context);
   if (block == NULL) {
-    return failure_count + unit_test_report("a byte near a block", 0, "there is a block");
+    return failure_count + unit_test_report("a byte of a guard", 0, "there is a block");
   }
-  size_t wrong_count = change_near_bytes(&setup, block, 13);
-  int is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == NEAR_BYTES && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == NEAR_BYTES;
-  failure_count += unit_test_report("a byte near a block", wrong_count == 0 && is_right_kind != 0, "each one is told once");
+  size_t wrong_count = change_guards(&setup, block, 13);
+  int is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == GUARD_BYTES && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == GUARD_BYTES;
+  failure_count += unit_test_report("a byte of a guard", wrong_count == 0 && is_right_kind != 0, "each one is told once");
   setup.functions.release(block, setup.functions.context);
-  failure_count += finish_setup(&setup, 2 * NEAR_BYTES, "nothing near a block is told a second time");
+  failure_count += finish_setup(&setup, 2 * GUARD_BYTES, "nothing in a guard is told a second time");
   return failure_count;
 }
 
@@ -833,7 +830,7 @@ int run_strict_unit_tests(void) {
     return EXIT_FAILURE;
   }
   int failure_count = test_start();
-  failure_count += test_near_bytes();
+  failure_count += test_guards();
   failure_count += test_both_sides();
   failure_count += test_freed_bytes();
   failure_count += test_kept_blocks();

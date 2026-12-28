@@ -26,8 +26,8 @@ static int report(int is_passed, const char *name) {
 }
 
 /**
- * Ask for a block without an allocator, and start a counter without a source, in
- * a library that was built without malloc().
+ * Ask for a block without an allocator, hand in an address that never was one, and start a
+ * counter without a source, in a library that was built without malloc().
  *
  * @return int
  *   EXIT_SUCCESS when all of it is refused; otherwise EXIT_FAILURE.
@@ -35,9 +35,13 @@ static int report(int is_passed, const char *name) {
 int main(void) {
   struct allocator_counter counter;
   void *block = allocator_allocate(1, 1);
+  int number = 7;
+  const void *resized = allocator_resize(&number, 2, sizeof(number));
+  allocator_free(&number);
   int start_status = allocator_counter_start(&counter, NULL);
   int install_status = allocator_counter_install(&counter);
   int failure_count = report(block == NULL, "allocator_allocate(): no block without an allocator");
+  failure_count += report(resized == NULL && number == 7, "allocator_resize() and allocator_free(): nothing happens to an address that never was a block");
   failure_count += report(start_status == 1, "allocator_counter_start(): no counter without a source");
   failure_count += report(install_status == 1, "allocator_counter_install(): no counter without a source");
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

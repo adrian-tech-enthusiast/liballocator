@@ -236,11 +236,15 @@ struct allocator allocator_counter_functions(struct allocator_counter *counter);
  * Give the number of blocks in use. At the end of a program, it is what was
  * never freed.
  *
+ * A number near SIZE_MAX means that more blocks were freed than given: one was freed
+ * twice, or came from elsewhere. SIZE_MAX itself is one block too many, two are
+ * SIZE_MAX - 1, and so on.
+ *
  * @param const struct allocator_counter *counter
  *   The counter.
  *
  * @return size_t
- *   The number of blocks.
+ *   The number of blocks; SIZE_MAX for NULL too.
  */
 size_t allocator_counter_blocks(const struct allocator_counter *counter);
 
@@ -360,8 +364,10 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
  *   comes from elsewhere, and nothing was tested.
  *
  * Afterwards no call fails because of its number any more, also when one was to fail
- * before. The limits stay. The job may use several threads, but no other thread may use
- * the counter during the run.
+ * before. The limits stay. They have to leave the job room to succeed: a limit that it
+ * reaches refuses a request in the last round too, where none is chosen to fail, and this
+ * round is wrong then, although the job reports the failure as it should. The job may use
+ * several threads, but no other thread may use the counter during the run.
  * allocator_stress_run() tries more ways to fail, and takes longer.
  *
  * @param struct allocator_counter *counter

@@ -336,18 +336,37 @@ static void end_round(struct allocator_stress *stress) {
   look_for_left_block(stress);
 }
 
+/**
+ * Choose where the blocks of a stress allocator come from.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator that has to start.
+ * @param const struct allocator *source
+ *   The source that the caller wants, or NULL for malloc().
+ *
+ * @return const struct allocator*
+ *   The source. NULL when the stress allocator can't start: it is NULL itself, the source
+ *   lacks a function or is this allocator, or malloc() isn't in this build.
+ */
+static const struct allocator* choose_stress_source(struct allocator_stress *stress, const struct allocator *source) {
+  if (stress == NULL) {
+    return NULL;
+  }
+  struct allocator own_functions = allocator_stress_functions(stress);
+  return allocator_internal_source_or_default(source, &own_functions);
+}
+
 /** {@inheritdoc} */
 int allocator_stress_start(struct allocator_stress *stress, const struct allocator *source) {
-  struct allocator own_functions = allocator_stress_functions(stress);
-  const struct allocator *checked_source = allocator_internal_source_or_default(source, &own_functions);
-  if (stress == NULL || checked_source == NULL) {
+  const struct allocator *chosen_source = choose_stress_source(stress, source);
+  if (chosen_source == NULL) {
     return 1;
   }
   memset(stress, 0, sizeof(*stress));
-  stress->source = *checked_source;
+  stress->source = *chosen_source;
   stress->seed = FIRST_SEED;
   allocator_internal_block_table_start(&stress->table);
-  int status = allocator_strict_start(&stress->strict, checked_source, KEPT_SIZE);
+  int status = allocator_strict_start(&stress->strict, chosen_source, KEPT_SIZE);
   allocator_strict_set_report(&stress->strict, remember_finding, stress);
   return status;
 }
