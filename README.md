@@ -392,13 +392,11 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  // One request fails in each round, and none in the last one. 100 rounds are the limit.
-  struct allocator_counter_report report;
-  report = allocator_counter_fail_each(counter, try_two_blocks, NULL, 100);
-
-  // The function has to ask twice, and no round may be wrong.
+  // The function has to ask twice. One request fails in each round, and none in the last one:
+  // first each request alone, and then each one with all after it.
+  const struct allocator_counter_job job = {.run = try_two_blocks, .request_count = 2};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_describe(&report, 2, text, sizeof(text));
+  int is_right = allocator_counter_fail_both_ways(counter, &job, text, sizeof(text));
   printf("%s\n", text);
   return (is_right != 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
@@ -407,17 +405,24 @@ int main(void) {
 It prints:
 
 ```
-requests for memory that fail in turn: 2
+requests for memory that fail, alone and with all after them: 2
 ```
 
 - **A round is wrong** when a request failed and the job doesn't say so, when none failed and the
   job isn't done, or when a block is left. It is wrong too when fewer blocks are in use than before
-  the run: the job freed one twice. `first_wrong` has the number of the first such round.
-- **When something is wrong, the text says it:** `requests for memory that fail in turn: 3 instead
-  of 2; wrong rounds: 1, the first is round 2`.
-- **Run the job a second time with `allocator_counter_fail_from_each()`:** there, every request
-  after the failing one fails too. It finds a job that asks for memory again while it cleans up.
-  `allocator_counter_fail_each()` finds one that goes on after a failure.
+  the run: the job freed one twice.
+- **When something is wrong, the text says it for both ways:** `requests for memory that fail alone:
+  2; wrong rounds: 1, the first is round 2. With all after them: 2`. In round 2, the second request
+  fails.
+- **Each way finds another mistake.** A job that goes on after a failure is wrong when one request
+  fails alone. One that asks for memory again while it cleans up is wrong when all later requests
+  fail too.
+- **A number that changes with other libraries** can stay out: with a `request_count` of 0, the
+  first way finds the number, and the second one has to come to the same. `most_rounds` is the limit
+  then.
+- **A test with work between the two ways,** such as emptying a log, calls
+  `allocator_counter_fail_each()` and `allocator_counter_fail_from_each()` itself, and
+  `allocator_counter_describe()` for the text.
 - **A job that asks for nothing is wrong too:** its memory comes from elsewhere, and nothing was
   tested.
 - **In a program with several files,** each of them finds the same counter with
@@ -944,6 +949,7 @@ which six of them include:
 | `allocator_counter_fail_each()` | runs a job again and again, and lets each of its requests fail in turn |
 | `allocator_counter_fail_from_each()` | does the same, and lets every later request of the round fail too |
 | `allocator_counter_describe()` | says whether the report of such a run is right, and puts it into words |
+| `allocator_counter_fail_both_ways()` | runs a job in both ways, and gives one answer and one text for the line of a test |
 | `allocator_counter_start_measuring()` | starts a counter that knows the size of each block |
 | `allocator_counter_bytes()`, `allocator_counter_peak()` | give the bytes in use, and the most at any time |
 | `allocator_counter_limit_total()` | sets how many bytes may be in use |
@@ -977,7 +983,7 @@ on to it. So a program can put them in front of each other, and `malloc()` stand
 |---|---|
 | **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `default_allocator.c` is the one of a program that sets none: `malloc()` |
 | **Helpers for a caller** | `allocator_size.c` works sizes out, and `allocator_overlap.c` tells whether blocks share a byte |
-| **The counter** | `allocator_counter.c` counts the requests and refuses chosen ones, `allocator_counter_sizes.c` measures the blocks, `allocator_counter_rounds.c` lets each request of a job fail in turn, and `allocator_counter_text.c` puts the report into words |
+| **The counter** | `allocator_counter.c` counts the requests and refuses chosen ones, `allocator_counter_sizes.c` measures the blocks, `allocator_counter_rounds.c` lets each request of a job fail in turn, `allocator_counter_ways.c` does that in both ways, and `allocator_counter_text.c` puts the reports into words |
 | **The strict allocator** | `allocator_strict.c` takes the requests, `allocator_strict_marks.c` fills the blocks and looks at them, and `allocator_strict_kept_blocks.c` keeps the freed ones |
 | **The stress allocator** | `allocator_stress.c` knows which rounds there are, `allocator_stress_round.c` plays one, `allocator_stress_requests.c` decides which request fails, and `allocator_stress_report.c` says what a round has shown |
 | **An array of the program** | `allocator_arena.c` cuts blocks of any size out of it, and `allocator_pool.c` blocks of one size. They have no source. `alignment.c` finds the first place for a block |
