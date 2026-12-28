@@ -68,12 +68,12 @@ uses liballocator doesn't need it:
 
 The newest version is on the [releases
 page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
-version 3.0.0:
+version 3.1.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v3.0.0
+   VERSION=v3.1.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
    for header in allocator allocator_type allocator_size allocator_block_table allocator_counter allocator_strict allocator_stress allocator_arena allocator_pool allocator_analyzer; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
