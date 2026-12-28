@@ -7,7 +7,17 @@
 #include "../include/allocator_counter.h"
 
 /**
- * What each round of allocator_counter_fail_each() needs.
+ * Let a later request fail: allocator_counter_fail_once() or allocator_counter_fail_from().
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ * @param size_t call_number
+ *   Which request, counted from now on.
+ */
+typedef void (*counter_fail_function)(struct allocator_counter *counter, size_t call_number);
+
+/**
+ * What each round of a run needs.
  */
 struct counter_run {
 
@@ -33,6 +43,13 @@ struct counter_run {
   void *context;
 
   /**
+   * Lets the request of a round fail.
+   *
+   * @var counter_fail_function fail_request.
+   */
+  counter_fail_function fail_request;
+
+  /**
    * How many blocks were in use before the first round.
    *
    * @var size_t first_block_count.
@@ -41,7 +58,7 @@ struct counter_run {
 };
 
 /**
- * What one round of allocator_counter_fail_each() has shown.
+ * What one round of a run has shown.
  */
 struct counter_round {
 
@@ -92,7 +109,7 @@ static int run_has_right_blocks(const struct counter_run *run, size_t blocks_bef
 static struct counter_round run_play_round(const struct counter_run *run, size_t request) {
   size_t calls_before = allocator_counter_calls(run->counter);
   size_t blocks_before = allocator_counter_blocks(run->counter);
-  allocator_counter_fail_once(run->counter, request);
+  run->fail_request(run->counter, request);
   enum allocator_job_result result = run->job(run->context);
   size_t call_count = allocator_counter_calls(run->counter) - calls_before;
 
@@ -138,28 +155,48 @@ static void report_add_round(struct allocator_counter_report *report, size_t num
   }
 }
 
-/** {@inheritdoc} */
-struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds) {
+/**
+ * Run a job until a round has all its memory.
+ *
+ * @param struct counter_run *run
+ *   The run, whose blocks in use aren't counted yet.
+ * @param size_t most_rounds
+ *   The most rounds.
+ *
+ * @return struct allocator_counter_report
+ *   What the rounds have shown. Without a counter or a job nothing runs, and that is wrong.
+ */
+static struct allocator_counter_report run_play(struct counter_run *run, size_t most_rounds) {
   struct allocator_counter_report report = {0, 0, 0};
-  if (counter == NULL || job == NULL) {
+  if (run->counter == NULL || run->job == NULL) {
     report.wrong_count = 1;
     return report;
   }
-
-  size_t first_block_count = allocator_counter_blocks(counter);
-  const struct counter_run run = {.counter = counter, .job = job, .context = context, .first_block_count = first_block_count};
+  run->first_block_count = allocator_counter_blocks(run->counter);
 
   // The first round without a failure is the last one: the job had all its memory.
   struct counter_round round = {.has_failed = 1};
   for (size_t number = 1; round.has_failed != 0 && number <= most_rounds; number++) {
-    round = run_play_round(&run, number);
+    round = run_play_round(run, number);
     report_add_round(&report, number, round);
   }
-  allocator_counter_fail_none(counter);
+  allocator_counter_fail_none(run->counter);
 
   // The limit came first, so the job never had all its memory.
   if (round.has_failed != 0) {
     report_add_wrong_round(&report, most_rounds + 1);
   }
   return report;
+}
+
+/** {@inheritdoc} */
+struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds) {
+  struct counter_run run = {.counter = counter, .job = job, .context = context, .fail_request = allocator_counter_fail_once};
+  return run_play(&run, most_rounds);
+}
+
+/** {@inheritdoc} */
+struct allocator_counter_report allocator_counter_fail_from_each(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds) {
+  struct counter_run run = {.counter = counter, .job = job, .context = context, .fail_request = allocator_counter_fail_from};
+  return run_play(&run, most_rounds);
 }

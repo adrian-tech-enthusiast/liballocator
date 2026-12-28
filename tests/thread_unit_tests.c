@@ -11,7 +11,6 @@
 #include "chosen_allocator.h"
 #include "locked_arena.h"
 #include "thread_calls.h"
-#include "thread_group.h"
 #include "thread_unit_tests.h"
 
 /**
@@ -87,7 +86,7 @@ static int test_counter_of_program(void) {
   for (size_t i = 0; i < THREAD_COUNT; i++) {
     arguments[i] = counter;
   }
-  size_t failed_count = run_on_threads(find_counter_of_program, arguments);
+  size_t failed_count = unit_test_run_threads(find_counter_of_program, arguments, THREAD_COUNT);
   return unit_test_report("the counter of the program", failed_count == 0, "eight threads find the same one");
 }
 

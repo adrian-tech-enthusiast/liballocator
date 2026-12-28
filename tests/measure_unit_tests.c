@@ -16,12 +16,16 @@
 #include "busy_source.h"
 #include "chosen_allocator.h"
 #include "measure_unit_tests.h"
-#include "thread_group.h"
 
 /**
  * The blocks of the steps by hand.
  */
 #define SLOT_COUNT 3
+
+/**
+ * How many threads share a limit.
+ */
+#define THREAD_COUNT 8
 
 /**
  * How many blocks each thread asks for, and the size of a block. The limit has room for
@@ -923,7 +927,7 @@ static int test_threads(void) {
   for (size_t i = 0; i < THREAD_COUNT; i++) {
     arguments[i] = &shared;
   }
-  size_t failed_count = run_on_threads(use_shared_limit, arguments);
+  size_t failed_count = unit_test_run_threads(use_shared_limit, arguments, THREAD_COUNT);
   size_t passed_count = atomic_load(&shared.passed_count);
   size_t bytes = allocator_counter_bytes(&shared.counter);
   size_t peak = allocator_counter_peak(&shared.counter);

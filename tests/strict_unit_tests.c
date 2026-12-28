@@ -749,6 +749,31 @@ static int test_end_after_new_size(void) {
 }
 
 /**
+ * Make a block larger. Behind the bytes that it keeps, it is filled like a new one.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_new_part(void) {
+  struct strict_setup setup;
+  int failure_count = start_setup(&setup, LARGE_KEPT_SIZE);
+  uint32_t *numbers = setup.functions.allocate(2 * sizeof(uint32_t), setup.functions.context);
+  if (numbers == NULL) {
+    return failure_count + unit_test_report("the new part of a larger block", 0, "there is a block");
+  }
+  numbers[0] = 1;
+  numbers[1] = 2;
+  uint32_t *more_numbers = setup.functions.resize(numbers, 4 * sizeof(uint32_t), setup.functions.context);
+  if (more_numbers == NULL) {
+    return failure_count + unit_test_report("the new part of a larger block", 0, "the block gets larger");
+  }
+  failure_count += unit_test_report("the new part of a larger block", more_numbers[0] == 1 && more_numbers[1] == 2, "the old part keeps its bytes");
+  failure_count += unit_test_report("the new part of a larger block", more_numbers[2] == 0x7FFA5A5AU && more_numbers[3] == 0x7FFA5A5AU, "it has the bytes of a new block");
+  setup.functions.release(more_numbers, setup.functions.context);
+  return failure_count + finish_setup(&setup, 0, "the new part of a larger block");
+}
+
+/**
  * Ask for another size of a block that was freed, and of an array that is no block.
  *
  * @return int
@@ -820,6 +845,7 @@ int run_strict_unit_tests(void) {
   failure_count += test_damaged_block_left();
   failure_count += test_second_end();
   failure_count += test_end_after_new_size();
+  failure_count += test_new_part();
   failure_count += test_new_size_of_no_block();
   failure_count += test_without_report();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

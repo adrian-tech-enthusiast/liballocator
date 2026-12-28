@@ -4,10 +4,10 @@
  */
 
 #include <stdint.h>
+#include <test.h>
 #include "chosen_allocator.h"
 #include "random_calls.h"
 #include "thread_calls.h"
-#include "thread_group.h"
 
 /**
  * The work of one thread.
@@ -83,7 +83,7 @@ size_t run_thread_calls(const struct allocator *functions) {
   void *arguments[THREAD_COUNT];
   prepare_works(works, arguments);
   choose_allocator(functions);
-  size_t failed_count = run_on_threads(do_work, arguments);
+  size_t failed_count = unit_test_run_threads(do_work, arguments, THREAD_COUNT);
   choose_allocator(NULL);
   return failed_count + sum_wrong_counts(works);
 }

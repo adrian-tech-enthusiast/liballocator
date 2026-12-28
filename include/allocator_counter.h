@@ -130,7 +130,7 @@ struct allocator_counter {
 };
 
 /**
- * What allocator_counter_fail_each() has seen.
+ * What allocator_counter_fail_each() or allocator_counter_fail_from_each() has seen.
  */
 struct allocator_counter_report {
 
@@ -150,7 +150,8 @@ struct allocator_counter_report {
 
   /**
    * The first of these rounds, or 0. In round n, the job's n-th request fails, so
-   * allocator_counter_fail_once() with this number brings it back.
+   * allocator_counter_fail_once() with this number brings it back, and after a run of
+   * allocator_counter_fail_from_each() it is allocator_counter_fail_from().
    *
    * @var size_t first_wrong.
    */
@@ -378,6 +379,61 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
  *   What it has seen. Without a counter or a job nothing runs, and `wrong_count` is 1.
  */
 struct allocator_counter_report allocator_counter_fail_each(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds);
+
+/**
+ * Run a job again and again as allocator_counter_fail_each() does, but let all requests after
+ * the failing one fail too: all of them in round 1, all but the first one in round 2, and so on.
+ *
+ * So the memory stays away once it is missing, as in a program that has used it up. A job that
+ * asks for memory again while it cleans up, or while it writes its message, shows its mistake
+ * only here. allocator_counter_fail_each() finds the other one: a job that goes on after a
+ * failure, because its next request is granted.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, from which the job gets its memory.
+ * @param allocator_job_function job
+ *   The job.
+ * @param void *context
+ *   Handed to it as it is.
+ * @param size_t most_rounds
+ *   The most rounds, as for allocator_counter_fail_each().
+ *
+ * @return struct allocator_counter_report
+ *   What it has seen, by the rules of allocator_counter_fail_each(). For the same job,
+ *   `failed_count` is the same number: how often the job asks when it has all its memory.
+ */
+struct allocator_counter_report allocator_counter_fail_from_each(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds);
+
+/**
+ * Room for any text of allocator_counter_describe(), with its closing NUL.
+ */
+#define ALLOCATOR_COUNTER_TEXT_SIZE 176
+
+/**
+ * Tell whether a report is what a test expects, and put it into words for the line of the test:
+ * "requests for memory that fail in turn: 3". When something is wrong, more follows:
+ * " instead of 4" for another number, and "; wrong rounds: 1, the first is round 2".
+ *
+ *   struct allocator_counter_report report = allocator_counter_fail_each(counter, job, NULL, 100);
+ *   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+ *   int is_right = allocator_counter_describe(&report, 3, text, sizeof(text));
+ *   failure_count += unit_test_report("json_decode()", is_right, text);
+ *
+ * @param const struct allocator_counter_report *report
+ *   What allocator_counter_fail_each() or allocator_counter_fail_from_each() has given.
+ * @param size_t request_count
+ *   How often the job has to ask for memory, 1 or more. A test that doesn't care gives the
+ *   `failed_count` of the report.
+ * @param char *text
+ *   Receives the words. They are cut when there is less room than ALLOCATOR_COUNTER_TEXT_SIZE.
+ * @param size_t size
+ *   The number of bytes at text.
+ *
+ * @return int
+ *   1 when the job asked so often, and no round was wrong. Otherwise 0, also when a pointer is
+ *   NULL or the size is 0; nothing is written then.
+ */
+int allocator_counter_describe(const struct allocator_counter_report *report, size_t request_count, char *text, size_t size);
 
 /**
  * Make no call fail because of its number any more. The limits stay.

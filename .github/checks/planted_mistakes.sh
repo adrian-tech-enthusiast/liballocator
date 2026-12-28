@@ -11,8 +11,13 @@
 # doesn't see a value that nobody set, for example. The programs without a mistake
 # must pass all three.
 #
+# It needs the header of libnum, which .github/build.sh fetches for the library.
+#
+# Environment:
+#   DEV_PREFIX  a folder that holds it already, as for .github/build.sh
+#
 # @usage
-#   .github/checks/planted_mistakes.sh
+#   .github/build.sh && .github/checks/planted_mistakes.sh
 
 COMPILER=${CC:-gcc};
 # The planted mistakes give warnings, which nobody has to read.
@@ -21,6 +26,11 @@ BASE_FLAGS=(-std=c11 -g -O0 -w);
 # itself when its line holds a macro of a system header, as "return NULL;" does,
 # unless it is told not to.
 ANALYZER_FLAGS=(-std=c11 -O0 -fanalyzer -Werror -Wsystem-headers);
+# Where .github/build.sh has libnum: where it puts it itself, or in DEV_PREFIX.
+PINS_PATH=build/deps/unit-tests;
+if [ -n "${DEV_PREFIX:-}" ]; then
+  PINS_PATH=$(readlink -f "$DEV_PREFIX");
+fi;
 
 # <program> | <the sanitizers' words> | <Valgrind's words> | <the analyzer's words>
 MISTAKES=(
@@ -95,7 +105,7 @@ compile() {
   local program=$1;
   local program_file=$2;
   shift 2;
-  "$COMPILER" "${BASE_FLAGS[@]}" "$@" -Iinclude -o "$program_file" "$PLANTED_PATH/$program.c" src/*.c;
+  "$COMPILER" "${BASE_FLAGS[@]}" "$@" -Iinclude -I"$PINS_PATH/include" -o "$program_file" "$PLANTED_PATH/$program.c" src/*.c;
   if [ $? -ne 0 ]; then
     fail "$program did not compile.";
   fi;
@@ -106,6 +116,9 @@ script_path=$(readlink -f "$0");
 checks_path=$(dirname "$script_path");
 PLANTED_PATH="$checks_path/planted";
 cd "$checks_path/../.." || exit 1;
+if [ ! -f "$PINS_PATH/include/num.h" ]; then
+  fail "num.h is not in $PINS_PATH/include. Without DEV_PREFIX, .github/build.sh puts it there.";
+fi;
 if ! command -v valgrind > /dev/null; then
   fail "Valgrind is not installed.";
 fi;
