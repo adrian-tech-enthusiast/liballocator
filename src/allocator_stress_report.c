@@ -77,7 +77,7 @@ enum allocator_stress_problem allocator_internal_stress_judge(const struct alloc
  * @return int
  *   0 when one didn't, although an earlier round had it; otherwise 1.
  */
-static int allocator_stress_has_failed_as_planned(const struct allocator_stress *stress) {
+static int has_failed_as_planned(const struct allocator_stress *stress) {
   // The source refused something too, so the job took another way.
   if (stress->failed_count > stress->chosen_count) {
     return 1;
@@ -101,7 +101,7 @@ static int allocator_stress_has_failed_as_planned(const struct allocator_stress 
 /** {@inheritdoc} */
 enum allocator_stress_problem allocator_internal_stress_judge_failure(const struct allocator_stress *stress, enum allocator_job_result result) {
   enum allocator_stress_problem problem = allocator_internal_stress_judge(stress, result);
-  if (problem == ALLOCATOR_STRESS_NO_PROBLEM && !allocator_stress_has_failed_as_planned(stress)) {
+  if (problem == ALLOCATOR_STRESS_NO_PROBLEM && !has_failed_as_planned(stress)) {
     return ALLOCATOR_STRESS_NOT_THE_SAME;
   }
   return problem;

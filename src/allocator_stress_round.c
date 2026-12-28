@@ -48,7 +48,7 @@ static void remember_finding(const struct allocator_finding *finding, void *cont
  * @return struct allocator
  *   The strict allocator in a round that wants it; otherwise the source.
  */
-static struct allocator allocator_stress_owner_of_new_blocks(struct allocator_stress *stress) {
+static struct allocator owner_of_new_blocks(struct allocator_stress *stress) {
   if (stress->is_running != 0 && stress->round.is_strict != 0) {
     return allocator_strict_functions(&stress->strict);
   }
@@ -66,7 +66,7 @@ static struct allocator allocator_stress_owner_of_new_blocks(struct allocator_st
  * @return int
  *   1 when it did; otherwise 0.
  */
-static int allocator_stress_is_strict_block(const struct allocator_stress *stress, const void *block) {
+static int is_from_strict_allocator(const struct allocator_stress *stress, const void *block) {
   const struct allocator_block_record *found = allocator_internal_block_table_find(&stress->strict.table, block);
   return found != NULL;
 }
@@ -87,12 +87,12 @@ static int allocator_stress_is_strict_block(const struct allocator_stress *stres
  *   nobody knows: it tells the mistake, and doesn't touch what is there. Otherwise the
  *   source.
  */
-static struct allocator allocator_stress_find_owner(struct allocator_stress *stress, const void *block, const struct allocator_block_record *record) {
+static struct allocator find_owner(struct allocator_stress *stress, const void *block, const struct allocator_block_record *record) {
   if (record->block == NULL && stress->is_running != 0) {
     return allocator_strict_functions(&stress->strict);
   }
   allocator_internal_block_table_lock(&stress->strict.table);
-  int is_strict_block = allocator_stress_is_strict_block(stress, block);
+  int is_strict_block = is_from_strict_allocator(stress, block);
   allocator_internal_block_table_unlock(&stress->strict.table);
   return (is_strict_block != 0) ? allocator_strict_functions(&stress->strict) : stress->source;
 }
@@ -107,7 +107,7 @@ static struct allocator allocator_stress_find_owner(struct allocator_stress *str
  * @param size_t size
  *   The size in bytes.
  */
-static void allocator_stress_record_block(struct allocator_stress *stress, void *block, size_t size) {
+static void record_block(struct allocator_stress *stress, void *block, size_t size) {
   allocator_internal_block_table_lock(&stress->table);
   struct allocator_block_record record = {.block = block, .size = size, .request_number = stress->request_count};
   allocator_internal_block_table_put(&stress->table, &record);
@@ -126,15 +126,15 @@ static void allocator_stress_record_block(struct allocator_stress *stress, void 
  * @return void*
  *   The block, or NULL.
  */
-static void* allocator_stress_get_block(struct allocator_stress *stress, const struct stress_request *request) {
+static void* get_block(struct allocator_stress *stress, const struct stress_request *request) {
   int has_to_fail = allocator_internal_stress_choose_request(stress, request);
   if (has_to_fail != 0) {
     return NULL;
   }
-  struct allocator owner = allocator_stress_owner_of_new_blocks(stress);
+  struct allocator owner = owner_of_new_blocks(stress);
   void *block = allocator_internal_block_table_get_block(&stress->table, &stress->source, &owner, request->size);
   if (block != NULL) {
-    allocator_stress_record_block(stress, block, request->size);
+    record_block(stress, block, request->size);
   }
   return block;
 }
@@ -154,7 +154,7 @@ static void* allocate_under_stress(size_t size, void *context) {
   struct allocator_stress *stress = context;
   size_t number = allocator_internal_stress_count_request(stress);
   struct stress_request request = {.number = number, .old_size = 0, .size = size};
-  void *block = allocator_stress_get_block(stress, &request);
+  void *block = get_block(stress, &request);
   allocator_internal_stress_note_request(stress, &request, block);
   return block;
 }
@@ -171,7 +171,7 @@ static void* allocate_under_stress(size_t size, void *context) {
  * @param size_t size
  *   Its size in bytes.
  */
-static void allocator_stress_change_record(struct allocator_stress *stress, struct allocator_block_record *record, void *new_block, size_t size) {
+static void change_record(struct allocator_stress *stress, struct allocator_block_record *record, void *new_block, size_t size) {
   stress->bytes = stress->bytes - record->size + size;
   record->block = new_block;
   record->size = size;
@@ -194,10 +194,10 @@ static void allocator_stress_change_record(struct allocator_stress *stress, stru
  * @param size_t size
  *   The size of the new block in bytes.
  */
-static void allocator_stress_put_back(struct allocator_stress *stress, struct allocator_block_record *record, void *new_block, size_t size) {
+static void put_back(struct allocator_stress *stress, struct allocator_block_record *record, void *new_block, size_t size) {
   allocator_internal_block_table_lock(&stress->table);
   if (new_block != NULL) {
-    allocator_stress_change_record(stress, record, new_block, size);
+    change_record(stress, record, new_block, size);
   }
   allocator_internal_block_table_put(&stress->table, record);
   allocator_internal_block_table_unlock(&stress->table);
@@ -224,11 +224,11 @@ static void* resize_under_stress(void *block, size_t size, void *context) {
   int has_to_fail = allocator_internal_stress_choose_request(stress, &request);
   void *new_block = NULL;
   if (has_to_fail == 0) {
-    struct allocator owner = allocator_stress_find_owner(stress, block, &record);
+    struct allocator owner = find_owner(stress, block, &record);
     new_block = owner.resize(block, size, owner.context);
   }
   if (record.block != NULL) {
-    allocator_stress_put_back(stress, &record, new_block, size);
+    put_back(stress, &record, new_block, size);
   }
   allocator_internal_stress_note_request(stress, &request, new_block);
   return new_block;
@@ -245,7 +245,7 @@ static void* resize_under_stress(void *block, size_t size, void *context) {
 static void free_under_stress(void *block, void *context) {
   struct allocator_stress *stress = context;
   struct allocator_block_record record = allocator_internal_block_table_remove(&stress->table, block);
-  struct allocator owner = allocator_stress_find_owner(stress, block, &record);
+  struct allocator owner = find_owner(stress, block, &record);
   owner.release(block, owner.context);
   if (record.block == NULL) {
     return;
@@ -265,7 +265,7 @@ static void free_under_stress(void *block, void *context) {
  * @return const struct allocator_block_record*
  *   The record of the block that was asked for first; NULL when none is left.
  */
-static const struct allocator_block_record* allocator_stress_first_left_block(const struct allocator_stress *stress) {
+static const struct allocator_block_record* find_first_left_block(const struct allocator_stress *stress) {
   const struct allocator_block_record *first = NULL;
   size_t first_number = SIZE_MAX;
   for (size_t i = 0; i < stress->table.capacity; i++) {
@@ -285,11 +285,11 @@ static const struct allocator_block_record* allocator_stress_first_left_block(co
  * @param struct allocator_stress *stress
  *   The stress allocator. Its finding gets the first one.
  */
-static void allocator_stress_look_for_left_block(struct allocator_stress *stress) {
+static void look_for_left_block(struct allocator_stress *stress) {
   if (stress->finding.mistake != ALLOCATOR_NO_MISTAKE) {
     return;
   }
-  const struct allocator_block_record *left = allocator_stress_first_left_block(stress);
+  const struct allocator_block_record *left = find_first_left_block(stress);
   if (left == NULL) {
     return;
   }
@@ -307,7 +307,7 @@ static void allocator_stress_look_for_left_block(struct allocator_stress *stress
  * @param const struct allocator_round *round
  *   What fails.
  */
-static void allocator_stress_begin_round(struct allocator_stress *stress, const struct allocator_round *round) {
+static void begin_round(struct allocator_stress *stress, const struct allocator_round *round) {
   stress->round = *round;
   stress->random_state = round->first;
   stress->bytes_before = stress->bytes;
@@ -327,12 +327,12 @@ static void allocator_stress_begin_round(struct allocator_stress *stress, const 
  * @param struct allocator_stress *stress
  *   The stress allocator.
  */
-static void allocator_stress_end_round(struct allocator_stress *stress) {
+static void end_round(struct allocator_stress *stress) {
   stress->is_running = 0;
 
   // Its return is a count; what the round is judged by is the finding it reports, in stress->finding.
   (void)allocator_strict_finish(&stress->strict);
-  allocator_stress_look_for_left_block(stress);
+  look_for_left_block(stress);
 }
 
 /** {@inheritdoc} */
@@ -370,8 +370,8 @@ struct allocator allocator_stress_functions(struct allocator_stress *stress) {
 
 /** {@inheritdoc} */
 enum allocator_job_result allocator_internal_stress_play(struct allocator_stress *stress, const struct allocator_round *round, allocator_job_function job, void *context) {
-  allocator_stress_begin_round(stress, round);
+  begin_round(stress, round);
   enum allocator_job_result result = job(context);
-  allocator_stress_end_round(stress);
+  end_round(stress);
   return result;
 }

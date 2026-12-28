@@ -33,7 +33,7 @@ struct allocator allocator_internal_without_functions(void) {
  * @return int
  *   1 when it can be used and isn't the one before it; otherwise 0.
  */
-static int allocator_can_stand_behind(const struct allocator *allocator, const struct allocator *front) {
+static int can_stand_behind(const struct allocator *allocator, const struct allocator *front) {
   if (!allocator_internal_is_complete(allocator)) {
     return 0;
   }
@@ -49,7 +49,7 @@ const struct allocator* allocator_internal_source_or_default(const struct alloca
   if (source == NULL) {
     chosen_source = allocator_internal_default();
   }
-  if (!allocator_can_stand_behind(chosen_source, front)) {
+  if (!can_stand_behind(chosen_source, front)) {
     return NULL;
   }
   return chosen_source;

@@ -48,7 +48,7 @@ size_t allocator_internal_stress_count_request(struct allocator_stress *stress) 
  * @return int
  *   1 when it has to fail; otherwise 0.
  */
-static int allocator_stress_draw_failure(struct allocator_stress *stress) {
+static int draw_failure(struct allocator_stress *stress) {
   uint64_t random_number = next_random(&stress->random_state);
   return random_number % stress->round.second == 0;
 }
@@ -64,7 +64,7 @@ static int allocator_stress_draw_failure(struct allocator_stress *stress) {
  * @return int
  *   1 when it does; otherwise 0, and always for a block that doesn't grow.
  */
-static int allocator_stress_is_above_total(const struct allocator_stress *stress, const struct stress_request *request) {
+static int is_above_total(const struct allocator_stress *stress, const struct stress_request *request) {
   if (request->size <= request->old_size) {
     return 0;
   }
@@ -86,7 +86,7 @@ static int allocator_stress_is_above_total(const struct allocator_stress *stress
  * @return int
  *   1 when it has to fail; otherwise 0.
  */
-static int allocator_stress_follow_round(struct allocator_stress *stress, const struct stress_request *request) {
+static int follow_round(struct allocator_stress *stress, const struct stress_request *request) {
   const struct allocator_round *round = &stress->round;
   switch (round->kind) {
     case ALLOCATOR_ROUND_ONE:
@@ -96,9 +96,9 @@ static int allocator_stress_follow_round(struct allocator_stress *stress, const 
     case ALLOCATOR_ROUND_TWO:
       return request->number == round->first || request->number == round->second;
     case ALLOCATOR_ROUND_RANDOM:
-      return allocator_stress_draw_failure(stress);
+      return draw_failure(stress);
     case ALLOCATOR_ROUND_TOTAL:
-      return allocator_stress_is_above_total(stress, request);
+      return is_above_total(stress, request);
     case ALLOCATOR_ROUND_BLOCK:
       return request->size > round->first;
     case ALLOCATOR_ROUND_NONE:
@@ -112,7 +112,7 @@ int allocator_internal_stress_choose_request(struct allocator_stress *stress, co
   if (stress->is_running == 0) {
     return 0;
   }
-  int has_to_fail = allocator_stress_follow_round(stress, request);
+  int has_to_fail = follow_round(stress, request);
   if (has_to_fail == 0) {
     return 0;
   }
@@ -131,7 +131,7 @@ int allocator_internal_stress_choose_request(struct allocator_stress *stress, co
  * @param size_t number
  *   The number of the request.
  */
-static void allocator_stress_note_failure(struct allocator_stress *stress, size_t number) {
+static void note_failure(struct allocator_stress *stress, size_t number) {
   stress->failed_count++;
   if (stress->first_failed == 0) {
     stress->first_failed = number;
@@ -144,7 +144,7 @@ static void allocator_stress_note_failure(struct allocator_stress *stress, size_
  * @param struct allocator_stress *stress
  *   The stress allocator, in a round.
  */
-static void allocator_stress_raise_peak(struct allocator_stress *stress) {
+static void raise_peak(struct allocator_stress *stress) {
   // The job may have freed blocks from before the round.
   if (stress->bytes <= stress->bytes_before) {
     return;
@@ -166,7 +166,7 @@ static void allocator_stress_raise_peak(struct allocator_stress *stress) {
  * @param size_t old_peak
  *   The peak before the request.
  */
-static void allocator_stress_write_lists(struct allocator_stress *stress, size_t size, size_t old_peak) {
+static void write_lists(struct allocator_stress *stress, size_t size, size_t old_peak) {
   struct allocator_stress_lists *lists = stress->lists;
   int status = allocator_internal_number_list_insert(&lists->sizes, size, &stress->source);
   if (status == 0 && stress->peak > old_peak) {
@@ -183,11 +183,11 @@ void allocator_internal_stress_note_request(struct allocator_stress *stress, con
     return;
   }
   if (block == NULL) {
-    allocator_stress_note_failure(stress, request->number);
+    note_failure(stress, request->number);
   }
   size_t old_peak = stress->peak;
-  allocator_stress_raise_peak(stress);
+  raise_peak(stress);
   if (stress->lists != NULL) {
-    allocator_stress_write_lists(stress, request->size, old_peak);
+    write_lists(stress, request->size, old_peak);
   }
 }

@@ -23,7 +23,7 @@
  * @return size_t
  *   The number.
  */
-static size_t allocator_strict_count_request(struct allocator_strict *strict) {
+static size_t count_request(struct allocator_strict *strict) {
   allocator_internal_block_table_lock(&strict->table);
   strict->request_count++;
   size_t request_number = strict->request_count;
@@ -42,7 +42,7 @@ static size_t allocator_strict_count_request(struct allocator_strict *strict) {
  * @return unsigned char*
  *   The memory, which starts with the first guard; NULL when there is none.
  */
-static unsigned char* allocator_strict_get_whole_block(struct allocator_strict *strict, size_t size) {
+static unsigned char* get_whole_block(struct allocator_strict *strict, size_t size) {
   size_t whole_size = allocator_internal_strict_whole_size(size);
   if (whole_size == SIZE_MAX) {
     return NULL;
@@ -63,8 +63,8 @@ static unsigned char* allocator_strict_get_whole_block(struct allocator_strict *
  * @return void*
  *   The block, or NULL.
  */
-static void* allocator_strict_give_block(struct allocator_strict *strict, size_t size, size_t request_number) {
-  unsigned char *whole_block = allocator_strict_get_whole_block(strict, size);
+static void* give_block(struct allocator_strict *strict, size_t size, size_t request_number) {
+  unsigned char *whole_block = get_whole_block(strict, size);
   if (whole_block == NULL) {
     return NULL;
   }
@@ -89,7 +89,7 @@ static void* allocator_strict_give_block(struct allocator_strict *strict, size_t
  * @return enum allocator_mistake
  *   Why the program may not use the block; ALLOCATOR_NO_MISTAKE when it may.
  */
-static enum allocator_mistake allocator_strict_read_record(const struct allocator_strict *strict, void *block, struct allocator_block_record *record) {
+static enum allocator_mistake read_record(const struct allocator_strict *strict, void *block, struct allocator_block_record *record) {
   const struct allocator_block_record *found = allocator_internal_block_table_find(&strict->table, block);
   if (found == NULL) {
     *record = (struct allocator_block_record){.block = block};
@@ -112,7 +112,7 @@ static enum allocator_mistake allocator_strict_read_record(const struct allocato
  * @return int
  *   1 when it is refused; otherwise 0.
  */
-static int allocator_strict_refuse(struct allocator_strict *strict, enum allocator_mistake mistake, const struct allocator_block_record *record) {
+static int refuse_block(struct allocator_strict *strict, enum allocator_mistake mistake, const struct allocator_block_record *record) {
   if (mistake == ALLOCATOR_NO_MISTAKE) {
     return 0;
   }
@@ -133,11 +133,11 @@ static int allocator_strict_refuse(struct allocator_strict *strict, enum allocat
  * @return int
  *   0 when the block is in use; 1 when it isn't, and then the program was told.
  */
-static int allocator_strict_look_up(struct allocator_strict *strict, void *block, struct allocator_block_record *record) {
+static int look_up_block(struct allocator_strict *strict, void *block, struct allocator_block_record *record) {
   allocator_internal_block_table_lock(&strict->table);
-  enum allocator_mistake mistake = allocator_strict_read_record(strict, block, record);
+  enum allocator_mistake mistake = read_record(strict, block, record);
   allocator_internal_block_table_unlock(&strict->table);
-  return allocator_strict_refuse(strict, mistake, record);
+  return refuse_block(strict, mistake, record);
 }
 
 /**
@@ -154,15 +154,15 @@ static int allocator_strict_look_up(struct allocator_strict *strict, void *block
  * @return int
  *   0 when the block was in use; 1 when it wasn't, and then the program was told.
  */
-static int allocator_strict_mark_freed(struct allocator_strict *strict, void *block, struct allocator_block_record *record) {
+static int mark_freed(struct allocator_strict *strict, void *block, struct allocator_block_record *record) {
   allocator_internal_block_table_lock(&strict->table);
-  enum allocator_mistake mistake = allocator_strict_read_record(strict, block, record);
+  enum allocator_mistake mistake = read_record(strict, block, record);
   if (mistake == ALLOCATOR_NO_MISTAKE) {
     struct allocator_block_record *found = allocator_internal_block_table_find(&strict->table, block);
     found->is_freed = 1;
   }
   allocator_internal_block_table_unlock(&strict->table);
-  return allocator_strict_refuse(strict, mistake, record);
+  return refuse_block(strict, mistake, record);
 }
 
 /**
@@ -176,7 +176,7 @@ static int allocator_strict_mark_freed(struct allocator_strict *strict, void *bl
 static void free_strictly(void *block, void *context) {
   struct allocator_strict *strict = context;
   struct allocator_block_record record;
-  int status = allocator_strict_mark_freed(strict, block, &record);
+  int status = mark_freed(strict, block, &record);
   if (status != 0) {
     return;
   }
@@ -199,8 +199,8 @@ static void free_strictly(void *block, void *context) {
  */
 static void* allocate_strictly(size_t size, void *context) {
   struct allocator_strict *strict = context;
-  size_t request_number = allocator_strict_count_request(strict);
-  return allocator_strict_give_block(strict, size, request_number);
+  size_t request_number = count_request(strict);
+  return give_block(strict, size, request_number);
 }
 
 /**
@@ -218,13 +218,13 @@ static void* allocate_strictly(size_t size, void *context) {
  */
 static void* resize_strictly(void *block, size_t size, void *context) {
   struct allocator_strict *strict = context;
-  size_t request_number = allocator_strict_count_request(strict);
+  size_t request_number = count_request(strict);
   struct allocator_block_record record;
-  int status = allocator_strict_look_up(strict, block, &record);
+  int status = look_up_block(strict, block, &record);
   if (status != 0) {
     return NULL;
   }
-  void *new_block = allocator_strict_give_block(strict, size, request_number);
+  void *new_block = give_block(strict, size, request_number);
   if (new_block == NULL) {
     return NULL;
   }
@@ -292,7 +292,7 @@ size_t allocator_strict_check(struct allocator_strict *strict) {
  * @param struct allocator_strict *strict
  *   The strict allocator, which keeps no freed block back any more.
  */
-static void allocator_strict_tell_left_blocks(struct allocator_strict *strict) {
+static void tell_left_blocks(struct allocator_strict *strict) {
   for (size_t i = 0; i < strict->table.capacity; i++) {
     struct allocator_block_record *record = &strict->table.records[i];
     if (record->block != NULL && record->is_told == 0) {
@@ -311,6 +311,6 @@ size_t allocator_strict_finish(struct allocator_strict *strict) {
   // Its return is the count in strict->mistake_count, which this function reads again below.
   (void)allocator_strict_check(strict);
   allocator_internal_strict_give_back_above(strict, 0);
-  allocator_strict_tell_left_blocks(strict);
+  tell_left_blocks(strict);
   return strict->mistake_count;
 }

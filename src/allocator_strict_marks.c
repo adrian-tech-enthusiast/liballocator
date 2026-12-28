@@ -137,7 +137,7 @@ struct strict_area {
  * @param const struct strict_area *area
  *   The area.
  */
-static void allocator_strict_check_area(struct allocator_strict *strict, const struct allocator_block_record *record, const struct strict_area *area) {
+static void check_area(struct allocator_strict *strict, const struct allocator_block_record *record, const struct strict_area *area) {
   unsigned char *block = record->block;
   unsigned char *bytes = block + area->start;
   if (is_filled(bytes, area->size, area->pattern)) {
@@ -152,9 +152,9 @@ void allocator_internal_strict_check_block(struct allocator_strict *strict, cons
   struct strict_area guard_before = {-(ptrdiff_t)GUARD_SIZE, GUARD_SIZE, GUARD_PATTERN, ALLOCATOR_WRITTEN_BEFORE};
   struct strict_area guard_behind = {(ptrdiff_t)record->size, GUARD_SIZE, GUARD_PATTERN, ALLOCATOR_WRITTEN_BEHIND};
   struct strict_area freed_bytes = {0, record->size, FREED_PATTERN, ALLOCATOR_WRITTEN_AFTER_FREE};
-  allocator_strict_check_area(strict, record, &guard_before);
-  allocator_strict_check_area(strict, record, &guard_behind);
+  check_area(strict, record, &guard_before);
+  check_area(strict, record, &guard_behind);
   if (record->is_freed != 0) {
-    allocator_strict_check_area(strict, record, &freed_bytes);
+    check_area(strict, record, &freed_bytes);
   }
 }
