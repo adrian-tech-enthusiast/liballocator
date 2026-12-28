@@ -127,7 +127,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 The last square is 25.
 ```
 
@@ -173,7 +173,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 4 threads: a block.
 Too many threads: no block.
 ```
@@ -214,7 +214,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 The last one is 9801, and there is room for 128.
 ```
 
@@ -318,8 +318,13 @@ static void show_free(void *block, void *context) {
 }
 
 int main(void) {
-  // The last value is the context: each function gets it.
-  struct allocator shown = {show_allocate, show_resize, show_free, stdout};
+  // Each function gets the context.
+  struct allocator shown = {
+    .allocate = show_allocate,
+    .resize = show_resize,
+    .release = show_free,
+    .context = stdout,
+  };
   if (allocator_set(&shown) != 0) {
     fprintf(stderr, "Error: the allocator was refused.\n");
     return EXIT_FAILURE;
@@ -337,7 +342,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 allocate 32 bytes
 free
 ```
@@ -404,7 +409,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 requests for memory that fail, alone and with all after them: 2
 ```
 
@@ -502,7 +507,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 It needs 1500 bytes at most.
 With that limit: the same job gives 0, and a larger one 1.
 0 bytes are left.
@@ -596,7 +601,7 @@ int main(void) {
 
 It prints, on a 64-bit PC:
 
-```
+```text
 The block of request 1, 16 bytes: written behind its end.
 The block of request 2, 16 bytes: never freed.
 Mistakes: 2.
@@ -689,7 +694,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 A block is left: 10 bytes from request 1.
 It happens when request 2 fails, and all after it.
 That round alone shows 1 problem.
@@ -765,7 +770,7 @@ int main(void) {
 
 It prints, on a 64-bit PC:
 
-```
+```text
 An array of 79 bytes is enough.
 ```
 
@@ -803,6 +808,7 @@ size, and each call takes the same few steps, without a loop. A program with a f
 behind each other:
 
 ```c
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
@@ -852,7 +858,7 @@ int main(void) {
 
 It prints:
 
-```
+```text
 Small blocks: 1 of 100.
 Large blocks: 1 of 10.
 ```
