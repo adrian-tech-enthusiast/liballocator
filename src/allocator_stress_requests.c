@@ -5,6 +5,7 @@
  */
 
 #include <stdint.h>
+#include <num.h>
 #include "../include/allocator_size.h"
 #include "../include/allocator_stress.h"
 #include "allocator_stress_requests.h"
@@ -12,7 +13,8 @@
 #include "number_list.h"
 
 /**
- * Give the next number of SplitMix64.
+ * Give the next number of SplitMix64: its state grows by the same step each time, and the number
+ * is the mixed state.
  *
  * @param uint64_t *state
  *   The state of the generator, which changes.
@@ -22,10 +24,7 @@
  */
 static uint64_t next_random(uint64_t *state) {
   *state += 0x9E3779B97F4A7C15U;
-  uint64_t number = *state;
-  number = (number ^ (number >> 30)) * 0xBF58476D1CE4E5B9U;
-  number = (number ^ (number >> 27)) * 0x94D049BB133111EBU;
-  return number ^ (number >> 31);
+  return num_mix64(*state);
 }
 
 /** {@inheritdoc} */

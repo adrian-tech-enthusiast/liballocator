@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <num.h>
 #include "../include/allocator_strict.h"
 #include "allocator_strict_kept_blocks.h"
 #include "allocator_strict_marks.h"
@@ -203,21 +204,6 @@ static void* allocate_strictly(size_t size, void *context) {
 }
 
 /**
- * Give the smaller one of two sizes.
- *
- * @param size_t first
- *   The one size.
- * @param size_t second
- *   The other size.
- *
- * @return size_t
- *   The smaller one.
- */
-static size_t smaller_size(size_t first, size_t second) {
-  return (first < second) ? first : second;
-}
-
-/**
  * Give a block another size, always at another address.
  *
  * @param void *block
@@ -242,7 +228,7 @@ static void* resize_strictly(void *block, size_t size, void *context) {
   if (new_block == NULL) {
     return NULL;
   }
-  size_t copied_size = smaller_size(record.size, size);
+  size_t copied_size = num_smaller_size(record.size, size);
   memcpy(new_block, block, copied_size);
   free_strictly(block, strict);
   return new_block;
