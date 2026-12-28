@@ -746,6 +746,29 @@ static int test_right_start(void) {
   return unit_test_report("allocator_pool_start()", status == 0, "a right start");
 }
 
+/**
+ * Hand an address to a pool that isn't one of its blocks, while there is no larger allocator.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_foreign_block(void) {
+  _Alignas(16) unsigned char memory[32];
+  _Alignas(16) unsigned char foreign_block[16] = {7};
+  struct allocator_pool pool;
+  int start_status = allocator_pool_start(&pool, memory, sizeof(memory), 16);
+  if (start_status != 0) {
+    return unit_test_report("a block from elsewhere", 0, "the pool starts");
+  }
+  struct allocator functions = allocator_pool_functions(&pool);
+  const void *resized_block = functions.resize(foreign_block, 8, functions.context);
+  int failure_count = unit_test_report("a block from elsewhere", resized_block == NULL, "it gets no other size");
+  functions.release(foreign_block, functions.context);
+  const void *first_block = functions.allocate(16, functions.context);
+  failure_count += unit_test_report("a block from elsewhere", first_block == memory && foreign_block[0] == 7, "it isn't freed, and the pool doesn't give it");
+  return failure_count;
+}
+
 /** {@inheritdoc} */
 int run_pool_unit_tests(void) {
   int start_failures = test_right_start();
@@ -757,6 +780,7 @@ int run_pool_unit_tests(void) {
   failure_count += test_circle_of_two();
   failure_count += test_circle_of_three();
   failure_count += test_late_larger();
+  failure_count += test_foreign_block();
   failure_count += test_scripts();
   failure_count += test_two_pools(&pool_orders[0]);
   failure_count += test_two_pools(&pool_orders[1]);

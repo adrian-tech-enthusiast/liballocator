@@ -48,6 +48,41 @@ static void* pool_ask_larger(const struct allocator_pool *pool, size_t size) {
 }
 
 /**
+ * Free a block that isn't one of the pool's own.
+ *
+ * @param const struct allocator_pool *pool
+ *   The pool.
+ * @param void *block
+ *   The block. Without a larger allocator, it was never one, and nothing happens.
+ */
+static void pool_free_in_larger(const struct allocator_pool *pool, void *block) {
+  if (pool->larger.release != NULL) {
+    pool->larger.release(block, pool->larger.context);
+  }
+}
+
+/**
+ * Give a block that isn't one of the pool's own another size.
+ *
+ * @param const struct allocator_pool *pool
+ *   The pool.
+ * @param void *block
+ *   The block.
+ * @param size_t size
+ *   The new size in bytes.
+ *
+ * @return void*
+ *   The block, or NULL when the larger allocator has none, or when there is no larger
+ *   allocator.
+ */
+static void* pool_resize_in_larger(const struct allocator_pool *pool, void *block, size_t size) {
+  if (pool->larger.resize == NULL) {
+    return NULL;
+  }
+  return pool->larger.resize(block, size, pool->larger.context);
+}
+
+/**
  * Take the block out that was freed last.
  *
  * @param struct allocator_pool *pool
@@ -116,7 +151,7 @@ static void* allocate_in_pool(size_t size, void *context) {
 static void free_in_pool(void *block, void *context) {
   struct allocator_pool *pool = context;
   if (!pool_is_own_block(pool, block)) {
-    pool->larger.release(block, pool->larger.context);
+    pool_free_in_larger(pool, block);
     return;
   }
   memcpy(block, &pool->free_block, sizeof(pool->free_block));
@@ -141,7 +176,7 @@ static void free_in_pool(void *block, void *context) {
 static void* resize_in_pool(void *block, size_t size, void *context) {
   struct allocator_pool *pool = context;
   if (!pool_is_own_block(pool, block)) {
-    return pool->larger.resize(block, size, pool->larger.context);
+    return pool_resize_in_larger(pool, block, size);
   }
   if (size <= pool->largest_request) {
     return block;
