@@ -4,6 +4,7 @@
  */
 
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
@@ -711,6 +712,210 @@ static int test_rounds(const struct run_way *way) {
 }
 
 /**
+ * A job that runs in both ways, and what comes out.
+ */
+struct ways_case {
+
+  /**
+   * What the job does.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The job.
+   *
+   * @var struct round_job job.
+   */
+  struct round_job job;
+
+  /**
+   * How often it has to ask for memory; 0 when the test doesn't know.
+   *
+   * @var size_t request_count.
+   */
+  size_t request_count;
+
+  /**
+   * The most rounds.
+   *
+   * @var size_t most_rounds.
+   */
+  size_t most_rounds;
+
+  /**
+   * 1 when both ways are right; otherwise 0.
+   *
+   * @var int is_right.
+   */
+  int is_right;
+
+  /**
+   * The whole text.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+};
+
+/**
+ * The jobs in both ways. The limit of the rounds is 0 or too small beside a known number,
+ * because it isn't read then. The growth of the last job takes one block away each time, so the
+ * first way sees 5, 4, 3 and 2 of them, and the second one only 1 and 0.
+ */
+static const struct ways_case ways_cases[] = {
+  {"both ways: three blocks", {.block_count = 3}, 3, 0, 1, "requests for memory that fail, alone and with all after them: 3"},
+  {"both ways: three blocks, with a limit that isn't read", {.block_count = 3}, 3, 1, 1, "requests for memory that fail, alone and with all after them: 3"},
+  {"both ways: a number that isn't known", {.block_count = 3}, 0, 100, 1, "requests for memory that fail, alone and with all after them: 3"},
+  {"both ways: a number that isn't known, and just enough rounds", {.block_count = 3}, 0, 4, 1, "requests for memory that fail, alone and with all after them: 3"},
+  {"both ways: a number that isn't known, and one round too few", {.block_count = 3}, 0, 3, 0, "requests for memory that fail alone: 3; wrong rounds: 1, the first is round 4. With all after them: 3; wrong rounds: 1, the first is round 4"},
+  {"both ways: neither the number nor the limit", {.block_count = 3}, 0, 0, 0, "requests for memory that fail alone: 0; wrong rounds: 1, the first is round 1. With all after them: 0; wrong rounds: 1, the first is round 1"},
+  {"both ways: it asks for one block less than it has to", {.block_count = 3}, 4, 0, 0, "requests for memory that fail alone: 3 instead of 4. With all after them: 3 instead of 4"},
+  {"both ways: it asks for one block more than it has to", {.block_count = 3}, 2, 0, 0, "requests for memory that fail alone: 3 instead of 2; wrong rounds: 1, the first is round 4. With all after them: 3 instead of 2; wrong rounds: 1, the first is round 4"},
+  {"both ways: it does its work without the second block", {.block_count = 3, .spare_block = 2}, 3, 0, 0, "requests for memory that fail alone: 3; wrong rounds: 1, the first is round 2. With all after them: 3"},
+  {"both ways: it asks for memory again after a failure", {.block_count = 3, .is_asking_again = 1}, 3, 0, 0, "requests for memory that fail alone: 3. With all after them: 3; wrong rounds: 3, the first is round 1"},
+  {"both ways: it asks for nothing", {.block_count = 0}, 1, 0, 0, "requests for memory that fail alone: 0 instead of 1; wrong rounds: 1, the first is round 1. With all after them: 0 instead of 1; wrong rounds: 1, the first is round 1"},
+  {"both ways: it asks for nothing, and the number isn't known", {.block_count = 0}, 0, 100, 0, "requests for memory that fail alone: 0; wrong rounds: 1, the first is round 1. With all after them: 0; wrong rounds: 1, the first is round 1"},
+  {"both ways: it asks for one block less each time", {.block_count = 5, .growth = SIZE_MAX}, 0, 100, 0, "requests for memory that fail alone: 3. With all after them: 1 instead of 3"},
+};
+
+/**
+ * Run each job in both ways, and read its text.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_both_ways(void) {
+  struct allocator_counter counter;
+  int failure_count = choose_new_counter(&counter);
+  for (size_t i = 0; i < sizeof(ways_cases) / sizeof(ways_cases[0]); i++) {
+    const struct ways_case *test = &ways_cases[i];
+    struct round_job round_job = test->job;
+    const struct allocator_counter_job job = {.run = play_round_job, .context = &round_job, .request_count = test->request_count, .most_rounds = test->most_rounds};
+    char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+    int is_right = allocator_counter_fail_both_ways(&counter, &job, text, sizeof(text));
+    failure_count += unit_test_report("allocator_counter_fail_both_ways()", is_right == test->is_right, test->name);
+    failure_count += unit_test_text(test->name, text, test->text);
+  }
+
+  // One round more than the largest number is none. The limit has to stay at this number then.
+  struct round_job one_block = {.block_count = 1};
+  const struct allocator_counter_job job = {.run = play_round_job, .context = &one_block, .request_count = SIZE_MAX};
+  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  char expected[ALLOCATOR_COUNTER_TEXT_SIZE];
+  (void)snprintf(expected, sizeof(expected), "requests for memory that fail alone: 1 instead of %zu. With all after them: 1 instead of %zu", SIZE_MAX, SIZE_MAX);  // It fits.
+  int is_right = allocator_counter_fail_both_ways(&counter, &job, text, sizeof(text));
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", is_right == 0, "the largest number");
+  failure_count += unit_test_text("both ways: the largest number", text, expected);
+  choose_allocator(NULL);
+  return failure_count;
+}
+
+/**
+ * Leave out what a run in both ways needs. The text says what is missing, and nothing runs.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_missing_parts(void) {
+  struct allocator_counter counter;
+  int failure_count = choose_new_counter(&counter);
+  struct round_job round_job = {.block_count = 1};
+  const struct allocator_counter_job job = {.run = play_round_job, .context = &round_job, .request_count = 1};
+  const struct allocator_counter_job without_function = {.context = &round_job, .request_count = 1};
+  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  int is_right = allocator_counter_fail_both_ways(NULL, &job, text, sizeof(text));
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", is_right == 0, "no counter is wrong");
+  failure_count += unit_test_text("both ways without a counter", text, "there is no counter");
+  is_right = allocator_counter_fail_both_ways(&counter, NULL, text, sizeof(text));
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", is_right == 0, "no job is wrong");
+  failure_count += unit_test_text("both ways without a job", text, "there is no job");
+  is_right = allocator_counter_fail_both_ways(&counter, &without_function, text, sizeof(text));
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", is_right == 0, "a job without its function is wrong");
+  failure_count += unit_test_text("both ways without the function of the job", text, "the job has no function");
+
+  int without_text = allocator_counter_fail_both_ways(&counter, &job, NULL, sizeof(text));
+  int without_room = allocator_counter_fail_both_ways(&counter, &job, text, 0);
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", without_text == 0 && without_room == 0, "no text and no room are wrong");
+  failure_count += unit_test_text("both ways without room for the text", text, "the job has no function");
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", round_job.run_count == 0, "nothing runs when something is missing");
+  choose_allocator(NULL);
+  return failure_count;
+}
+
+/**
+ * A room that is too small for the words, and what stands there then.
+ */
+struct room_case {
+
+  /**
+   * The name of the test.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The bytes of the room.
+   *
+   * @var size_t size.
+   */
+  size_t size;
+
+  /**
+   * The text of a run.
+   *
+   * @var const char *text.
+   */
+  const char *text;
+
+  /**
+   * The text without a counter.
+   *
+   * @var const char *missing_text.
+   */
+  const char *missing_text;
+};
+
+/**
+ * The small rooms.
+ */
+static const struct room_case room_cases[] = {
+  {"both ways: room for the closing NUL alone", 1, "", ""},
+  {"both ways: room for nine letters", 10, "requests ", "there is "},
+};
+
+/**
+ * Run a job in both ways with too little room. The answer stays right, and the byte behind the
+ * room isn't touched.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_small_rooms(void) {
+  struct allocator_counter counter;
+  int failure_count = choose_new_counter(&counter);
+  struct round_job round_job = {.block_count = 2};
+  const struct allocator_counter_job job = {.run = play_round_job, .context = &round_job, .request_count = 2};
+  for (size_t i = 0; i < sizeof(room_cases) / sizeof(room_cases[0]); i++) {
+    const struct room_case *test = &room_cases[i];
+    char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+    unit_test_mark_values(text, sizeof(text), 1);
+    int is_right = allocator_counter_fail_both_ways(&counter, &job, text, test->size);
+    failure_count += unit_test_report("allocator_counter_fail_both_ways()", is_right != 0, test->name);
+    failure_count += unit_test_text(test->name, text, test->text);
+    int is_missing_right = allocator_counter_fail_both_ways(NULL, &job, text, test->size);
+    int difference = strcmp(text, test->missing_text);
+    failure_count += unit_test_report("the words for a missing counter", is_missing_right == 0 && difference == 0, test->name);
+    size_t change_count = unit_test_count_changes(&text[test->size], sizeof(text) - test->size, 1);
+    failure_count += unit_test_report("the bytes behind the room", change_count == 0, test->name);
+  }
+  choose_allocator(NULL);
+  return failure_count;
+}
+
+/**
  * Ask for two blocks. When the second one is missing, keep the first one for good.
  *
  * @param void *context
@@ -857,6 +1062,9 @@ int run_counter_unit_tests(void) {
   failure_count += test_each_in_turn();
   failure_count += test_rounds(&run_ways[0]);
   failure_count += test_rounds(&run_ways[1]);
+  failure_count += test_both_ways();
+  failure_count += test_missing_parts();
+  failure_count += test_small_rooms();
   failure_count += test_kept_block();
   failure_count += test_freed_twice(0, "it notices a block that is freed twice");
   failure_count += test_freed_twice(5, "it notices that when other blocks are in use too");

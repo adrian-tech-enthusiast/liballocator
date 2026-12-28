@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
-#include "../include/allocator_counter.h"
+#include "../src/allocator_counter_text.h"
 #include "counter_text_unit_tests.h"
 
 /**
@@ -110,7 +110,13 @@ static int test_longest_text(void) {
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
   int is_right = allocator_counter_describe(&report, largest - 1, text, sizeof(text));
   int failure_count = unit_test_report("the answer of allocator_counter_describe()", is_right == 0, "the largest numbers");
-  return failure_count + unit_test_text("the longest text isn't cut", text, expected);
+  failure_count += unit_test_text("the longest text isn't cut", text, expected);
+
+  const struct counter_ways ways = {.alone = report, .with_all_after = report, .request_count = largest - 1};
+  (void)snprintf(expected, sizeof(expected), "requests for memory that fail alone: %zu instead of %zu; wrong rounds: %zu, the first is round %zu. With all after them: %zu instead of %zu; wrong rounds: %zu, the first is round %zu", largest, largest - 1, largest, largest, largest, largest - 1, largest, largest);
+  is_right = allocator_internal_counter_describe_ways(&ways, text, sizeof(text));
+  failure_count += unit_test_report("the answer of allocator_internal_counter_describe_ways()", is_right == 0, "the largest numbers in both ways");
+  return failure_count + unit_test_text("the longest text of both ways isn't cut", text, expected);
 }
 
 /**

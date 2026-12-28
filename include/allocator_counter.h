@@ -405,9 +405,10 @@ struct allocator_counter_report allocator_counter_fail_each(struct allocator_cou
 struct allocator_counter_report allocator_counter_fail_from_each(struct allocator_counter *counter, allocator_job_function job, void *context, size_t most_rounds);
 
 /**
- * Room for any text of allocator_counter_describe(), with its closing NUL.
+ * Room for any text of allocator_counter_describe() and of allocator_counter_fail_both_ways(),
+ * with its closing NUL.
  */
-#define ALLOCATOR_COUNTER_TEXT_SIZE 176
+#define ALLOCATOR_COUNTER_TEXT_SIZE 320
 
 /**
  * Tell whether a report is what a test expects, and put it into words for the line of the test:
@@ -434,6 +435,80 @@ struct allocator_counter_report allocator_counter_fail_from_each(struct allocato
  *   NULL or the size is 0; nothing is written then.
  */
 int allocator_counter_describe(const struct allocator_counter_report *report, size_t request_count, char *text, size_t size);
+
+/**
+ * A job for allocator_counter_fail_both_ways(), and how often it has to ask for memory.
+ */
+struct allocator_counter_job {
+
+  /**
+   * The job.
+   *
+   * @var allocator_job_function run.
+   */
+  allocator_job_function run;
+
+  /**
+   * Handed to the job as it is.
+   *
+   * @var void *context.
+   */
+  void *context;
+
+  /**
+   * How often the job asks for memory when it gets all of it. 0 when the test doesn't know the
+   * number, because it changes with the libraries below the job. The first way finds it out
+   * then, and the second one has to come to the same.
+   *
+   * @var size_t request_count.
+   */
+  size_t request_count;
+
+  /**
+   * The most rounds of each way when request_count is 0, so that a job that never gets done has
+   * an end. It has to be larger than the number of requests. With a known number it isn't read:
+   * one round more than that is enough.
+   *
+   * @var size_t most_rounds.
+   */
+  size_t most_rounds;
+};
+
+/**
+ * Run a job without memory in both ways, and put into words what has come out, for the line of
+ * the test: first each request fails alone, as in allocator_counter_fail_each(), and then each
+ * one fails with all after it, as in allocator_counter_fail_from_each().
+ *
+ *   const struct allocator_counter_job job = {.run = decode_list, .request_count = 3};
+ *   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+ *   int is_right = allocator_counter_fail_both_ways(counter, &job, text, sizeof(text));
+ *   failure_count += unit_test_report("json_decode()", is_right, text);
+ *
+ * When all is right, the text is "requests for memory that fail, alone and with all after them:
+ * 3". Otherwise it tells about both ways, because a mistake often shows in one of them only:
+ * "requests for memory that fail alone: 3; wrong rounds: 1, the first is round 2. With all after
+ * them: 3". allocator_counter_fail_once() with the number of a round brings it back in the first
+ * way, and allocator_counter_fail_from() in the second one.
+ *
+ * A test that has something to do between the two ways, such as emptying a log, calls the two
+ * functions itself.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, from which the job gets its memory.
+ * @param const struct allocator_counter_job *job
+ *   The job.
+ * @param char *text
+ *   Receives the words. They are cut when there is less room than ALLOCATOR_COUNTER_TEXT_SIZE.
+ * @param size_t size
+ *   The number of bytes at text.
+ *
+ * @return int
+ *   1 when no round of both ways was wrong, and the job asked as often as it has to. Otherwise
+ *   0, also for a job that asks for no memory at all. Without a counter, a job or its function
+ *   nothing runs, and the text says what is missing. When the text is NULL or the size is 0,
+ *   nothing runs either, and nothing is written.
+ */
+int allocator_counter_fail_both_ways(struct allocator_counter *counter, const struct allocator_counter_job *job, char *text, size_t size);
 
 /**
  * Make no call fail because of its number any more. The limits stay.
