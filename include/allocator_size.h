@@ -19,6 +19,7 @@
  *   The Linux kernel documentation, "open-coded arithmetic in allocator
  *   arguments": size_mul() and size_add() do the same.
  */
+
 #ifndef ALLOCATOR_SIZE_H
 #define ALLOCATOR_SIZE_H
 

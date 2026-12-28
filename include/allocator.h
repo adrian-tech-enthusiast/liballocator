@@ -11,6 +11,7 @@
  *   functions of the allocator allow it, as those of malloc() do.
  * - **NULL is the only sign of a failure.** errno can hold anything then.
  */
+
 #ifndef ALLOCATOR_H
 #define ALLOCATOR_H
 

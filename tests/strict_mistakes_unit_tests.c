@@ -207,11 +207,11 @@ static int add_unset_float(const struct allocator *functions, const void **wrong
   if (numbers == NULL) {
     return 0;
   }
-  numbers[0] = 1.0f;
-  numbers[1] = 2.0f;
+  numbers[0] = 1.0F;
+  numbers[1] = 2.0F;
   float sum = numbers[0] + numbers[1] + numbers[2];
   functions->release(numbers, functions->context);
-  return sum > 2.5f && sum < 3.5f;
+  return sum > 2.5F && sum < 3.5F;
 }
 
 /**
@@ -398,7 +398,7 @@ static int resize_after_free(const struct allocator *functions, const void **wro
   }
   functions->release(first_block, functions->context);
   functions->release(second_block, functions->context);
-  (void)functions->resize(second_block, 60, functions->context);  // The call is the mistake, whatever it gives.
+  (void)functions->resize(second_block, 60, functions->context); // The call is the mistake, whatever it gives.
   *wrong_block = second_block;
   return 1;
 }
@@ -456,7 +456,7 @@ static int free_own_array(const struct allocator *functions, const void **wrong_
  */
 static int resize_own_array(const struct allocator *functions, const void **wrong_block) {
   static int numbers[4];
-  (void)functions->resize(numbers, 32, functions->context);  // The call is the mistake, whatever it gives.
+  (void)functions->resize(numbers, 32, functions->context); // The call is the mistake, whatever it gives.
   *wrong_block = numbers;
   return 1;
 }

@@ -88,7 +88,7 @@ enum allocator_round_kind {
   /**
    * Each request for a block of more than `first` bytes.
    */
-  ALLOCATOR_ROUND_BLOCK = 6
+  ALLOCATOR_ROUND_BLOCK = 6,
 };
 
 /**
@@ -172,7 +172,7 @@ enum allocator_stress_problem {
   /**
    * The job doesn't do the same each time: it asked for other memory than before.
    */
-  ALLOCATOR_STRESS_NOT_THE_SAME = 6
+  ALLOCATOR_STRESS_NOT_THE_SAME = 6,
 };
 
 /**

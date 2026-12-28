@@ -3,6 +3,7 @@
  * @brief A source during whose calls another thread is at work.
  */
 
+#include <stdint.h>
 #include <string.h>
 #include "busy_source.h"
 

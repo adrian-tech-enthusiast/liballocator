@@ -2,6 +2,7 @@
  * @file counter_text_unit_tests.h
  * @brief The tests of the words for the report of a counter.
  */
+
 #ifndef COUNTER_TEXT_UNIT_TESTS_H
 #define COUNTER_TEXT_UNIT_TESTS_H
 

@@ -4,6 +4,7 @@
  */
 
 #include <stddef.h>
+#include <stdint.h>
 #include <prng.h>
 #include "../include/allocator_pool.h"
 #include "marked_block.h"
@@ -375,7 +376,7 @@ static size_t check_end(struct three_pools *all, size_t pool_index) {
   size_t needed_blocks = allocator_pool_needed_blocks(&all->pools[pool_index]);
   size_t block_count = allocator_pool_capacity(&all->pools[pool_index]);
   int is_right_count = needed_blocks == BLOCK_COUNT && block_count == BLOCK_COUNT;
-  int was_empty = all->most_owned[pool_index] == BLOCK_COUNT;
+  int was_empty = (all->most_owned[pool_index] == BLOCK_COUNT);
   size_t wrong_count = (is_right_count != 0 && was_empty != 0) ? 0 : 1;
 
   // One request more than there are blocks: the last one gets nothing.

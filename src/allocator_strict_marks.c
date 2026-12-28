@@ -4,6 +4,7 @@
  *   the program has changed what it may not change, and tells it.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 #include <string.h>
 #include "../include/allocator_size.h"

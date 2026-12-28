@@ -468,6 +468,7 @@ static int test_lock(void) {
 
   // Time enough for the other thread to try it many times.
   const struct timespec duration = {0, 50000000};
+
   // A sleep that a signal ends early only makes the test easier.
   (void)thrd_sleep(&duration, NULL);
   int is_done_early = atomic_load(&locked.is_done);

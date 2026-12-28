@@ -85,7 +85,7 @@ enum allocator_mistake {
   /**
    * It never freed a block.
    */
-  ALLOCATOR_BLOCK_LEFT = 6
+  ALLOCATOR_BLOCK_LEFT = 6,
 };
 
 /**

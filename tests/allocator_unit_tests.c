@@ -140,7 +140,7 @@ static int* create_numbers(void) {
  */
 static int report_on(const char *allocator_name, const char *function, int has_passed, const char *name) {
   char subject[SUBJECT_SIZE];
-  (void)snprintf(subject, sizeof(subject), "%s, %s", allocator_name, function);  // The names are short.
+  (void)snprintf(subject, sizeof(subject), "%s, %s", allocator_name, function); // The names are short.
   return unit_test_report(subject, has_passed, name);
 }
 
@@ -186,7 +186,7 @@ static int test_allocate(const char *allocator_name) {
     return report_on(allocator_name, "allocator_allocate()", 0, "a block for 100 numbers");
   }
   int is_right = has_numbers(numbers, NUMBER_COUNT);
-  int is_aligned = (uintptr_t)numbers % _Alignof(max_align_t) == 0;
+  int is_aligned = ((uintptr_t)numbers % _Alignof(max_align_t) == 0);
   allocator_free(numbers);
   int failure_count = report_on(allocator_name, "allocator_allocate()", is_right, "a block for 100 numbers holds them");
   failure_count += report_on(allocator_name, "allocator_allocate()", is_aligned, "a block is aligned for every type");

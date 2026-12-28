@@ -277,7 +277,7 @@ enum allocator_job_result read_old_block(void *context) {
     give_back(job, block);
     return ALLOCATOR_JOB_FAILED;
   }
-  int is_right = block[0] == 7;
+  int is_right = (block[0] == 7);
   give_back(job, new_block);
   if (is_right == 0) {
     return ALLOCATOR_JOB_WRONG;
@@ -381,13 +381,13 @@ enum allocator_job_result hide_failure(void *context) {
 
 /** {@inheritdoc} */
 enum allocator_job_result fail_without_reason(void *context) {
-  (void)use_two_blocks(context);  // The job hides how it went.
+  (void)use_two_blocks(context); // The job hides how it went.
   return ALLOCATOR_JOB_FAILED;
 }
 
 /** {@inheritdoc} */
 enum allocator_job_result give_unknown_result(void *context) {
-  (void)use_two_blocks(context);  // The job hides how it went.
+  (void)use_two_blocks(context); // The job hides how it went.
   return (enum allocator_job_result)3;
 }
 

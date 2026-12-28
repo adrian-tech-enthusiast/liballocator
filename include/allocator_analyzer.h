@@ -7,6 +7,7 @@
  * that check, where it takes the place of allocator.h, as README.md shows. In a
  * program it would go around the library.
  */
+
 #ifndef ALLOCATOR_ANALYZER_H
 #define ALLOCATOR_ANALYZER_H
 

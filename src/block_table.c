@@ -4,6 +4,7 @@
  *   counter that measures, the strict and the stress allocator find their blocks with it.
  */
 
+#include <stdatomic.h>
 #include <stdint.h>
 #ifndef __STDC_NO_THREADS__ // C11 lets a system leave its threads out.
 #include <threads.h>

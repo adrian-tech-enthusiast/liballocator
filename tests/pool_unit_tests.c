@@ -566,13 +566,13 @@ static int play_pool_steps(struct allocator_pool *pool, const struct pool_script
   struct block_player player = create_block_player(script->subject, functions, memory, script->size);
   size_t needed_blocks = allocator_pool_needed_blocks(pool);
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "%s: 0 without a block", script->subject);  // The room is enough for each name.
+  (void)snprintf(name, sizeof(name), "%s: 0 without a block", script->subject); // The room is enough for each name.
   int failure_count = unit_test_report("allocator_pool_needed_blocks()", needed_blocks == 0, name);
   for (size_t i = 0; i < script->step_count; i++) {
     const struct pool_step *expected = &script->steps[i];
     failure_count += play_block_step(&player, &expected->step);
     needed_blocks = allocator_pool_needed_blocks(pool);
-    (void)snprintf(name, sizeof(name), "%s: %s", script->subject, expected->step.name);  // The same.
+    (void)snprintf(name, sizeof(name), "%s: %s", script->subject, expected->step.name); // The same.
     failure_count += unit_test_report("allocator_pool_needed_blocks()", needed_blocks == expected->needed_blocks, name);
   }
   return failure_count;

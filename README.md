@@ -62,7 +62,7 @@ uses liballocator doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.2.0) or later | has small functions for numbers |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.4.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.4.0) or later | has small functions for numbers |
 
 ## Installation
 
@@ -649,7 +649,7 @@ static enum allocator_job_result join_texts(void *context) {
   if (copy == NULL) {
     char *message = allocator_allocate(20, 1);
     if (message == NULL) {
-      return ALLOCATOR_JOB_FAILED;  // The mistake: nobody frees the text.
+      return ALLOCATOR_JOB_FAILED; // The mistake: nobody frees the text.
     }
     allocator_free(message);
     allocator_free(text);
@@ -781,8 +781,8 @@ An array of 79 bytes is enough.
 
 ```c
 struct locked_arena {
-  struct allocator arena;  // What allocator_arena_functions() gave.
-  mtx_t lock;              // From <threads.h>. Use the lock of your system.
+  struct allocator arena; // What allocator_arena_functions() gave.
+  mtx_t lock; // From <threads.h>. Use the lock of your system.
 };
 
 static void* allocate_locked(size_t size, void *context) {

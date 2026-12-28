@@ -4,6 +4,7 @@
  *   memory.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -414,7 +415,7 @@ static int test_oldest_block(const struct kept_case *test) {
     setup.functions.release(blocks[i], setup.functions.context);
   }
   char name[NAME_SIZE];
-  (void)snprintf(name, sizeof(name), "a write into the oldest block, %s", test->name);  // Each name fits.
+  (void)snprintf(name, sizeof(name), "a write into the oldest block, %s", test->name); // Each name fits.
   failure_count += finish_setup(&setup, 1, name);
   return failure_count;
 }
@@ -453,7 +454,7 @@ static enum allocator_job_result use_two_blocks(const struct allocator *function
     if (bytes == NULL) {
       return ALLOCATOR_JOB_FAILED;
     }
-    (void)renew_marked_block(&blocks[i], bytes, 10, 'a');  // A new block has no bytes to lose.
+    (void)renew_marked_block(&blocks[i], bytes, 10, 'a'); // A new block has no bytes to lose.
   }
   unsigned char *bytes = functions->resize(blocks[0].bytes, 300, functions->context);
   if (bytes == NULL) {
@@ -505,7 +506,7 @@ static int test_no_memory(failure_function fail, const char *name) {
     fail(&setup.counter, call_number);
     result = use_three_requests(&setup.functions);
     char round_name[NAME_SIZE];
-    (void)snprintf(round_name, sizeof(round_name), "%s: request %zu", name, call_number);  // Each name fits.
+    (void)snprintf(round_name, sizeof(round_name), "%s: request %zu", name, call_number); // Each name fits.
     failure_count += finish_setup(&setup, 0, round_name);
     call_number++;
   }

@@ -451,7 +451,7 @@ static size_t write_random_round(char *word_out, const struct right_job *job, si
   int is_over = 0;
   while (length < job->request_count && is_over == 0) {
     uint64_t number = prng_child_seed(seed, length);
-    int is_failed = number % chance == 0;
+    int is_failed = (number % chance == 0);
     word_out[length] = (is_failed != 0) ? 'x' : '.';
     is_over = is_failed != 0 && job->is_stopping != 0;
     length++;
@@ -825,7 +825,7 @@ static void add_failing_run(struct stress_setup *setup, size_t call_number, stru
   struct allocator_stress_report report = allocator_stress_run(&setup->stress, use_two_blocks, &setup->context, MOST_ROUNDS);
   allocator_counter_fail_none(&setup->counter);
   size_t left_count = allocator_counter_blocks(&setup->counter);
-  int is_refused = report.problem == ALLOCATOR_STRESS_NOT_RUN;
+  int is_refused = (report.problem == ALLOCATOR_STRESS_NOT_RUN);
   int is_right = is_refused != 0 || report.problem == ALLOCATOR_STRESS_NO_PROBLEM;
   if (is_refused != 0) {
     runs->refused_count++;

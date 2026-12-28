@@ -3,6 +3,7 @@
  * @brief Play the steps of a table on an allocator.
  */
 
+#include <stdint.h>
 #include <test.h>
 #include "block_steps.h"
 

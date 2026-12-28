@@ -3,6 +3,7 @@
  * @brief An arena with a lock around it, for a program with several threads.
  */
 
+#include <threads.h>
 #include "locked_arena.h"
 
 /**
@@ -23,6 +24,7 @@ static void* allocate_locked(size_t size, void *context) {
     return NULL;
   }
   void *block = locked->arena.allocate(size, locked->arena.context);
+
   // This thread has the lock, so it can give it back.
   (void)mtx_unlock(&locked->lock);
   return block;
@@ -48,6 +50,7 @@ static void* resize_locked(void *block, size_t size, void *context) {
     return NULL;
   }
   void *new_block = locked->arena.resize(block, size, locked->arena.context);
+
   // This thread has the lock, so it can give it back.
   (void)mtx_unlock(&locked->lock);
   return new_block;
@@ -70,6 +73,7 @@ static void free_locked(void *block, void *context) {
     return;
   }
   locked->arena.release(block, locked->arena.context);
+
   // This thread has the lock, so it can give it back.
   (void)mtx_unlock(&locked->lock);
 }

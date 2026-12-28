@@ -3,6 +3,7 @@
  * @brief The same tests on every allocator of the library.
  */
 
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
@@ -47,7 +48,7 @@
 static int test_random_calls(uint64_t seed, const char *allocator_name) {
   char name[80];
   size_t wrong_count = run_random_calls(seed, 5000, 3000);
-  (void)snprintf(name, sizeof(name), "5000 random steps with seed %d lose no byte", (int)seed);  // Every int fits.
+  (void)snprintf(name, sizeof(name), "5000 random steps with seed %d lose no byte", (int)seed); // Every int fits.
   return unit_test_report(allocator_name, wrong_count == 0, name);
 }
 

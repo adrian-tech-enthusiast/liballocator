@@ -409,7 +409,7 @@ int run_set_unit_tests(void) {
   int failure_count = test_refused_allocators();
   int set_failures = test_set();
   if (set_failures > 0) {
-    return EXIT_FAILURE;  // The calls would go to malloc(), which takes no address of a variable.
+    return EXIT_FAILURE; // The calls would go to malloc(), which takes no address of a variable.
   }
   failure_count += test_calls();
   failure_count += test_zeroed_block();

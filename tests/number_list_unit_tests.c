@@ -35,7 +35,7 @@ static int test_add(void) {
   }
   size_t wrong_count = 0;
   for (size_t i = 0; i < list.count; i++) {
-    wrong_count += list.numbers[i] != 3 * i;
+    wrong_count += (list.numbers[i] != 3 * i);
   }
   int failure_count = unit_test_report("a list of numbers", failed_count == 0 && list.count == NUMBER_COUNT && wrong_count == 0, "each one stands behind the one before");
   allocator_internal_number_list_free(&list, plain);

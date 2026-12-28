@@ -113,7 +113,7 @@ static struct counter_round run_play_round(const struct counter_run *run, size_t
   enum allocator_job_result result = run->job(run->context);
   size_t call_count = allocator_counter_calls(run->counter) - calls_before;
 
-  int has_failed = call_count >= request;
+  int has_failed = (call_count >= request);
   enum allocator_job_result expected = (has_failed != 0) ? ALLOCATOR_JOB_FAILED : ALLOCATOR_JOB_DONE;
   int is_right = result == expected && run_has_right_blocks(run, blocks_before);
   return (struct counter_round){.has_failed = has_failed, .is_right = is_right};

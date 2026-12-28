@@ -12,18 +12,19 @@
 
 /**
  * Room for the words about another number: 12 letters, a number of up to 20 digits, and the
- * closing NUL.
+ * closing zero byte.
  */
 #define WANTED_SIZE 33
 
 /**
- * Room for the words about wrong rounds: 37 letters, two such numbers, and the closing NUL.
+ * Room for the words about wrong rounds: 37 letters, two such numbers, and the closing zero
+ * byte.
  */
 #define ROUNDS_SIZE 78
 
 /**
  * Room for what one way has shown: a number of up to 20 digits, both words above, and the
- * closing NUL.
+ * closing zero byte.
  */
 #define FINDINGS_SIZE (20 + WANTED_SIZE + ROUNDS_SIZE - 1)
 
@@ -53,13 +54,13 @@ static int write_findings(const struct allocator_counter_report *report, size_t 
   // Each array has room for the largest numbers, so none of these texts is cut.
   char wanted[WANTED_SIZE] = "";
   if (report->failed_count != request_count) {
-    (void)snprintf(wanted, sizeof(wanted), " instead of %zu", request_count);  // It fits.
+    (void)snprintf(wanted, sizeof(wanted), " instead of %zu", request_count); // It fits.
   }
   char rounds[ROUNDS_SIZE] = "";
   if (report->wrong_count > 0) {
-    (void)snprintf(rounds, sizeof(rounds), "; wrong rounds: %zu, the first is round %zu", report->wrong_count, report->first_wrong);  // It fits.
+    (void)snprintf(rounds, sizeof(rounds), "; wrong rounds: %zu, the first is round %zu", report->wrong_count, report->first_wrong); // It fits.
   }
-  (void)snprintf(findings, FINDINGS_SIZE, "%zu%s%s", report->failed_count, wanted, rounds);  // It fits.
+  (void)snprintf(findings, FINDINGS_SIZE, "%zu%s%s", report->failed_count, wanted, rounds); // It fits.
   return report->failed_count == request_count && report->wrong_count == 0;
 }
 
@@ -71,7 +72,7 @@ int allocator_counter_describe(const struct allocator_counter_report *report, si
   char findings[FINDINGS_SIZE];
   int is_right = write_findings(report, request_count, findings);
   char words[ALLOCATOR_COUNTER_TEXT_SIZE];
-  (void)snprintf(words, sizeof(words), "requests for memory that fail in turn: %s", findings);  // It fits.
+  (void)snprintf(words, sizeof(words), "requests for memory that fail in turn: %s", findings); // It fits.
   allocator_internal_counter_copy_text(words, text, size);
   return is_right;
 }
@@ -87,9 +88,9 @@ int allocator_internal_counter_describe_ways(const struct counter_ways *ways, ch
   // Two right ways have the same findings. A mistake in one of them says more beside the other.
   char words[ALLOCATOR_COUNTER_TEXT_SIZE];
   if (is_right != 0) {
-    (void)snprintf(words, sizeof(words), "requests for memory that fail, alone and with all after them: %s", alone);  // It fits.
+    (void)snprintf(words, sizeof(words), "requests for memory that fail, alone and with all after them: %s", alone); // It fits.
   } else {
-    (void)snprintf(words, sizeof(words), "requests for memory that fail alone: %s. With all after them: %s", alone, with_all_after);  // It fits.
+    (void)snprintf(words, sizeof(words), "requests for memory that fail alone: %s. With all after them: %s", alone, with_all_after); // It fits.
   }
   allocator_internal_counter_copy_text(words, text, size);
   return is_right;
