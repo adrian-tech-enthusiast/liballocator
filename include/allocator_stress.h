@@ -36,7 +36,7 @@
  * @see https://doi.org/10.1145/2660193.2660195
  *   Guy L. Steele Jr., Doug Lea and Christine H. Flood, "Fast splittable pseudorandom
  *   number generators", 2014. The random rounds use its generator, SplitMix64.
- * @see https://prng.di.unimi.it/splitmix64.c
+ * @see https://prng.di.unimi.it/splitmix.c
  *   Sebastiano Vigna, the reference code of SplitMix64, 2015.
  */
 

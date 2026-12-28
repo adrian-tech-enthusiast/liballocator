@@ -19,7 +19,7 @@
  * @return struct allocator_block_record
  *   The block.
  */
-static struct allocator_block_record allocator_strict_take_oldest(struct allocator_strict *strict) {
+static struct allocator_block_record take_oldest_block(struct allocator_strict *strict) {
   const struct allocator_block_record *found = allocator_internal_block_table_find(&strict->table, strict->first_freed);
   struct allocator_block_record oldest = allocator_internal_block_table_take(&strict->table, found);
   strict->kept_bytes -= allocator_internal_strict_whole_size(oldest.size);
@@ -44,11 +44,11 @@ static struct allocator_block_record allocator_strict_take_oldest(struct allocat
  * @return struct allocator_block_record
  *   The oldest one. Its block is NULL when there aren't too many bytes.
  */
-static struct allocator_block_record allocator_strict_take_above(struct allocator_strict *strict, size_t most_bytes) {
+static struct allocator_block_record take_surplus_block(struct allocator_strict *strict, size_t most_bytes) {
   struct allocator_block_record record = {.block = NULL};
   allocator_internal_block_table_lock(&strict->table);
   if (strict->kept_bytes > most_bytes) {
-    record = allocator_strict_take_oldest(strict);
+    record = take_oldest_block(strict);
   }
   allocator_internal_block_table_unlock(&strict->table);
   return record;
@@ -62,7 +62,7 @@ static struct allocator_block_record allocator_strict_take_above(struct allocato
  * @param const struct allocator_block_record *record
  *   The block, which is no longer in the table.
  */
-static void allocator_strict_give_back(struct allocator_strict *strict, const struct allocator_block_record *record) {
+static void give_back(struct allocator_strict *strict, const struct allocator_block_record *record) {
   allocator_internal_strict_check_block(strict, record);
   void *whole_block = (unsigned char *)record->block - GUARD_SIZE;
   strict->source.release(whole_block, strict->source.context);
@@ -71,10 +71,10 @@ static void allocator_strict_give_back(struct allocator_strict *strict, const st
 
 /** {@inheritdoc} */
 void allocator_internal_strict_give_back_above(struct allocator_strict *strict, size_t most_bytes) {
-  struct allocator_block_record record = allocator_strict_take_above(strict, most_bytes);
+  struct allocator_block_record record = take_surplus_block(strict, most_bytes);
   while (record.block != NULL) {
-    allocator_strict_give_back(strict, &record);
-    record = allocator_strict_take_above(strict, most_bytes);
+    give_back(strict, &record);
+    record = take_surplus_block(strict, most_bytes);
   }
 }
 

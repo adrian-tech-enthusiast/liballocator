@@ -232,7 +232,7 @@ static void run_play_first_round(struct stress_run *run) {
  * @return size_t
  *   The number of later ones; 0 also when the job didn't come so far.
  */
-static size_t allocator_stress_later_requests(const struct allocator_stress *stress, size_t request) {
+static size_t count_later_requests(const struct allocator_stress *stress, size_t request) {
   size_t last_request = allocator_internal_stress_requests_of_round(stress);
   if (last_request < request) {
     return 0;
@@ -249,7 +249,7 @@ static size_t allocator_stress_later_requests(const struct allocator_stress *str
  *   The number of the request that failed.
  */
 static void run_write_later_count(struct stress_run *run, size_t request) {
-  size_t later_count = allocator_stress_later_requests(run->stress, request);
+  size_t later_count = count_later_requests(run->stress, request);
   int status = allocator_internal_number_list_add(&run->lists.later_counts, later_count, &run->stress->source);
   if (status != 0) {
     allocator_internal_stress_report_add_problem(&run->report, run->stress, ALLOCATOR_STRESS_NOT_RUN);
@@ -409,7 +409,7 @@ static void run_play_every_kind(struct stress_run *run) {
  * @param struct allocator_stress_lists *lists
  *   The lists.
  */
-static void allocator_stress_lists_start(struct allocator_stress_lists *lists) {
+static void start_lists(struct allocator_stress_lists *lists) {
   allocator_internal_number_list_start(&lists->sizes);
   allocator_internal_number_list_start(&lists->peaks);
   allocator_internal_number_list_start(&lists->later_counts);
@@ -424,7 +424,7 @@ static void allocator_stress_lists_start(struct allocator_stress_lists *lists) {
  * @param const struct allocator *source
  *   Where their memory came from.
  */
-static void allocator_stress_lists_free(struct allocator_stress_lists *lists, const struct allocator *source) {
+static void free_lists(struct allocator_stress_lists *lists, const struct allocator *source) {
   allocator_internal_number_list_free(&lists->sizes, source);
   allocator_internal_number_list_free(&lists->peaks, source);
   allocator_internal_number_list_free(&lists->later_counts, source);
@@ -437,7 +437,7 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
   }
   struct stress_run run = {.stress = stress, .job = job, .context = context, .most_rounds = most_rounds};
   run.report = allocator_internal_stress_empty_report();
-  allocator_stress_lists_start(&run.lists);
+  start_lists(&run.lists);
   run_play_every_kind(&run);
 
   // Once more, with blocks from the strict allocator.
@@ -445,7 +445,7 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
     run.is_strict = 1;
     run_play_every_kind(&run);
   }
-  allocator_stress_lists_free(&run.lists, &stress->source);
+  free_lists(&run.lists, &stress->source);
   return run.report;
 }
 
