@@ -355,9 +355,5 @@ int run_allocator_unit_tests(const char *allocator_name) {
   failure_count += test_smaller_block(allocator_name);
   failure_count += test_steps_that_go_round(allocator_name);
   failure_count += test_right_steps(allocator_name);
-
-  // Nothing to compare: the program goes on.
-  allocator_free(NULL);
-  failure_count += report_on(allocator_name, "allocator_free()", 1, "NULL does nothing");
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

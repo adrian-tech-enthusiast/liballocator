@@ -1,6 +1,6 @@
 /**
  * @file allocator_unit_tests.h
- * @brief The tests of the three functions that give, resize and free blocks.
+ * @brief The tests of the four functions that give, resize and free blocks.
  */
 
 #ifndef ALLOCATOR_UNIT_TESTS_H

@@ -234,11 +234,30 @@ static void* resize_strictly(void *block, size_t size, void *context) {
   return new_block;
 }
 
+/**
+ * Choose where the blocks of a strict allocator come from.
+ *
+ * @param struct allocator_strict *strict
+ *   The strict allocator that has to start.
+ * @param const struct allocator *source
+ *   The source that the caller wants, or NULL for malloc().
+ *
+ * @return const struct allocator*
+ *   The source. NULL when the strict allocator can't start: it is NULL itself, the source
+ *   lacks a function or is this allocator, or malloc() isn't in this build.
+ */
+static const struct allocator* choose_strict_source(struct allocator_strict *strict, const struct allocator *source) {
+  if (strict == NULL) {
+    return NULL;
+  }
+  struct allocator own_functions = allocator_strict_functions(strict);
+  return allocator_internal_source_or_default(source, &own_functions);
+}
+
 /** {@inheritdoc} */
 int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size) {
-  struct allocator own_functions = allocator_strict_functions(strict);
-  const struct allocator *chosen_source = allocator_internal_source_or_default(source, &own_functions);
-  if (strict == NULL || chosen_source == NULL) {
+  const struct allocator *chosen_source = choose_strict_source(strict, source);
+  if (chosen_source == NULL) {
     return 1;
   }
   strict->source = *chosen_source;
