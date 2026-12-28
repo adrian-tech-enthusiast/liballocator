@@ -62,18 +62,18 @@ uses liballocator doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.4.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.4.0) or later | has small functions for numbers |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | has small functions for numbers |
 
 ## Installation
 
 The newest version is on the [releases
 page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
-version 3.2.0:
+version 3.2.1:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v3.2.0
+   VERSION=v3.2.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
    for header in allocator allocator_type allocator_size allocator_block_table allocator_counter allocator_strict allocator_stress allocator_arena allocator_pool allocator_analyzer; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
