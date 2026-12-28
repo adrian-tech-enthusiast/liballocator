@@ -33,8 +33,10 @@ jobs:
           sudo apt-get update;
           sudo apt-get install -y --no-install-recommends valgrind libc6-dbg;
 
+      # The first line also fetches libnum, which the second one needs.
       - name: Look for each planted mistake
         run: |
+          .github/build.sh;
           .github/checks/planted_mistakes.sh;
 
   # The shared checks build the library in one way only.

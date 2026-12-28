@@ -8,7 +8,8 @@
 # with this library: they bring an allocator of their own. A program that sets
 # none must get no block.
 #
-# It needs libprng and libtest, which .github/build.sh fetches for the unit tests.
+# It needs libnum for the library, and libprng and libtest for the unit tests.
+# .github/build.sh fetches all of them.
 #
 # Environment:
 #   DEV_PREFIX  a folder that holds them already, as for .github/build.sh
@@ -49,7 +50,9 @@ if [ ! -d "$TEST_PINS_PATH" ]; then
   fail "libprng and libtest are not in $TEST_PINS_PATH. Without DEV_PREFIX, .github/build.sh puts them there.";
 fi;
 project_path=$PWD;
-PIN_FLAGS=(-I"$TEST_PINS_PATH/include" -I"$PINS_PATH/include" -L"$TEST_PINS_PATH/lib" -L"$PINS_PATH/lib");
+# The library itself needs the header of libnum.
+FLAGS+=(-I"$PINS_PATH/include");
+PIN_FLAGS=(-I"$TEST_PINS_PATH/include" -L"$TEST_PINS_PATH/lib" -L"$PINS_PATH/lib");
 PIN_FLAGS+=(-Wl,-rpath-link,"$TEST_PINS_PATH/lib" -Wl,-rpath-link,"$PINS_PATH/lib" -lprng -ltest);
 build_path="$project_path/build/without-malloc";
 rm -rf "$build_path" && mkdir -p "$build_path";
