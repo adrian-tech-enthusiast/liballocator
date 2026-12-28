@@ -16,10 +16,10 @@
  */
 static int test_huge_list(void) {
   size_t capacity = 0;
-#ifndef __SANITIZE_ADDRESS__  // It ends a program that asks for so much.
+#ifndef __SANITIZE_ADDRESS__ // It ends a program that asks for so much.
   void *list = allocator_make_room(NULL, 0, &capacity, SIZE_MAX / 32);
   if (list != NULL) {
-    printf("There is an array at %p.\n", list);  // Without a use, gcc leaves the request out.
+    printf("There is an array at %p.\n", list); // Without a use, gcc leaves the request out.
     allocator_free(list);
     return EXIT_FAILURE;
   }

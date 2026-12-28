@@ -5,6 +5,7 @@
  *   allocator_stress_requests.c decides which request fails.
  */
 
+#include <stdint.h>
 #include <string.h>
 #include "../include/allocator_stress.h"
 #include "allocator_stress_requests.h"

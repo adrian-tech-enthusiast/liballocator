@@ -4,6 +4,7 @@
  *   up, and keeps the limit. allocator_counter.c hands its requests on to here.
  */
 
+#include <stdatomic.h>
 #include <stdint.h>
 #include "../include/allocator_counter.h"
 #include "allocator_counter_sizes.h"

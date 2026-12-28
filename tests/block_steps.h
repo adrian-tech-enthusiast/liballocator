@@ -42,7 +42,7 @@ enum block_action {
   /**
    * It frees a block.
    */
-  FREE
+  FREE,
 };
 
 /**

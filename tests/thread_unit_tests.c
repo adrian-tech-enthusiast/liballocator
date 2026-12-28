@@ -4,6 +4,7 @@
  */
 
 #include <stdlib.h>
+#include <threads.h>
 #include <test.h>
 #include "../include/allocator_counter.h"
 #include "../include/allocator_strict.h"

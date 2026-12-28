@@ -5,6 +5,7 @@
  *   measures them when the program wants that.
  */
 
+#include <stdatomic.h>
 #include <stdint.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"

@@ -20,6 +20,7 @@
  *   SIZE_MAX, and the functions for allocator_set() are all NULL, so allocator_set()
  *   refuses them, and so does each start function that gets them as its source.
  */
+
 #ifndef ALLOCATOR_TYPE_H
 #define ALLOCATOR_TYPE_H
 
@@ -87,7 +88,7 @@ enum allocator_job_result {
   /**
    * Its result is wrong.
    */
-  ALLOCATOR_JOB_WRONG = 2
+  ALLOCATOR_JOB_WRONG = 2,
 };
 
 /**

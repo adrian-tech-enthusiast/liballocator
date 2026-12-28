@@ -187,7 +187,7 @@ static int test_counts(void) {
   allocator_free(first);
   failure_count += check_counts(&counter, 1, 3, "one block less, and no call");
   allocator_free(resized);
-  allocator_free(nothing);  // It is NULL.
+  allocator_free(nothing); // It is NULL.
   failure_count += check_counts(&counter, 0, 3, "no block, and NULL isn't one");
   choose_allocator(NULL);
   return failure_count;
@@ -477,7 +477,7 @@ static int round_job_can_go_on(const struct round_job *job) {
     return 1;
   }
   void *message = allocator_allocate(10, 1);
-  int is_there = message != NULL;
+  int is_there = (message != NULL);
   allocator_free(message);
   return is_there;
 }
@@ -496,7 +496,7 @@ static enum allocator_job_result play_round_job(void *context) {
   struct round_job *job = context;
   size_t block_count = job->block_count + (job->growth * job->run_count);
   job->run_count++;
-  free_round_blocks(job);  // What the round before has left.
+  free_round_blocks(job); // What the round before has left.
   size_t missing_block = ask_for_round_blocks(job, block_count);
   if (missing_block == 0 || missing_block != job->leaking_block) {
     free_round_blocks(job);
@@ -804,7 +804,7 @@ static int test_both_ways(void) {
   const struct allocator_counter_job job = {.run = play_round_job, .context = &one_block, .request_count = SIZE_MAX};
   char text[ALLOCATOR_COUNTER_TEXT_SIZE];
   char expected[ALLOCATOR_COUNTER_TEXT_SIZE];
-  (void)snprintf(expected, sizeof(expected), "requests for memory that fail alone: 1 instead of %zu. With all after them: 1 instead of %zu", SIZE_MAX, SIZE_MAX);  // It fits.
+  (void)snprintf(expected, sizeof(expected), "requests for memory that fail alone: 1 instead of %zu. With all after them: 1 instead of %zu", SIZE_MAX, SIZE_MAX); // It fits.
   int is_right = allocator_counter_fail_both_ways(&counter, &job, text, sizeof(text));
   failure_count += unit_test_report("allocator_counter_fail_both_ways()", is_right == 0, "the largest number");
   failure_count += unit_test_text("both ways: the largest number", text, expected);
@@ -882,7 +882,7 @@ struct room_case {
  * The small rooms.
  */
 static const struct room_case room_cases[] = {
-  {"both ways: room for the closing NUL alone", 1, "", ""},
+  {"both ways: room for the closing zero byte alone", 1, "", ""},
   {"both ways: room for nine letters", 10, "requests ", "there is "},
 };
 
@@ -1026,7 +1026,7 @@ static int test_freed_twice(size_t block_count, const char *name) {
  */
 static int run_group_with_block(void) {
   void *block = allocator_allocate(1, 1);
-  int is_there = block != NULL;
+  int is_there = (block != NULL);
   allocator_free(block);
   return (is_there != 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

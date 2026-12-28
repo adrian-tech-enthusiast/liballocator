@@ -406,7 +406,7 @@ struct allocator_counter_report allocator_counter_fail_from_each(struct allocato
 
 /**
  * Room for any text of allocator_counter_describe() and of allocator_counter_fail_both_ways(),
- * with its closing NUL.
+ * with its closing zero byte.
  */
 #define ALLOCATOR_COUNTER_TEXT_SIZE 320
 

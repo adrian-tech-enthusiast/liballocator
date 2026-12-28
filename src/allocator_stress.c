@@ -134,6 +134,7 @@ static size_t pick_round(size_t count, size_t taken_count, size_t index) {
   if (index == 0) {
     return 0;
   }
+
   // index * (count - 1) / (taken_count - 1), without a product that doesn't fit.
   size_t step = (count - 1) / (taken_count - 1);
   size_t rest = (count - 1) % (taken_count - 1);

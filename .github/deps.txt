@@ -3,7 +3,7 @@
 # nothing of it. The others are for the tests. The release of liballocator is there for
 # libprng: the tests themselves call the code in src/, and don't link when a function is
 # missing there.
-libnum v1.2.0 public
+libnum v1.4.0 public
 liballocator v3.2.0 public tests
 libprng v3.0.2 public tests
 libtest v3.1.0 public tests
