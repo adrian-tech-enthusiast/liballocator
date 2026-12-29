@@ -331,7 +331,8 @@ static void begin_round(struct allocator_stress *stress, const struct allocator_
 static void end_round(struct allocator_stress *stress) {
   stress->is_running = 0;
 
-  // Its return is a count; what the round is judged by is the finding it reports, in stress->finding.
+  // Its return is a count; what the round is judged by is the finding it reports, in
+  // stress->finding.
   (void)allocator_strict_finish(&stress->strict);
   look_for_left_block(stress);
 }
