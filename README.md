@@ -65,6 +65,9 @@ uses liballocator doesn't need it:
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | has small functions for numbers |
 
+Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
+[libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
+
 ## Installation
 
 The newest version is on the [releases
@@ -236,6 +239,17 @@ a list, and asks once:
 
 /**
  * Add and subtract two arrays.
+ *
+ * @param const int *a
+ *   The first array.
+ * @param const int *b
+ *   The second one.
+ * @param int *sums
+ *   Gets the sums. It can't share memory with another array.
+ * @param int *differences
+ *   Gets the differences. It can't share memory with another array either.
+ * @param size_t count
+ *   The number of values of each array.
  *
  * @return int
  *   0 on success; 1 when a result would be written over another array.
@@ -1011,48 +1025,9 @@ The functions with `internal` in their names are for these files only. So is
 strict and the stress allocator have such a table as a field, and a program that declares one of
 them needs its size.
 
-## From version 2 to version 3
+## Upgrading
 
-Two types have new names. A program that only hands its function over doesn't name them, so it
-compiles as before:
-
-| Version 2 | Version 3 |
-|---|---|
-| `allocator_job` | `allocator_job_function` |
-| `allocator_report` | `allocator_report_function` |
-
-A test program that has a counter of its own in one of its files, and a function that hands its
-number of blocks to a test runner, needs neither any more: there are
-`allocator_counter_of_program()` and `allocator_counter_blocks_of_context()`.
-
-## From version 1 to version 2
-
-The four functions for blocks work as before, bit for bit. The compiler reports each of these calls:
-
-| Version 1 | Version 2 |
-|---|---|
-| `allocator_strict_start(strict, source, kept_size, report, context)` | `allocator_strict_start(strict, source, kept_size)`, and then `allocator_strict_set_report(strict, report, context)` |
-| `allocator_stress_run(stress, job, context, most_rounds, seed)` | `allocator_stress_run(stress, job, context, most_rounds)`; for another seed than 1, `allocator_stress_set_seed(stress, seed)` before it |
-| `allocator_pool_start(pool, memory, size, block_size, larger)` | `allocator_pool_start(pool, memory, size, block_size)`, and then `allocator_pool_set_larger(pool, larger)` unless it was `NULL` |
-| `allocator_pool_blocks()`, `allocator_pool_peak()` | `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` |
-| `allocator_arena_peak()` | `allocator_arena_needed_size()` |
-
-These calls still compile, and get another answer:
-
-| Version 1 | Version 2 |
-|---|---|
-| `allocator_counter_bytes()` and `allocator_counter_peak()` gave 0 for a counter that doesn't measure | They give `SIZE_MAX` |
-| `allocator_counter_fail_each()` found nothing wrong with a job that asked the counter for no memory | The first round is wrong |
-| It missed a block that is freed twice when other blocks were in use before the run | The round is wrong |
-| A run of the stress allocator that couldn't start had a `problem_count` of 0 | It is 1 |
-| `allocator_stress_run()` with 0 rounds of each kind played the random rounds, and `allocator_stress_repeat()` played a round that doesn't exist, without a failure | Both say `ALLOCATOR_STRESS_NOT_RUN` |
-| The `done_count` of a run left out the two rounds in which only the source refused a request | It counts them |
-| `allocator_strict_finish()` counted a block that is left again in each call | It counts the block once, and again when it got another size since |
-| A counter, a strict or a stress allocator started with itself as its source, and called itself without end | The start gives 1 |
-| Pools that stand behind each other in a circle were started, and called each other without end | `allocator_pool_set_larger()` gives 1 for the one that would close the circle |
-| `NULL` in place of the allocator ended the program in most functions | A status is 1, a number is `SIZE_MAX`, and there are no functions |
-
-A test that sets a counter at its start needs only one call now, `allocator_counter_install()`.
+[UPGRADING.md](UPGRADING.md) says what a program has to change for each new major version.
 
 ## Contributing
 
