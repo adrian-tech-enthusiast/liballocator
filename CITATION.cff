@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "To credit this library, name it with its author and its address."
+title: liballocator
+type: software
+authors:
+  - family-names: Morelos
+    given-names: Adrián
+    website: https://github.com/adrian-tech-enthusiast
+version: 3.2.3
+license: Apache-2.0
+repository-code: https://github.com/adrian-tech-enthusiast/liballocator
