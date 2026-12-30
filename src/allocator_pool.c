@@ -20,6 +20,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <num.h>
 #include "../include/allocator_pool.h"
 #include "alignment.h"
 #include "complete_allocator.h"
@@ -220,7 +221,7 @@ static void* resize_in_pool(void *block, size_t size, void *context) {
  */
 static size_t pool_block_units(size_t size) {
   size_t needed_size = (size < sizeof(void *)) ? sizeof(void *) : size;
-  return (needed_size - 1) / ALLOCATOR_ALIGNMENT + 1;
+  return num_divide_up(needed_size, ALLOCATOR_ALIGNMENT);
 }
 
 /**

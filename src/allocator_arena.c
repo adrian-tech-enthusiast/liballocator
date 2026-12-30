@@ -21,6 +21,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <num.h>
 #include "../include/allocator_arena.h"
 #include "alignment.h"
 #include "complete_allocator.h"
@@ -122,7 +123,8 @@ static size_t arena_piece_size_for(const struct allocator_arena *arena, size_t s
   if (size > arena->size) {
     return 0;
   }
-  return ARENA_BLOCK_START + (size + ARENA_BLOCK_START - 1) / ARENA_BLOCK_START * ARENA_BLOCK_START;
+  size_t block_count = num_divide_up(size, ARENA_BLOCK_START);
+  return ARENA_BLOCK_START + block_count * ARENA_BLOCK_START;
 }
 
 /**

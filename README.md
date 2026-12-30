@@ -63,7 +63,7 @@ uses liballocator doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | has small functions for numbers |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.10.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.10.0) or later | has small functions for numbers |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -747,7 +747,7 @@ gives no block until your program has set its own allocator. The build needs the
 which stands beside this library here:
 
 ```bash
-git clone --depth 1 --branch v1.5.0 https://github.com/adrian-tech-enthusiast/libnum.git ../libnum
+git clone --depth 1 --branch v1.10.0 https://github.com/adrian-tech-enthusiast/libnum.git ../libnum
 gcc -std=c11 -O2 -DALLOCATOR_WITHOUT_MALLOC -Iinclude -I../libnum/include -c src/*.c
 ar rcs liballocator.a *.o
 ```
