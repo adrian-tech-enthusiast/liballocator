@@ -27,6 +27,8 @@
  * - A result of exactly SIZE_MAX counts as too large, too: no block has so many bytes.
  * - Don't subtract from a result, or divide it, before that look: it would no longer be SIZE_MAX.
  *
+ * A program that uses only this header doesn't need to link the library.
+ *
  * @see https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments
  *   The Linux kernel documentation, "open-coded arithmetic in allocator arguments": size_mul() and
  *   size_add() do the same.
@@ -36,6 +38,7 @@
 #define ALLOCATOR_SIZE_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 /**
  * Multiply two numbers, such as rows and columns.
@@ -49,7 +52,12 @@
  *   The product, or SIZE_MAX when it doesn't fit. It is 0 when one of the two is 0, whatever the
  *   other one is.
  */
-size_t allocator_size_multiply(size_t first, size_t second);
+static inline size_t allocator_size_multiply(size_t first, size_t second) {
+  if (second != 0 && first > SIZE_MAX / second) {
+    return SIZE_MAX;
+  }
+  return first * second;
+}
 
 /**
  * Add two numbers, such as the bytes of a header and of what follows it.
@@ -62,6 +70,11 @@ size_t allocator_size_multiply(size_t first, size_t second);
  * @return size_t
  *   The sum, or SIZE_MAX when it doesn't fit.
  */
-size_t allocator_size_add(size_t first, size_t second);
+static inline size_t allocator_size_add(size_t first, size_t second) {
+  if (first > SIZE_MAX - second) {
+    return SIZE_MAX;
+  }
+  return first + second;
+}
 
 #endif // ALLOCATOR_SIZE_H

@@ -88,12 +88,27 @@ jobs:
           .github/build.sh;
           .github/checks/smaller_alignment.sh;
 
+  # The headers for sizes and overlaps, in a program that links nothing.
+  headers-alone:
+    name: Headers alone
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build a program with two headers and no library
+        run: |
+          .github/checks/headers_alone.sh;
+
   # The one check a rule on main waits for: a job of its own, because GitHub
   # shows the shared ones under other names. Without always(), a failed check
   # would skip it, and GitHub counts a skipped job as passed.
   required:
     name: Run Unit Testing
-    needs: [checks, planted-mistakes, without-malloc, smaller-alignment]
+    needs: [checks, planted-mistakes, without-malloc, smaller-alignment, headers-alone]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -103,3 +118,4 @@ jobs:
           test "${{ needs.planted-mistakes.result }}" = "success";
           test "${{ needs.without-malloc.result }}" = "success";
           test "${{ needs.smaller-alignment.result }}" = "success";
+          test "${{ needs.headers-alone.result }}" = "success";

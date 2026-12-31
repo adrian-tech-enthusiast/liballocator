@@ -37,6 +37,9 @@ include the two others:
 | `allocator_counter_failures.h` | `allocator_counter_fail_once()`, `_from()`, `_none()`, `_each()` and `_from_each()`, `allocator_counter_describe()` |
 | `allocator_counter_limits.h` | `allocator_counter_start_measuring()`, `_bytes()`, `_peak()`, `_limit_total()` and `_limit_block()` |
 
+The functions of `allocator_size.h` and `allocator_overlap.h` stand in the headers now. A library
+that calls nothing else needs only the two files, and can take `-lallocator` away.
+
 These calls still compile, and get another answer:
 
 | Version 3 | Version 4 |

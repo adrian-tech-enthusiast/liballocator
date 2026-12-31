@@ -186,6 +186,8 @@ Too many threads: no block.
 ```
 
 - **For a message of your own,** compare the result with `SIZE_MAX` from `<stdint.h>`.
+- **`allocator_size.h` and `allocator_overlap.h` work alone.** A library that only checks sizes or
+  overlaps includes them, and doesn't link this one.
 - **A 0 is no mistake here:** its product is 0, also with a number that didn't fit, because a table
   without a row needs no byte. `allocator_allocate()` refuses a block of 0 bytes.
 - **Don't subtract from a result, or divide it,** before the block is there. It would no longer be
@@ -1022,7 +1024,7 @@ on to it. So a program can put them in front of each other, and `malloc()` stand
 | Part | Files in `src/` |
 |---|---|
 | **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `default_allocator.c` is the one of a program that sets none: `malloc()` |
-| **Helpers for a caller** | `allocator_size.c` works sizes out, `allocator_overlap.c` tells whether blocks share a byte, and `status_codes.c` has a sentence for each status |
+| **Helpers for a caller** | `status_codes.c` has a sentence for each status. The functions for sizes and overlaps stand in their headers, so a program can use them without the library |
 | **The counter** | `allocator_counter.c` counts the requests and refuses chosen ones, `allocator_counter_limits.c` measures the blocks and sets the limits, `allocator_counter_failures.c` chooses the requests that fail and runs a job once for each of them, `allocator_counter_ways.c` does that in both ways, and `allocator_counter_text.c` puts the reports into words |
 | **The strict allocator** | `allocator_strict.c` takes the requests, `allocator_strict_marks.c` fills the blocks and looks at them, and `allocator_strict_kept_blocks.c` keeps the freed ones |
 | **The stress allocator** | `allocator_stress.c` knows which rounds there are, `allocator_stress_round.c` plays one, `allocator_stress_requests.c` decides which request fails, and `allocator_stress_report.c` says what a round has shown |
