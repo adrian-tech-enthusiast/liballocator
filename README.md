@@ -142,6 +142,9 @@ The last square is 25.
   and `_char()` know the size of a value. `allocator_allocate_float()` stands in
   `allocator_float.h`. With `double *x = allocator_allocate(n, sizeof(float))`, the block would be
   too short, and no compiler says so.
+- **A table takes its rows and its columns:** `allocator_allocate_double_table(rows, columns)`, and
+  `allocator_allocate_size_t_table()`. A product that doesn't fit is refused. The value of a row and
+  a column stands at `table[row * columns + column]`.
 - **Everything else,** such as structs, takes `allocator_allocate()` with the size of one item.
 - **A new block holds bytes that nobody set,** as with `malloc()`. Give each value its start in a
   loop, or take the same function with `_zeroed` in its name, such as
@@ -982,6 +985,7 @@ Each function is described in its header:
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_allocate_zeroed()` | does the same, with every byte 0 |
 | `allocator_allocate_double()`, `_size_t()`, `_int()`, `_char()` | give an array of one type. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double()` |
+| `allocator_allocate_double_table()`, `allocator_allocate_size_t_table()` | give a table of rows and columns, in one block. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double_table()` |
 | `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_make_room()` | makes room for one more item in an array that grows |

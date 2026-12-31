@@ -38,7 +38,8 @@ include the two others:
 | `allocator_counter_limits.h` | `allocator_counter_start_measuring()`, `_bytes()`, `_peak()`, `_limit_total()` and `_limit_block()` |
 
 New calls make a block for one type, without a `sizeof`: `allocator_allocate_double()`, and the same
-for `size_t`, `int`, `char` and `float`, each also with `_zeroed` in its name. The old calls stay.
+for `size_t`, `int`, `char` and `float`, each also with `_zeroed` in its name. A table of `double` or
+`size_t` takes its rows and columns: `allocator_allocate_double_table()`. The old calls stay.
 
 The functions of `allocator_size.h` and `allocator_overlap.h` stand in the headers now. A library
 that calls nothing else needs only the two files, and can take `-lallocator` away.

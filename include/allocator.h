@@ -75,7 +75,8 @@ enum allocator_status allocator_set(const struct allocator *allocator);
  * Allocate a block for a number of items, such as structs. For double, size_t, int and char, the
  * functions below know the size of an item themselves.
  *
- * When the number of items has several parts, allocator_size.h works it out.
+ * When the number of items has several parts, allocator_size.h works it out. A table of double or
+ * size_t has a function of its own below.
  *
  * @param size_t count
  *   The number of items. 0 is refused.
@@ -264,6 +265,77 @@ static inline char* allocator_allocate_char(size_t count) {
  */
 static inline char* allocator_allocate_zeroed_char(size_t count) {
   return allocator_allocate_zeroed(count, sizeof(char));
+}
+
+/**
+ * Allocate a table of double, whose values nobody has set yet. The value in a row and a
+ * column stands at table[row * columns + column].
+ *
+ * A table for each thread has three parts: allocator_size_multiply(thread_count, rows) is the
+ * number of rows then, and a product that doesn't fit is refused here too.
+ *
+ * @param size_t rows
+ *   The number of rows. 0 is refused.
+ * @param size_t columns
+ *   The number of columns. 0 is refused.
+ *
+ * @return double*
+ *   The table, one block that allocator_free() frees. NULL when a number is 0, the table doesn't
+ *   fit into a size_t, or there is no memory left.
+ */
+static inline double* allocator_allocate_double_table(size_t rows, size_t columns) {
+  size_t count = allocator_size_multiply(rows, columns);
+  return allocator_allocate(count, sizeof(double));
+}
+
+/**
+ * Allocate a table as allocator_allocate_double_table() does, with every value 0.
+ *
+ * @param size_t rows
+ *   The number of rows. 0 is refused.
+ * @param size_t columns
+ *   The number of columns. 0 is refused.
+ *
+ * @return double*
+ *   The table, or NULL as there.
+ */
+static inline double* allocator_allocate_zeroed_double_table(size_t rows, size_t columns) {
+  size_t count = allocator_size_multiply(rows, columns);
+  return allocator_allocate_zeroed(count, sizeof(double));
+}
+
+/**
+ * Allocate a table of size_t, whose values nobody has set yet. It is laid out as the one of
+ * allocator_allocate_double_table().
+ *
+ * @param size_t rows
+ *   The number of rows. 0 is refused.
+ * @param size_t columns
+ *   The number of columns. 0 is refused.
+ *
+ * @return size_t*
+ *   The table, one block that allocator_free() frees. NULL when a number is 0, the table doesn't
+ *   fit into a size_t, or there is no memory left.
+ */
+static inline size_t* allocator_allocate_size_t_table(size_t rows, size_t columns) {
+  size_t count = allocator_size_multiply(rows, columns);
+  return allocator_allocate(count, sizeof(size_t));
+}
+
+/**
+ * Allocate a table as allocator_allocate_size_t_table() does, with every value 0.
+ *
+ * @param size_t rows
+ *   The number of rows. 0 is refused.
+ * @param size_t columns
+ *   The number of columns. 0 is refused.
+ *
+ * @return size_t*
+ *   The table, or NULL as there.
+ */
+static inline size_t* allocator_allocate_zeroed_size_t_table(size_t rows, size_t columns) {
+  size_t count = allocator_size_multiply(rows, columns);
+  return allocator_allocate_zeroed(count, sizeof(size_t));
 }
 
 #endif // ALLOCATOR_H
