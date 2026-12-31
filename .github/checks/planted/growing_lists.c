@@ -14,35 +14,44 @@
 */
 
 /**
- * @file leak_of_a_growing_array.c
- * @brief A planted mistake: an array that has grown is never freed.
+ * @file growing_lists.c
+ * @brief No mistake: two lists that grow.
  */
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <allocator.h>
 
 /**
- * Forget to free an array that has grown.
+ * Let a list grow from nothing over its first block, and free it.
+ *
+ * @return bool
+ *   False without memory.
+ */
+static bool grow_list(void) {
+  struct allocator_list numbers;
+  allocator_list_start(&numbers, sizeof(int));
+  for (int i = 0; i < 17; i++) {
+    int *place = allocator_list_add(&numbers);
+    if (place == NULL) {
+      allocator_list_free(&numbers);
+      return false;
+    }
+    *place = i;
+  }
+  allocator_list_free(&numbers);
+  return true;
+}
+
+/**
+ * Do it right with two lists: no check may report anything here. The analyzer once took
+ * the second one for a double free.
  *
  * @return int
  *   EXIT_SUCCESS, or EXIT_FAILURE without memory.
  */
-static int lose_array(void) {
-  size_t capacity = 0;
-  int *numbers = allocator_make_room(NULL, 0, &capacity, sizeof(int));
-  if (numbers == NULL) {
-    return EXIT_FAILURE;
-  }
-  numbers[0] = 1;
-  return EXIT_SUCCESS;
-}
-
-/**
- * Lose one array.
- *
- * @return int
- *   What lose_array() gives.
- */
 int main(void) {
-  return lose_array();
+  bool is_first_right = grow_list();
+  bool is_second_right = grow_list();
+  return (is_first_right && is_second_right) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

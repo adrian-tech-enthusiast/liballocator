@@ -82,7 +82,7 @@ version 3.3.1:
    ```bash
    VERSION=v3.3.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
-   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_limits allocator_strict allocator_stress allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
+   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_limits allocator_strict allocator_stress allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -204,10 +204,10 @@ Too many threads: no block.
 - **Don't subtract from a result, or divide it,** before the block is there. It would no longer be
   `SIZE_MAX`.
 
-### An array that grows
+### A list that grows
 
-When nobody knows how many items will come, `allocator_make_room()` makes room for one more. The
-array starts as `NULL` with a capacity of 0, and doubles each time it is full:
+When nobody knows how many items will come, `struct allocator_list` takes one after the other. It
+doubles its room each time it is full, so many items cost few new blocks:
 
 ```c
 #include <stdio.h>
@@ -215,19 +215,19 @@ array starts as `NULL` with a capacity of 0, and doubles each time it is full:
 #include <allocator.h>
 
 int main(void) {
-  int *squares = NULL;
-  size_t capacity = 0;
-  for (size_t count = 0; count < 100; count++) {
-    int *larger = allocator_make_room(squares, count, &capacity, sizeof(int));
-    if (larger == NULL) {
-      allocator_free(squares);
+  struct allocator_list squares;
+  allocator_list_start(&squares, sizeof(int));
+  for (int i = 0; i < 100; i++) {
+    int *place = allocator_list_add(&squares);
+    if (place == NULL) {
+      allocator_list_free(&squares);
       return EXIT_FAILURE;
     }
-    squares = larger;
-    squares[count] = (int)(count * count);
+    *place = i * i;
   }
-  printf("The last one is %d, and there is room for %zu.\n", squares[99], capacity);
-  allocator_free(squares);
+  const int *numbers = squares.items;
+  printf("%zu numbers, the last one is %d.\n", squares.count, numbers[99]);
+  allocator_list_free(&squares);
   return EXIT_SUCCESS;
 }
 ```
@@ -235,11 +235,14 @@ int main(void) {
 It prints:
 
 ```text
-The last one is 9801, and there is room for 128.
+100 numbers, the last one is 9801.
 ```
 
-Without memory, it gives `NULL`, and the array and its capacity are as they were. So keep the old
-address until you have the new one.
+- **`allocator_list_add()` gives the place of the new item,** and the program writes it there. Don't
+  keep the address: the next call can move all items.
+- **Without memory, it gives `NULL`,** and the list is as it was. Its items are still there, and it
+  still has to be freed.
+- **`allocator_list_clear()` takes all items out,** and keeps the memory for the next ones.
 
 ### A function that writes into arrays of its caller
 
@@ -967,10 +970,11 @@ Each function is described in its header:
 
 | Header | What it has |
 |---|---|
-| [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next four |
+| [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next five |
 | [`allocator_status_codes.h`](include/allocator_status_codes.h) | `enum allocator_status`, which says why a call failed |
 | [`allocator_type.h`](include/allocator_type.h) | `struct allocator`, and what `NULL` and `SIZE_MAX` mean everywhere |
 | [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, and blocks that share a byte |
+| [`allocator_list.h`](include/allocator_list.h) | a list that grows with each item. Its struct stands in `allocator_list_type.h` |
 | [`allocator_arena.h`](include/allocator_arena.h), [`allocator_pool.h`](include/allocator_pool.h) | the memory of a device without `malloc()` |
 | [`allocator_counter.h`](include/allocator_counter.h) | the counter, with what most tests need |
 | [`allocator_counter_failures.h`](include/allocator_counter_failures.h) | chosen calls that fail, for special cases |
@@ -991,7 +995,8 @@ Each function is described in its header:
 | `allocator_allocate_text()` | gives room for a text of a length, and its closing zero byte |
 | `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
-| `allocator_make_room()` | makes room for one more item in an array that grows |
+| `allocator_list_start()`, `allocator_list_add()` | start a list, and give the place for one more item |
+| `allocator_list_clear()`, `allocator_list_free()` | take all items out of a list, and free its memory |
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
 | `allocator_are_overlapping()` | tells whether two blocks share a byte |
 | `allocator_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
@@ -1040,7 +1045,7 @@ on to it. So a program can put them in front of each other, and `malloc()` stand
 
 | Part | Files in `src/` |
 |---|---|
-| **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `default_allocator.c` is the one of a program that sets none: `malloc()` |
+| **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `default_allocator.c` is the one of a program that sets none: `malloc()`. `allocator_list.c` is the list that grows |
 | **Helpers for a caller** | `status_codes.c` has a sentence for each status. The functions for sizes and overlaps stand in their headers, so a program can use them without the library |
 | **The counter** | `allocator_counter.c` counts the requests and refuses chosen ones, `allocator_counter_limits.c` measures the blocks and sets the limits, `allocator_counter_failures.c` chooses the requests that fail and runs a job once for each of them, `allocator_counter_ways.c` does that in both ways, and `allocator_counter_text.c` puts the reports into words |
 | **The strict allocator** | `allocator_strict.c` takes the requests, `allocator_strict_marks.c` fills the blocks and looks at them, and `allocator_strict_kept_blocks.c` keeps the freed ones |

@@ -48,10 +48,10 @@ fi;
 # <program> | <the sanitizers' words> | <Valgrind's words> | <the analyzer's words>
 MISTAKES=(
   'no_mistake|||'
-  'growing_arrays|||'
+  'growing_lists|||'
   'leak|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'leak_behind_other_headers|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
-  'leak_of_a_growing_array|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
+  'leak_of_a_list|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'leak_of_a_typed_array|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'double_free|attempting double-free|Invalid free|analyzer-double-free'
   'use_after_free|heap-use-after-free|Invalid read|analyzer-use-after-free'

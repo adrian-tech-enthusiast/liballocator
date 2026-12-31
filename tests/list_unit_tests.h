@@ -14,19 +14,19 @@
 */
 
 /**
- * @file make_room_unit_tests.h
- * @brief The tests for allocator_make_room().
+ * @file list_unit_tests.h
+ * @brief The tests of the list that grows.
  */
 
-#ifndef MAKE_ROOM_UNIT_TESTS_H
-#define MAKE_ROOM_UNIT_TESTS_H
+#ifndef LIST_UNIT_TESTS_H
+#define LIST_UNIT_TESTS_H
 
 /**
- * Let arrays grow, and hand in arrays that can't.
+ * Let lists grow, empty them, and add items to lists that can't take one.
  *
  * @return int
  *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
  */
-int run_make_room_unit_tests(void);
+int run_list_unit_tests(void);
 
-#endif // MAKE_ROOM_UNIT_TESTS_H
+#endif // LIST_UNIT_TESTS_H
