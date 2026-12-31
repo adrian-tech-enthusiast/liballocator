@@ -18,6 +18,7 @@
  * @brief The arena and the pool where the alignment is 8 bytes.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -52,12 +53,12 @@ _Static_assert(sizeof(size_t) == 8 && _Alignof(max_align_t) == 8, "compile this 
 static int test_smallest_array(void) {
   _Alignas(16) unsigned char memory[48];
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, 32);
-  int late_status = allocator_arena_start(&arena, memory + 1, 39);
-  int small_status = allocator_arena_start(&arena, memory, 31);
-  int late_small_status = allocator_arena_start(&arena, memory + 1, 38);
-  int is_started = status == 0 && late_status == 0;
-  int is_refused = small_status == 1 && late_small_status == 1;
+  enum allocator_status status = allocator_arena_start(&arena, memory, 32);
+  enum allocator_status late_status = allocator_arena_start(&arena, memory + 1, 39);
+  enum allocator_status small_status = allocator_arena_start(&arena, memory, 31);
+  enum allocator_status late_small_status = allocator_arena_start(&arena, memory + 1, 38);
+  bool is_started = status == ALLOCATOR_OK && late_status == ALLOCATOR_OK;
+  bool is_refused = small_status == ALLOCATOR_BAD_ARGUMENT && late_small_status == ALLOCATOR_BAD_ARGUMENT;
   int failure_count = unit_test_report("an alignment of 8", is_started, "the smallest array");
   failure_count += unit_test_report("an alignment of 8", is_refused, "one byte less");
   return failure_count;
@@ -81,8 +82,8 @@ static int test_smallest_array(void) {
  */
 static size_t fill_two_blocks(unsigned char *memory, size_t size, size_t first_size, size_t second_size) {
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, size);
-  if (status != 0) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, size);
+  if (status != ALLOCATOR_OK) {
     return 0;
   }
   struct allocator functions = allocator_arena_functions(&arena);
@@ -93,9 +94,9 @@ static size_t fill_two_blocks(unsigned char *memory, size_t size, size_t first_s
   }
   memset(first, 'a', first_size);
   memset(second, 'b', second_size);
-  int is_aligned = (uintptr_t)first % 8 == 0 && (uintptr_t)second % 8 == 0;
-  int is_kept = first[0] == 'a' && first[first_size - 1] == 'a';
-  return (is_aligned != 0 && is_kept != 0) ? 0 : 1;
+  bool is_aligned = (uintptr_t)first % 8 == 0 && (uintptr_t)second % 8 == 0;
+  bool is_kept = first[0] == 'a' && first[first_size - 1] == 'a';
+  return (is_aligned && is_kept) ? 0 : 1;
 }
 
 /**
@@ -163,15 +164,15 @@ static int test_random_calls(void) {
 static int test_pools(void) {
   _Alignas(16) unsigned char memory[32];
   struct allocator_pool pool;
-  int status = allocator_pool_start(&pool, memory + 1, 31, 1);
-  if (status != 0) {
+  enum allocator_status status = allocator_pool_start(&pool, 1, memory + 1, 31);
+  if (status != ALLOCATOR_OK) {
     return unit_test_report("an alignment of 8", 0, "a pool in an array of 31 bytes");
   }
   struct allocator functions = allocator_pool_functions(&pool);
   void *first = functions.allocate(1, functions.context);
   void *second = functions.allocate(1, functions.context);
   size_t block_count = allocator_pool_capacity(&pool);
-  int is_in_a_row = first == memory + 8 && second == memory + 16 && block_count == 3;
+  bool is_in_a_row = first == memory + 8 && second == memory + 16 && block_count == 3;
   int failure_count = unit_test_report("an alignment of 8", is_in_a_row, "three blocks of 8 bytes, in an array that starts late");
   size_t wrong_count = run_pool_calls(8, 200000);
   failure_count += unit_test_report("an alignment of 8", wrong_count == 0, "random calls in three pools");
@@ -187,8 +188,8 @@ static int test_pools(void) {
 int main(void) {
   // The random calls go to the arena through this one.
   const struct allocator *chosen = chosen_allocator();
-  int status = allocator_set(chosen);
-  if (status != 0) {
+  enum allocator_status status = allocator_set(chosen);
+  if (status != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
   int failure_count = test_smallest_array();

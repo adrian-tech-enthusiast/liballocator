@@ -18,6 +18,7 @@
  * @brief A source during whose calls another thread is at work.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include "busy_source.h"
@@ -35,7 +36,7 @@ static void let_other_thread_work(struct busy_source *busy) {
   for (size_t i = 0; i < asked_count; i++) {
     busy->blocks[i] = busy->front.allocate(busy->asked_size, busy->front.context);
     busy->last_address = (uintptr_t)busy->blocks[i];
-    if (busy->is_giving_back != 0 && busy->blocks[i] != NULL) {
+    if (busy->is_giving_back && busy->blocks[i] != NULL) {
       busy->front.release(busy->blocks[i], busy->front.context);
       busy->blocks[i] = NULL;
     }
@@ -79,8 +80,8 @@ static void* allocate_busily(size_t size, void *context) {
  */
 static void* resize_busily(void *block, size_t size, void *context) {
   struct busy_source *busy = context;
-  if (busy->is_refusing != 0) {
-    busy->is_refusing = 0;
+  if (busy->is_refusing) {
+    busy->is_refusing = false;
     let_other_thread_work(busy);
     return NULL;
   }
@@ -107,7 +108,7 @@ static void* resize_busily(void *block, size_t size, void *context) {
  */
 static void free_busily(void *block, void *context) {
   struct busy_source *busy = context;
-  if (busy->is_late == 0) {
+  if (!busy->is_late) {
     let_other_thread_work(busy);
   }
   busy->source.release(block, busy->source.context);

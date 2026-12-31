@@ -32,10 +32,12 @@
  */
 int main(void) {
   struct allocator_counter *counter = allocator_counter_of_program();
-  int null_status = allocator_counter_install(NULL);
-  int first_status = allocator_counter_install(counter);
-  printf("allocator_counter_install() gives %d for NULL, and then %d.\n", null_status, first_status);
-  if (first_status != 0) {
+  enum allocator_status null_status = allocator_counter_install(NULL);
+  enum allocator_status first_status = allocator_counter_install(counter);
+  const char *null_text = allocator_status_text(null_status);
+  const char *first_text = allocator_status_text(first_status);
+  printf("allocator_counter_install() for NULL: %s\nallocator_counter_install() for a counter: %s\n", null_text, first_text);
+  if (first_status != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
   void *block = allocator_allocate(1, 1);
@@ -45,10 +47,12 @@ int main(void) {
 
   // The choice is closed, and the counter goes on.
   struct allocator_counter late_counter;
-  int late_status = allocator_counter_install(&late_counter);
-  int second_status = allocator_counter_install(counter);
+  enum allocator_status late_status = allocator_counter_install(&late_counter);
+  enum allocator_status second_status = allocator_counter_install(counter);
   size_t block_count = allocator_counter_blocks(counter);
-  printf("Later it gives %d and %d, and the counter has %zu block.\n", late_status, second_status, block_count);
+  const char *late_text = allocator_status_text(late_status);
+  const char *second_text = allocator_status_text(second_status);
+  printf("Later, for another counter: %s\nLater, for the same counter: %s\nThe counter has %zu block.\n", late_text, second_text, block_count);
 
   // Another part of the program finds the same counter.
   const struct allocator_counter *found_counter = allocator_counter_of_program();

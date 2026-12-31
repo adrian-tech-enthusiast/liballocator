@@ -20,6 +20,7 @@
  */
 
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdint.h>
 #ifndef __STDC_NO_THREADS__ // C11 lets a system leave its threads out.
 #include <threads.h>
@@ -128,8 +129,8 @@ void allocator_internal_block_table_start(struct allocator_block_table *table) {
 
 /** {@inheritdoc} */
 void allocator_internal_block_table_lock(struct allocator_block_table *table) {
-  int is_taken = atomic_flag_test_and_set(&table->lock);
-  while (is_taken != 0) {
+  bool is_taken = atomic_flag_test_and_set(&table->lock);
+  while (is_taken) {
     let_others_work();
     is_taken = atomic_flag_test_and_set(&table->lock);
   }
@@ -246,34 +247,34 @@ static struct allocator_block_record* block_table_replace_records(struct allocat
  * @param const struct allocator *source
  *   Where its memory comes from.
  *
- * @return int
- *   0 when it has them; 1 when there is no memory.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it has them; ALLOCATOR_NO_MEMORY when the source gives none.
  */
-static int block_table_grow(struct allocator_block_table *table, size_t capacity, const struct allocator *source) {
+static enum allocator_status block_table_grow(struct allocator_block_table *table, size_t capacity, const struct allocator *source) {
   struct allocator_block_record *records = create_records(capacity, source);
   if (records == NULL) {
-    return 1;
+    return ALLOCATOR_NO_MEMORY;
   }
   struct allocator_block_record *unused_records = block_table_replace_records(table, records, capacity);
   if (unused_records != NULL) {
     source->release(unused_records, source->context);
   }
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */
-int allocator_internal_block_table_reserve(struct allocator_block_table *table, const struct allocator *source) {
+enum allocator_status allocator_internal_block_table_reserve(struct allocator_block_table *table, const struct allocator *source) {
   size_t wanted_capacity = block_table_reserve_or_tell_capacity(table);
   while (wanted_capacity != 0) {
-    int status = block_table_grow(table, wanted_capacity, source);
-    if (status != 0) {
-      return 1;
+    enum allocator_status status = block_table_grow(table, wanted_capacity, source);
+    if (status != ALLOCATOR_OK) {
+      return status;
     }
 
     // Other threads may have taken the new places, so it has to look again.
     wanted_capacity = block_table_reserve_or_tell_capacity(table);
   }
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */
@@ -294,8 +295,8 @@ void allocator_internal_block_table_give_back(struct allocator_block_table *tabl
 
 /** {@inheritdoc} */
 void* allocator_internal_block_table_get_block(struct allocator_block_table *table, const struct allocator *source, const struct allocator *owner, size_t size) {
-  int status = allocator_internal_block_table_reserve(table, source);
-  if (status != 0) {
+  enum allocator_status status = allocator_internal_block_table_reserve(table, source);
+  if (status != ALLOCATOR_OK) {
     return NULL;
   }
   void *block = owner->allocate(size, owner->context);

@@ -23,6 +23,7 @@
 #define NUMBER_LIST_H
 
 #include <stddef.h>
+#include "../include/allocator_status_codes.h"
 #include "../include/allocator_type.h"
 
 /**
@@ -70,10 +71,11 @@ void allocator_internal_number_list_start(struct allocator_number_list *list);
  * @param const struct allocator *source
  *   Where the memory of the list comes from.
  *
- * @return int
- *   0 when it is there; 1 when there is no memory, and then the list is as it was.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is there. Otherwise the list is as it was: ALLOCATOR_NO_MEMORY, or
+ *   ALLOCATOR_TOO_LARGE for a list whose size doesn't fit into a size_t.
  */
-int allocator_internal_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source);
+enum allocator_status allocator_internal_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source);
 
 /**
  * Put a number into a list that goes from the smallest to the largest, unless it is
@@ -86,10 +88,11 @@ int allocator_internal_number_list_add(struct allocator_number_list *list, size_
  * @param const struct allocator *source
  *   Where the memory of the list comes from.
  *
- * @return int
- *   0 when it is there; 1 when there is no memory, and then the list is as it was.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is there. Otherwise the list is as it was: ALLOCATOR_NO_MEMORY, or
+ *   ALLOCATOR_TOO_LARGE for a list whose size doesn't fit into a size_t.
  */
-int allocator_internal_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source);
+enum allocator_status allocator_internal_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source);
 
 /**
  * Add up the numbers of a list.

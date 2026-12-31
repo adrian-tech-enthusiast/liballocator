@@ -16,16 +16,16 @@
 /**
  * @file allocator_counter.c
  * @brief An allocator that counts the requests and the blocks of a program, and refuses the
- *   requests that a test chooses. Its source gives the blocks, and allocator_counter_sizes.c
+ *   requests that a test chooses. Its source gives the blocks, and allocator_counter_limits.c
  *   measures them when the program wants that.
  */
 
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
-#include "../include/allocator_size.h"
-#include "allocator_counter_sizes.h"
+#include "allocator_counter_measured.h"
 #include "block_table.h"
 #include "complete_allocator.h"
 
@@ -58,15 +58,15 @@ static size_t counter_count_call(struct allocator_counter *counter) {
  * @param size_t size
  *   The size of the block in bytes.
  *
- * @return int
- *   1 when it has to fail; otherwise 0.
+ * @return bool
+ *   True when it has to fail.
  */
-static int counter_has_to_refuse(const struct allocator_counter *counter, size_t call, size_t size) {
+static bool counter_has_to_refuse(const struct allocator_counter *counter, size_t call, size_t size) {
   size_t first_failure = atomic_load(&counter->first_failure);
   size_t last_failure = atomic_load(&counter->last_failure);
   size_t block_limit = atomic_load(&counter->block_limit);
-  int is_chosen = call >= first_failure && call <= last_failure;
-  return is_chosen != 0 || size > block_limit;
+  bool is_chosen = call >= first_failure && call <= last_failure;
+  return is_chosen || size > block_limit;
 }
 
 /**
@@ -81,7 +81,7 @@ static int counter_has_to_refuse(const struct allocator_counter *counter, size_t
  *   The source's block, or NULL.
  */
 static void* counter_allocate(struct allocator_counter *counter, size_t size) {
-  if (counter->is_measuring == 0) {
+  if (!counter->is_measuring) {
     return counter->source.allocate(size, counter->source.context);
   }
   return allocator_internal_counter_allocate_measured(counter, size);
@@ -130,7 +130,7 @@ static void* resize_and_count(void *block, size_t size, void *context) {
   if (counter_has_to_refuse(counter, call, size)) {
     return NULL;
   }
-  if (counter->is_measuring == 0) {
+  if (!counter->is_measuring) {
     return counter->source.resize(block, size, counter->source.context);
   }
   return allocator_internal_counter_resize_measured(counter, block, size);
@@ -146,7 +146,7 @@ static void* resize_and_count(void *block, size_t size, void *context) {
  */
 static void free_and_count(void *block, void *context) {
   struct allocator_counter *counter = context;
-  if (counter->is_measuring == 0) {
+  if (!counter->is_measuring) {
     counter->source.release(block, counter->source.context);
   } else {
     allocator_internal_counter_free_measured(counter, block);
@@ -175,10 +175,10 @@ static const struct allocator* counter_choose_source(struct allocator_counter *c
 }
 
 /** {@inheritdoc} */
-int allocator_counter_start(struct allocator_counter *counter, const struct allocator *source) {
+enum allocator_status allocator_counter_start(struct allocator_counter *counter, const struct allocator *source) {
   const struct allocator *chosen_source = counter_choose_source(counter, source);
   if (chosen_source == NULL) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
   counter->source = *chosen_source;
   atomic_init(&counter->block_count, 0);
@@ -186,27 +186,27 @@ int allocator_counter_start(struct allocator_counter *counter, const struct allo
   atomic_init(&counter->first_failure, 0);
   atomic_init(&counter->last_failure, 0);
   atomic_init(&counter->block_limit, SIZE_MAX);
-  counter->is_measuring = 0;
+  counter->is_measuring = false;
   allocator_internal_block_table_start(&counter->table);
   counter->total_limit = SIZE_MAX;
   counter->claimed_bytes = 0;
   atomic_init(&counter->bytes, 0);
   atomic_init(&counter->peak, 0);
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */
-int allocator_counter_install(struct allocator_counter *counter) {
+enum allocator_status allocator_counter_install(struct allocator_counter *counter) {
   const struct allocator *source = counter_choose_source(counter, NULL);
   if (source == NULL) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
 
   // The choice comes first: a counter that is in use already keeps its counts then.
   struct allocator functions = allocator_counter_functions(counter);
-  int status = allocator_set(&functions);
-  if (status != 0) {
-    return 1;
+  enum allocator_status status = allocator_set(&functions);
+  if (status != ALLOCATOR_OK) {
+    return status;
   }
   return allocator_counter_start(counter, source);
 }
@@ -214,15 +214,6 @@ int allocator_counter_install(struct allocator_counter *counter) {
 /** {@inheritdoc} */
 struct allocator_counter* allocator_counter_of_program(void) {
   return &program_counter;
-}
-
-/** {@inheritdoc} */
-int allocator_counter_start_measuring(struct allocator_counter *counter, const struct allocator *source) {
-  int status = allocator_counter_start(counter, source);
-  if (status == 0) {
-    counter->is_measuring = 1;
-  }
-  return status;
 }
 
 /** {@inheritdoc} */
@@ -253,60 +244,4 @@ size_t allocator_counter_calls(const struct allocator_counter *counter) {
     return SIZE_MAX;
   }
   return atomic_load(&counter->call_count);
-}
-
-/** {@inheritdoc} */
-void allocator_counter_limit_block(struct allocator_counter *counter, size_t size) {
-  if (counter == NULL) {
-    return;
-  }
-  atomic_store(&counter->block_limit, size);
-}
-
-/**
- * Give the number of a call that comes later.
- *
- * @param const struct allocator_counter *counter
- *   The counter.
- * @param size_t call_number
- *   Its number, counted from now on.
- *
- * @return size_t
- *   Its number since the start of the counter. SIZE_MAX, which no program reaches, when
- *   that doesn't fit, and for 0: no call has this number.
- */
-static size_t counter_later_call(const struct allocator_counter *counter, size_t call_number) {
-  if (call_number == 0) {
-    return SIZE_MAX;
-  }
-  size_t call_count = atomic_load(&counter->call_count);
-  return allocator_size_add(call_count, call_number);
-}
-
-/** {@inheritdoc} */
-void allocator_counter_fail_once(struct allocator_counter *counter, size_t call_number) {
-  if (counter == NULL) {
-    return;
-  }
-  size_t call = counter_later_call(counter, call_number);
-  atomic_store(&counter->first_failure, call);
-  atomic_store(&counter->last_failure, call);
-}
-
-/** {@inheritdoc} */
-void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_number) {
-  if (counter == NULL) {
-    return;
-  }
-  size_t first_call = counter_later_call(counter, call_number);
-  atomic_store(&counter->first_failure, first_call);
-  atomic_store(&counter->last_failure, SIZE_MAX);
-}
-
-/** {@inheritdoc} */
-void allocator_counter_fail_none(struct allocator_counter *counter) {
-  if (counter == NULL) {
-    return;
-  }
-  atomic_store(&counter->last_failure, 0);
 }

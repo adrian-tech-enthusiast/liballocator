@@ -22,7 +22,7 @@
 #define APART_UNIT_TESTS_H
 
 /**
- * Test allocator_blocks_are_apart().
+ * Test allocator_are_apart().
  *
  * @return int
  *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.

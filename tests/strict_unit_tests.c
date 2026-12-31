@@ -19,6 +19,7 @@
  *   memory.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -27,6 +28,7 @@
 #include <test.h>
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_counter_failures.h"
 #include "../include/allocator_strict.h"
 #include "chosen_allocator.h"
 #include "marked_block.h"
@@ -198,11 +200,11 @@ static int start_setup(struct strict_setup *setup, size_t kept_size) {
   setup->last_mistake = ALLOCATOR_NO_MISTAKE;
   setup->block_to_free = NULL;
   struct allocator counting;
-  int counter_status = start_plain_counter(&setup->counter, &counting);
-  int strict_status = allocator_strict_start(&setup->strict, &counting, kept_size);
+  bool is_counting = start_plain_counter(&setup->counter, &counting);
+  enum allocator_status strict_status = allocator_strict_start(&setup->strict, kept_size, &counting);
   allocator_strict_set_report(&setup->strict, count_finding, setup);
   setup->functions = allocator_strict_functions(&setup->strict);
-  if (counter_status != 0 || strict_status != 0) {
+  if (!is_counting || strict_status != ALLOCATOR_OK) {
     return unit_test_report("the strict allocator", 0, "it starts");
   }
   return 0;
@@ -241,12 +243,12 @@ static int test_start(void) {
   struct allocator without_resize = *plain;
   without_resize.resize = NULL;
   struct allocator own_functions = allocator_strict_functions(&strict);
-  int strict_status = allocator_strict_start(NULL, plain, 0);
-  int source_status = allocator_strict_start(&strict, &without_resize, 0);
-  int own_status = allocator_strict_start(&strict, &own_functions, 0);
-  int failure_count = unit_test_report("allocator_strict_start()", strict_status == 1, "no strict allocator is refused");
-  failure_count += unit_test_report("allocator_strict_start()", source_status == 1, "a source that can't resize is refused");
-  failure_count += unit_test_report("allocator_strict_start()", own_status == 1, "the strict allocator itself is refused as its source");
+  enum allocator_status strict_status = allocator_strict_start(NULL, 0, plain);
+  enum allocator_status source_status = allocator_strict_start(&strict, 0, &without_resize);
+  enum allocator_status own_status = allocator_strict_start(&strict, 0, &own_functions);
+  int failure_count = unit_test_report("allocator_strict_start()", strict_status == ALLOCATOR_BAD_ARGUMENT, "no strict allocator is refused");
+  failure_count += unit_test_report("allocator_strict_start()", source_status == ALLOCATOR_BAD_ARGUMENT, "a source that can't resize is refused");
+  failure_count += unit_test_report("allocator_strict_start()", own_status == ALLOCATOR_BAD_ARGUMENT, "the strict allocator itself is refused as its source");
   return failure_count;
 }
 
@@ -272,8 +274,8 @@ static size_t change_guards(struct strict_setup *setup, unsigned char *block, si
     size_t before_count = allocator_strict_check(&setup->strict);
     block[size + i] ^= 1;
     size_t behind_count = allocator_strict_check(&setup->strict);
-    int is_told = before_count == 2 * i + 1 && behind_count == 2 * i + 2;
-    wrong_count += (is_told != 0) ? 0 : 1;
+    bool is_told = before_count == 2 * i + 1 && behind_count == 2 * i + 2;
+    wrong_count += is_told ? 0 : 1;
   }
   return wrong_count;
 }
@@ -292,8 +294,8 @@ static int test_guards(void) {
     return failure_count + unit_test_report("a byte of a guard", 0, "there is a block");
   }
   size_t wrong_count = change_guards(&setup, block, 13);
-  int is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == GUARD_BYTES && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == GUARD_BYTES;
-  failure_count += unit_test_report("a byte of a guard", wrong_count == 0 && is_right_kind != 0, "each one is told once");
+  bool is_right_kind = setup.finding_counts[ALLOCATOR_WRITTEN_BEFORE] == GUARD_BYTES && setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == GUARD_BYTES;
+  failure_count += unit_test_report("a byte of a guard", wrong_count == 0 && is_right_kind, "each one is told once");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2 * GUARD_BYTES, "nothing in a guard is told a second time");
   return failure_count;
@@ -547,9 +549,9 @@ static int test_request_numbers(void) {
   if (block == NULL) {
     return failure_count + unit_test_report("the number of a request", 0, "there is a block");
   }
-  int is_refused = unknown_block == NULL && refused_block == NULL && huge_block == NULL;
+  bool is_refused = unknown_block == NULL && refused_block == NULL && huge_block == NULL;
   size_t mistake_count = allocator_strict_finish(&setup.strict);
-  failure_count += unit_test_report("the number of a request", is_refused != 0 && mistake_count == 2, "the unknown block and the last one are told");
+  failure_count += unit_test_report("the number of a request", is_refused && mistake_count == 2, "the unknown block and the last one are told");
   failure_count += unit_test_report("the number of a request", setup.last_request_number == 4, "three that failed count too");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2, "a block can be freed after the end");
@@ -569,7 +571,7 @@ static int test_largest_sizes(void) {
   const void *largest_block = setup.functions.allocate(SIZE_MAX - 1, setup.functions.context);
   const void *large_block = setup.functions.allocate(SIZE_MAX - GUARDS_SIZE, setup.functions.context);
   size_t call_count = allocator_counter_calls(&setup.counter);
-  int is_refused = largest_block == NULL && large_block == NULL && call_count == 0;
+  bool is_refused = largest_block == NULL && large_block == NULL && call_count == 0;
   failure_count += unit_test_report("a size that is too large with the guards", is_refused, "the source is never asked");
 
   // One byte less fits. The first request is the one for the table.
@@ -598,7 +600,7 @@ static int test_free_during_free(void) {
   block[8] = 0;
   setup.block_to_free = block;
   setup.functions.release(block, setup.functions.context);
-  int is_told = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == 1 && setup.finding_counts[ALLOCATOR_USED_AFTER_FREE] == 1;
+  bool is_told = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == 1 && setup.finding_counts[ALLOCATOR_USED_AFTER_FREE] == 1;
   failure_count += unit_test_report("two threads free the same block", is_told, "the second one is told");
   failure_count += finish_setup(&setup, 2, "two threads free the same block");
   return failure_count;
@@ -644,16 +646,16 @@ struct strict_arena {
  * @param struct strict_arena *all
  *   Gets both, and the counter between them.
  *
- * @return int
- *   0 when all are started; otherwise the number of those that aren't.
+ * @return bool
+ *   True when all are started.
  */
-static int start_strict_arena(struct strict_arena *all) {
-  int failure_count = allocator_arena_start(&all->arena, all->memory, sizeof(all->memory));
+static bool start_strict_arena(struct strict_arena *all) {
+  bool is_started = (allocator_arena_start(&all->arena, all->memory, sizeof(all->memory)) == ALLOCATOR_OK);
   struct allocator pieces = allocator_arena_functions(&all->arena);
-  failure_count += allocator_counter_start(&all->counter, &pieces);
+  is_started = is_started && allocator_counter_start(&all->counter, &pieces) == ALLOCATOR_OK;
   struct allocator counting = allocator_counter_functions(&all->counter);
-  failure_count += allocator_strict_start(&all->strict, &counting, 0);
-  return failure_count;
+  is_started = is_started && allocator_strict_start(&all->strict, 0, &counting) == ALLOCATOR_OK;
+  return is_started;
 }
 
 /**
@@ -665,8 +667,8 @@ static int start_strict_arena(struct strict_arena *all) {
  */
 static int test_same_address(void) {
   struct strict_arena all;
-  int start_failures = start_strict_arena(&all);
-  if (start_failures > 0) {
+  bool is_started = start_strict_arena(&all);
+  if (!is_started) {
     return unit_test_report("an address that is given again", 0, "all of them start");
   }
   struct allocator functions = allocator_strict_functions(&all.strict);
@@ -703,8 +705,8 @@ static int test_damaged_block_left(void) {
   }
   block[10] ^= 1;
   size_t mistake_count = allocator_strict_finish(&setup.strict);
-  int is_told = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == 1 && setup.finding_counts[ALLOCATOR_BLOCK_LEFT] == 1;
-  failure_count += unit_test_report("a damaged block that is left", mistake_count == 2 && is_told != 0, "both mistakes are told at the end");
+  bool is_told = setup.finding_counts[ALLOCATOR_WRITTEN_BEHIND] == 1 && setup.finding_counts[ALLOCATOR_BLOCK_LEFT] == 1;
+  failure_count += unit_test_report("a damaged block that is left", mistake_count == 2 && is_told, "both mistakes are told at the end");
   setup.functions.release(block, setup.functions.context);
   failure_count += finish_setup(&setup, 2, "a damaged block that is left");
   return failure_count;
@@ -755,7 +757,7 @@ static int test_end_after_new_size(void) {
     return failure_count + unit_test_report("an end after a new size", 0, "the block gets larger");
   }
   size_t second_count = allocator_strict_finish(&setup.strict);
-  int is_right = first_count == 1 && second_count == 2 && setup.last_request_number == 2;
+  bool is_right = first_count == 1 && second_count == 2 && setup.last_request_number == 2;
   failure_count += unit_test_report("an end after a new size", is_right, "the block is told again, with the number of its new size");
   setup.functions.release(larger_block, setup.functions.context);
   return failure_count + finish_setup(&setup, 2, "an end after a new size");
@@ -817,12 +819,12 @@ static int test_new_size_of_no_block(void) {
 static int test_without_report(void) {
   struct allocator_strict strict;
   const struct allocator *plain = plain_allocator();
-  int start_status = allocator_strict_start(&strict, plain, 0);
+  enum allocator_status start_status = allocator_strict_start(&strict, 0, plain);
   struct allocator functions = allocator_strict_functions(&strict);
   int unknown_block = 0;
   functions.release(&unknown_block, functions.context);
   size_t mistake_count = allocator_strict_finish(&strict);
-  return unit_test_report("without a function that is told", start_status == 0 && mistake_count == 1, "the mistake is counted");
+  return unit_test_report("without a function that is told", start_status == ALLOCATOR_OK && mistake_count == 1, "the mistake is counted");
 }
 
 /**
@@ -834,8 +836,8 @@ static int test_without_report(void) {
 static int test_right_start(void) {
   struct allocator_strict strict;
   const struct allocator *plain = plain_allocator();
-  int status = allocator_strict_start(&strict, plain, 0);
-  return unit_test_report("allocator_strict_start()", status == 0, "a right start");
+  enum allocator_status status = allocator_strict_start(&strict, 0, plain);
+  return unit_test_report("allocator_strict_start()", status == ALLOCATOR_OK, "a right start");
 }
 
 /** {@inheritdoc} */

@@ -18,6 +18,7 @@
  * @brief Blocks of one size in one array of the program, each found in one step.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <num.h>
@@ -36,10 +37,10 @@
  * @param const void *block
  *   The block.
  *
- * @return int
- *   1 when it is in the pool's array; otherwise 0.
+ * @return bool
+ *   True when it is in the pool's array.
  */
-static int pool_is_own_block(const struct allocator_pool *pool, const void *block) {
+static bool pool_is_own_block(const struct allocator_pool *pool, const void *block) {
   uintptr_t start = (uintptr_t)pool->memory;
   uintptr_t address = (uintptr_t)block;
   return address >= start && address - start < pool->block_count * pool->block_size;
@@ -247,14 +248,14 @@ static size_t pool_count_blocks(const void *memory, size_t size, size_t block_un
 }
 
 /** {@inheritdoc} */
-int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size, size_t block_size) {
+enum allocator_status allocator_pool_start(struct allocator_pool *pool, size_t block_size, void *memory, size_t size) {
   if (pool == NULL || memory == NULL || block_size == 0) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
   size_t block_units = pool_block_units(block_size);
   size_t block_count = pool_count_blocks(memory, size, block_units);
   if (block_count == 0) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
   unsigned char *bytes = memory;
   pool->memory = bytes + allocator_internal_skipped_size(memory);
@@ -264,7 +265,7 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
   pool->given_count = 0;
   pool->free_block = NULL;
   pool->larger = allocator_internal_without_functions();
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /**
@@ -279,46 +280,31 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
  * @param const struct allocator *first
  *   The first allocator of the row. An allocator that is no pool ends it.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int pool_stands_in_row(const struct allocator_pool *pool, const struct allocator *first) {
+static bool pool_stands_in_row(const struct allocator_pool *pool, const struct allocator *first) {
   const struct allocator *next = first;
   while (next->allocate == allocate_in_pool) {
     const struct allocator_pool *next_pool = next->context;
     if (next_pool == pool) {
-      return 1;
+      return true;
     }
     next = &next_pool->larger;
   }
-  return 0;
-}
-
-/**
- * Tell whether a pool can hand its larger requests to an allocator from now on.
- *
- * @param const struct allocator_pool *pool
- *   The pool, or NULL.
- * @param const struct allocator *larger
- *   The allocator, or NULL.
- *
- * @return int
- *   1 when it can; otherwise 0.
- */
-static int pool_larger_is_allowed(const struct allocator_pool *pool, const struct allocator *larger) {
-  if (pool == NULL || pool->larger.allocate != NULL || pool->given_count > 0) {
-    return 0;
-  }
-  return allocator_internal_is_complete(larger) && !pool_stands_in_row(pool, larger);
+  return false;
 }
 
 /** {@inheritdoc} */
-int allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger) {
-  if (!pool_larger_is_allowed(pool, larger)) {
-    return 1;
+enum allocator_status allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger) {
+  if (pool == NULL || !allocator_internal_is_complete(larger) || pool_stands_in_row(pool, larger)) {
+    return ALLOCATOR_BAD_ARGUMENT;
+  }
+  if (pool->larger.allocate != NULL || pool->given_count > 0) {
+    return ALLOCATOR_TOO_LATE;
   }
   pool->larger = *larger;
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */

@@ -18,6 +18,7 @@
  * @brief Right and wrong jobs for the stress allocator.
  */
 
+#include <stdbool.h>
 #include <string.h>
 #include "stress_jobs.h"
 
@@ -257,8 +258,8 @@ enum allocator_job_result lose_block_after_two(void *context) {
     blocks[i] = ask(job, 10 + i);
     missing_count += (blocks[i] == NULL) ? 1 : 0;
   }
-  int is_lost = blocks[1] == NULL && blocks[2] == NULL && blocks[3] != NULL;
-  size_t first_freed = (is_lost != 0) ? 1 : 0;
+  bool is_lost = blocks[1] == NULL && blocks[2] == NULL && blocks[3] != NULL;
+  size_t first_freed = is_lost ? 1 : 0;
   for (size_t i = first_freed; i < 4; i++) {
     give_back(job, blocks[i]);
   }
@@ -292,9 +293,9 @@ enum allocator_job_result read_old_block(void *context) {
     give_back(job, block);
     return ALLOCATOR_JOB_FAILED;
   }
-  int is_right = (block[0] == 7);
+  bool is_right = (block[0] == 7);
   give_back(job, new_block);
-  if (is_right == 0) {
+  if (!is_right) {
     return ALLOCATOR_JOB_WRONG;
   }
   return ALLOCATOR_JOB_DONE;
@@ -312,10 +313,10 @@ enum allocator_job_result write_one_byte_too_many(void *context) {
   if (text != NULL) {
     memset(text, 1, 14);
   }
-  int is_done = first_block != NULL && text != NULL;
+  bool is_done = first_block != NULL && text != NULL;
   give_back(job, text);
   give_back(job, first_block);
-  if (is_done == 0) {
+  if (!is_done) {
     return ALLOCATOR_JOB_FAILED;
   }
   return ALLOCATOR_JOB_DONE;

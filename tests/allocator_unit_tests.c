@@ -18,6 +18,7 @@
  * @brief The tests of the three functions that give, resize and free blocks.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -65,11 +66,11 @@ struct size_case {
   size_t size;
 
   /**
-   * 1 when there has to be a block; otherwise 0.
+   * True when there has to be a block.
    *
-   * @var int is_accepted.
+   * @var bool is_accepted.
    */
-  int is_accepted;
+  bool is_accepted;
 };
 
 /**
@@ -77,17 +78,17 @@ struct size_case {
  * around to 0, 2 or 8 bytes, and there would be a block.
  */
 static const struct size_case size_cases[] = {
-  {"one byte", 1, 1, 1},
-  {"no items", 0, 1, 0},
-  {"items of no size", 1, 0, 0},
-  {"no items of no size", 0, 0, 0},
-  {"a product one above SIZE_MAX", SIZE_MAX / 2 + 1, 2, 0},
-  {"the same, the other way around", 2, SIZE_MAX / 2 + 1, 0},
-  {"a product a little larger", SIZE_MAX / 2 + 2, 2, 0},
-  {"a product far above SIZE_MAX", SIZE_MAX / 8 + 2, 8, 0},
-  {"a product of exactly SIZE_MAX", SIZE_MAX / 3, 3, 0},
-  {"SIZE_MAX items of one byte", SIZE_MAX, 1, 0},
-  {"one item of SIZE_MAX bytes", 1, SIZE_MAX, 0},
+  {"one byte", 1, 1, true},
+  {"no items", 0, 1, false},
+  {"items of no size", 1, 0, false},
+  {"no items of no size", 0, 0, false},
+  {"a product one above SIZE_MAX", SIZE_MAX / 2 + 1, 2, false},
+  {"the same, the other way around", 2, SIZE_MAX / 2 + 1, false},
+  {"a product a little larger", SIZE_MAX / 2 + 2, 2, false},
+  {"a product far above SIZE_MAX", SIZE_MAX / 8 + 2, 8, false},
+  {"a product of exactly SIZE_MAX", SIZE_MAX / 3, 3, false},
+  {"SIZE_MAX items of one byte", SIZE_MAX, 1, false},
+  {"one item of SIZE_MAX bytes", 1, SIZE_MAX, false},
 };
 
 /**
@@ -95,12 +96,12 @@ static const struct size_case size_cases[] = {
  *
  * @param int *numbers
  *   The block.
- * @param int count
+ * @param size_t count
  *   How many numbers it holds.
  */
-static void write_numbers(int *numbers, int count) {
-  for (int i = 0; i < count; i++) {
-    numbers[i] = i;
+static void write_numbers(int *numbers, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    numbers[i] = (int)i;
   }
 }
 
@@ -109,19 +110,19 @@ static void write_numbers(int *numbers, int count) {
  *
  * @param const int *numbers
  *   The block.
- * @param int count
+ * @param size_t count
  *   How many numbers to compare.
  *
- * @return int
- *   1 when all of them are right; otherwise 0.
+ * @return bool
+ *   True when all of them are right.
  */
-static int has_numbers(const int *numbers, int count) {
-  for (int i = 0; i < count; i++) {
-    if (numbers[i] != i) {
-      return 0;
+static bool has_numbers(const int *numbers, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    if (numbers[i] != (int)i) {
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /**
@@ -145,7 +146,7 @@ static int* create_numbers(void) {
  *   Where the blocks come from.
  * @param const char *function
  *   The function that is checked.
- * @param int has_passed
+ * @param bool has_passed
  *   0 when the check failed.
  * @param const char *name
  *   Which check it was.
@@ -153,7 +154,7 @@ static int* create_numbers(void) {
  * @return int
  *   0 when the check passed; otherwise 1.
  */
-static int report_on(const char *allocator_name, const char *function, int has_passed, const char *name) {
+static int report_on(const char *allocator_name, const char *function, bool has_passed, const char *name) {
   char subject[SUBJECT_SIZE];
   (void)snprintf(subject, sizeof(subject), "%s, %s", allocator_name, function); // The names are short.
   return unit_test_report(subject, has_passed, name);
@@ -198,10 +199,10 @@ static int test_sizes(const char *allocator_name) {
 static int test_allocate(const char *allocator_name) {
   int *numbers = create_numbers();
   if (numbers == NULL) {
-    return report_on(allocator_name, "allocator_allocate()", 0, "a block for 100 numbers");
+    return report_on(allocator_name, "allocator_allocate()", false, "a block for 100 numbers");
   }
-  int is_right = has_numbers(numbers, NUMBER_COUNT);
-  int is_aligned = ((uintptr_t)numbers % _Alignof(max_align_t) == 0);
+  bool is_right = has_numbers(numbers, NUMBER_COUNT);
+  bool is_aligned = ((uintptr_t)numbers % _Alignof(max_align_t) == 0);
   allocator_free(numbers);
   int failure_count = report_on(allocator_name, "allocator_allocate()", is_right, "a block for 100 numbers holds them");
   failure_count += report_on(allocator_name, "allocator_allocate()", is_aligned, "a block is aligned for every type");
@@ -222,13 +223,13 @@ static int test_allocate_zeroed(const char *allocator_name) {
   size_t byte_count = NUMBER_COUNT * sizeof(int);
   unsigned char *used = allocator_allocate(byte_count, 1);
   if (used == NULL) {
-    return report_on(allocator_name, "allocator_allocate_zeroed()", 0, "a block to use before");
+    return report_on(allocator_name, "allocator_allocate_zeroed()", false, "a block to use before");
   }
   memset(used, 0xA5, byte_count);
   allocator_free(used);
   unsigned char *bytes = allocator_allocate_zeroed(NUMBER_COUNT, sizeof(int));
   if (bytes == NULL) {
-    return report_on(allocator_name, "allocator_allocate_zeroed()", 0, "a block for 100 numbers");
+    return report_on(allocator_name, "allocator_allocate_zeroed()", false, "a block for 100 numbers");
   }
   size_t zero_count = 0;
   while (zero_count < byte_count && bytes[zero_count] == 0) {
@@ -250,11 +251,11 @@ static int test_allocate_zeroed(const char *allocator_name) {
 static int test_refused_sizes(const char *allocator_name) {
   int *numbers = create_numbers();
   if (numbers == NULL) {
-    return report_on(allocator_name, "allocator_resize()", 0, "a block for sizes that are refused");
+    return report_on(allocator_name, "allocator_resize()", false, "a block for sizes that are refused");
   }
   const void *empty = allocator_resize(numbers, 0, sizeof(int));
   const void *too_large = allocator_resize(numbers, SIZE_MAX / 2 + 2, 2);
-  int is_unchanged = has_numbers(numbers, NUMBER_COUNT);
+  bool is_unchanged = has_numbers(numbers, NUMBER_COUNT);
   allocator_free(numbers);
   int failure_count = report_on(allocator_name, "allocator_resize()", empty == NULL, "no items are refused");
   failure_count += report_on(allocator_name, "allocator_resize()", too_large == NULL, "a product that is too large is refused");
@@ -276,9 +277,9 @@ static int test_larger_block(const char *allocator_name) {
   int *larger = allocator_resize(numbers, 10 * NUMBER_COUNT, sizeof(int));
   if (numbers == NULL || larger == NULL) {
     allocator_free(numbers);
-    return report_on(allocator_name, "allocator_resize()", 0, "a larger block");
+    return report_on(allocator_name, "allocator_resize()", false, "a larger block");
   }
-  int has_kept_all = has_numbers(larger, NUMBER_COUNT);
+  bool has_kept_all = has_numbers(larger, NUMBER_COUNT);
   write_numbers(larger, 10 * NUMBER_COUNT);
   allocator_free(larger);
   return report_on(allocator_name, "allocator_resize()", has_kept_all, "a larger block keeps its numbers");
@@ -298,9 +299,9 @@ static int test_smaller_block(const char *allocator_name) {
   int *smaller = allocator_resize(numbers, 5, sizeof(int));
   if (numbers == NULL || smaller == NULL) {
     allocator_free(numbers);
-    return report_on(allocator_name, "allocator_resize()", 0, "a smaller block");
+    return report_on(allocator_name, "allocator_resize()", false, "a smaller block");
   }
-  int has_kept_first = has_numbers(smaller, 5);
+  bool has_kept_first = has_numbers(smaller, 5);
   allocator_free(smaller);
   return report_on(allocator_name, "allocator_resize()", has_kept_first, "a smaller block keeps the first ones");
 }
@@ -347,7 +348,7 @@ static int test_right_steps(const char *allocator_name) {
   size_t with_header = allocator_size_add(cells, 16);
   unsigned char *block = allocator_allocate(with_header, 1);
   if (block == NULL) {
-    return report_on(allocator_name, "allocator_allocate()", 0, "36 bytes in several steps");
+    return report_on(allocator_name, "allocator_allocate()", false, "36 bytes in several steps");
   }
   memset(block, 7, 36);
   int failure_count = report_on(allocator_name, "allocator_allocate()", with_header == 36, "36 bytes in several steps");

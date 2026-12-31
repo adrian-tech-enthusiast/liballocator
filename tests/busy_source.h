@@ -21,6 +21,7 @@
 #ifndef BUSY_SOURCE_H
 #define BUSY_SOURCE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "../include/allocator_type.h"
@@ -75,25 +76,25 @@ struct busy_source {
   size_t asked_size;
 
   /**
-   * 1 when the other thread frees each of its blocks at once; otherwise 0.
+   * True when the other thread frees each of its blocks at once.
    *
-   * @var int is_giving_back.
+   * @var bool is_giving_back.
    */
-  int is_giving_back;
+  bool is_giving_back;
 
   /**
-   * 1 when the other thread works right after a free; 0 when it works before it.
+   * True when the other thread works right after a free; false when it works before it.
    *
-   * @var int is_late.
+   * @var bool is_late.
    */
-  int is_late;
+  bool is_late;
 
   /**
-   * 1 when the next new size has to fail; otherwise 0.
+   * True when the next new size has to fail.
    *
-   * @var int is_refusing.
+   * @var bool is_refusing.
    */
-  int is_refusing;
+  bool is_refusing;
 
   /**
    * What the other thread got: its blocks, or NULL. Those that it freed are NULL too.

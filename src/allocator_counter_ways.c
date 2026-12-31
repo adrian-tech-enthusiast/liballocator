@@ -18,32 +18,13 @@
  * @brief Run a job without memory in both ways, for the one line of a test.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <num.h>
 #include "../include/allocator_counter.h"
+#include "../include/allocator_counter_failures.h"
 #include "allocator_counter_text.h"
-
-/**
- * Find what is missing for a run.
- *
- * @param const struct allocator_counter *counter
- *   The counter.
- * @param const struct allocator_counter_job *job
- *   The job.
- *
- * @return const char*
- *   The words for it; NULL when everything is there.
- */
-static const char* find_missing_part(const struct allocator_counter *counter, const struct allocator_counter_job *job) {
-  if (counter == NULL) {
-    return "there is no counter";
-  }
-  if (job == NULL) {
-    return "there is no job";
-  }
-  return (job->run == NULL) ? "the job has no function" : NULL;
-}
 
 /**
  * Tell how many rounds a way may have.
@@ -63,22 +44,23 @@ static size_t count_most_rounds(const struct allocator_counter_job *job) {
 }
 
 /** {@inheritdoc} */
-int allocator_counter_fail_both_ways(struct allocator_counter *counter, const struct allocator_counter_job *job, char *text, size_t size) {
-  if (text == NULL || size == 0) {
-    return 0;
+struct allocator_counter_result allocator_counter_fail_both_ways(struct allocator_counter *counter, const struct allocator_counter_job *job) {
+  if (counter == NULL) {
+    return (struct allocator_counter_result){.is_right = false, .text = "there is no counter"};
   }
-  const char *missing_part = find_missing_part(counter, job);
-  if (missing_part != NULL) {
-    allocator_internal_counter_copy_text(missing_part, text, size);
-    return 0;
+  if (job == NULL) {
+    return (struct allocator_counter_result){.is_right = false, .text = "there is no job"};
+  }
+  if (job->run == NULL) {
+    return (struct allocator_counter_result){.is_right = false, .text = "the job has no function"};
   }
 
   size_t most_rounds = count_most_rounds(job);
   struct counter_ways ways = {.request_count = job->request_count};
-  ways.alone = allocator_counter_fail_each(counter, job->run, job->context, most_rounds);
-  ways.with_all_after = allocator_counter_fail_from_each(counter, job->run, job->context, most_rounds);
+  ways.alone = allocator_counter_fail_each(counter, most_rounds, job->run, job->context);
+  ways.with_all_after = allocator_counter_fail_from_each(counter, most_rounds, job->run, job->context);
   if (ways.request_count == 0) {
     ways.request_count = ways.alone.failed_count;
   }
-  return allocator_internal_counter_describe_ways(&ways, text, size);
+  return allocator_internal_counter_describe_ways(&ways);
 }

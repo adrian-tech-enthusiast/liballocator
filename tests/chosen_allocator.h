@@ -21,6 +21,7 @@
 #ifndef CHOSEN_ALLOCATOR_H
 #define CHOSEN_ALLOCATOR_H
 
+#include <stdbool.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 
@@ -61,9 +62,9 @@ void choose_allocator(const struct allocator *allocator);
  *   functions, and the counter says 0 to every question: so the test goes on to its end,
  *   and shows what is wrong.
  *
- * @return int
- *   0 when it started; otherwise 1.
+ * @return bool
+ *   True when it started.
  */
-int start_plain_counter(struct allocator_counter *counter, struct allocator *functions_out);
+bool start_plain_counter(struct allocator_counter *counter, struct allocator *functions_out);
 
 #endif // CHOSEN_ALLOCATOR_H

@@ -21,6 +21,7 @@
 #ifndef ALLOCATOR_STRESS_REQUESTS_H
 #define ALLOCATOR_STRESS_REQUESTS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include "../include/allocator_stress.h"
 #include "number_list.h"
@@ -52,11 +53,11 @@ struct allocator_stress_lists {
   struct allocator_number_list later_counts;
 
   /**
-   * 1 when there was no memory for a number; otherwise 0.
+   * True when there was no memory for a number.
    *
-   * @var int is_incomplete.
+   * @var bool is_incomplete.
    */
-  int is_incomplete;
+  bool is_incomplete;
 };
 
 /**
@@ -106,10 +107,10 @@ size_t allocator_internal_stress_count_request(struct allocator_stress *stress);
  * @param const struct stress_request *request
  *   The request.
  *
- * @return int
- *   1 when it has to fail; otherwise 0.
+ * @return bool
+ *   True when it has to fail.
  */
-int allocator_internal_stress_choose_request(struct allocator_stress *stress, const struct stress_request *request);
+bool allocator_internal_stress_choose_request(struct allocator_stress *stress, const struct stress_request *request);
 
 /**
  * Write down what a request did, for the end of the round and for later rounds.

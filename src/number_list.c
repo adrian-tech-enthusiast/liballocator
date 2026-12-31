@@ -53,25 +53,26 @@ static size_t* number_list_get_larger_array(const struct allocator_number_list *
  * @param const struct allocator *source
  *   Where its memory comes from.
  *
- * @return int
- *   0 when there is room; 1 when there is no memory.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when there is room; ALLOCATOR_TOO_LARGE when its size doesn't fit into a
+ *   size_t; ALLOCATOR_NO_MEMORY when the source gives none.
  */
-static int number_list_make_room(struct allocator_number_list *list, const struct allocator *source) {
+static enum allocator_status number_list_make_room(struct allocator_number_list *list, const struct allocator *source) {
   if (list->count < list->capacity) {
-    return 0;
+    return ALLOCATOR_OK;
   }
   size_t capacity = allocator_internal_next_capacity(list->capacity);
   size_t size = allocator_size_multiply(capacity, sizeof(*list->numbers));
   if (size == SIZE_MAX) {
-    return 1;
+    return ALLOCATOR_TOO_LARGE;
   }
   size_t *numbers = number_list_get_larger_array(list, size, source);
   if (numbers == NULL) {
-    return 1;
+    return ALLOCATOR_NO_MEMORY;
   }
   list->numbers = numbers;
   list->capacity = capacity;
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /**
@@ -87,7 +88,7 @@ static int number_list_make_room(struct allocator_number_list *list, const struc
  *   are.
  */
 static size_t number_list_find_place(const struct allocator_number_list *list, size_t number) {
-  // The place is somewhere from `start` to `end`, and each step halves that part.
+  // The place is somewhere from start to end, and each step halves that part.
   size_t start = 0;
   size_t end = list->count;
   while (start < end) {
@@ -109,31 +110,31 @@ void allocator_internal_number_list_start(struct allocator_number_list *list) {
 }
 
 /** {@inheritdoc} */
-int allocator_internal_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source) {
-  int status = number_list_make_room(list, source);
-  if (status != 0) {
-    return 1;
+enum allocator_status allocator_internal_number_list_add(struct allocator_number_list *list, size_t number, const struct allocator *source) {
+  enum allocator_status status = number_list_make_room(list, source);
+  if (status != ALLOCATOR_OK) {
+    return status;
   }
   list->numbers[list->count] = number;
   list->count++;
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */
-int allocator_internal_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source) {
+enum allocator_status allocator_internal_number_list_insert(struct allocator_number_list *list, size_t number, const struct allocator *source) {
   size_t place = number_list_find_place(list, number);
   if (place < list->count && list->numbers[place] == number) {
-    return 0;
+    return ALLOCATOR_OK;
   }
-  int status = number_list_make_room(list, source);
-  if (status != 0) {
-    return 1;
+  enum allocator_status status = number_list_make_room(list, source);
+  if (status != ALLOCATOR_OK) {
+    return status;
   }
   size_t moved_count = list->count - place;
   memmove(&list->numbers[place + 1], &list->numbers[place], moved_count * sizeof(*list->numbers));
   list->numbers[place] = number;
   list->count++;
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */

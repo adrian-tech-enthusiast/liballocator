@@ -17,15 +17,17 @@
  * @file allocator_analyzer.h
  * @brief Show gcc's static analyzer what the functions of allocator.h do.
  *
- * gcc's analyzer knows malloc(), calloc(), realloc() and free() by their names,
- * and says nothing about a leak behind other functions. This header is only for
- * that check, where it takes the place of allocator.h, as README.md shows. In a
- * program it would go around the library.
+ * gcc's analyzer knows malloc(), calloc(), realloc() and free() by their names, and says nothing
+ * about a leak behind other functions. This header is only for that check, where it takes the place
+ * of allocator.h, as README.md shows. In a program it would go around the library.
+ *
+ * It has the five functions that ask for a block or free one. The rest comes from allocator.h.
  */
 
 #ifndef ALLOCATOR_ANALYZER_H
 #define ALLOCATOR_ANALYZER_H
 
+#include <stddef.h>
 #include <stdlib.h>
 
 /**
@@ -78,8 +80,8 @@ static inline void* allocator_allocate_zeroed(size_t count, size_t size) {
  *   The block with its new size, or NULL.
  */
 static inline void* allocator_resize(void *block, size_t count, size_t size) {
-  // After realloc() with NULL, the analyzer takes NULL for freed, and calls the next such
-  // request a double free.
+  // After realloc() with NULL, the analyzer takes NULL for freed, and calls the next such request a
+  // double free.
   if (block == NULL) {
     return malloc(count * size);
   }

@@ -18,11 +18,14 @@
  * @brief The answers that every allocator gives when there is none.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <test.h>
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_counter_failures.h"
+#include "../include/allocator_counter_limits.h"
 #include "../include/allocator_pool.h"
 #include "../include/allocator_stress.h"
 #include "../include/allocator_strict.h"
@@ -42,9 +45,9 @@
  */
 static int check_functions(struct allocator functions, const char *name) {
   struct allocator_counter counter;
-  int is_empty = functions.allocate == NULL && functions.resize == NULL && functions.release == NULL;
-  int start_status = allocator_counter_start(&counter, &functions);
-  return unit_test_report("the functions of NULL", is_empty != 0 && start_status == 1, name);
+  bool is_empty = functions.allocate == NULL && functions.resize == NULL && functions.release == NULL;
+  enum allocator_status start_status = allocator_counter_start(&counter, &functions);
+  return unit_test_report("the functions of NULL", is_empty && start_status == ALLOCATOR_BAD_ARGUMENT, name);
 }
 
 /**
@@ -134,17 +137,18 @@ static int test_numbers_of_arrays(void) {
  *   The number of tests that failed.
  */
 static int test_changes(void) {
-  int limit_status = allocator_counter_limit_total(NULL, 1);
+  enum allocator_status limit_status = allocator_counter_limit_total(NULL, 1);
   const struct allocator *plain = plain_allocator();
-  int larger_status = allocator_pool_set_larger(NULL, plain);
-  allocator_counter_limit_block(NULL, 1);
+  enum allocator_status larger_status = allocator_pool_set_larger(NULL, plain);
+  enum allocator_status block_status = allocator_counter_limit_block(NULL, 1);
   allocator_counter_fail_once(NULL, 1);
   allocator_counter_fail_from(NULL, 1);
   allocator_counter_fail_none(NULL);
   allocator_strict_set_report(NULL, NULL, NULL);
   allocator_stress_set_seed(NULL, 1);
-  int failure_count = unit_test_report("allocator_counter_limit_total()", limit_status == 1, "NULL is refused");
-  failure_count += unit_test_report("allocator_pool_set_larger()", larger_status == 1, "NULL in place of the pool is refused");
+  int failure_count = unit_test_report("allocator_counter_limit_total()", limit_status == ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
+  failure_count += unit_test_report("allocator_counter_limit_block()", block_status == ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
+  failure_count += unit_test_report("allocator_pool_set_larger()", larger_status == ALLOCATOR_BAD_ARGUMENT, "NULL in place of the pool is refused");
   return failure_count;
 }
 

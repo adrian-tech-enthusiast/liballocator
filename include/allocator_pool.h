@@ -21,22 +21,22 @@
  * a device without malloc(). A block is given and freed in the same few steps,
  * however many there are, without a loop.
  *
- * - **Several sizes** take several pools, one behind the other, from the smallest
+ * - Several sizes take several pools, one behind the other, from the smallest
  *   blocks to the largest. A request goes to the first one whose blocks are large
  *   enough. README.md shows how.
- * - **An empty pool gives nothing,** also when the next one has blocks left. So
+ * - An empty pool gives nothing, also when the next one has blocks left. So
  *   each pool can be planned alone: small requests never use up the large blocks.
- * - **One thread at a time.** Nothing here waits for another thread, as with
+ * - One thread at a time. Nothing here waits for another thread, as with
  *   allocator_arena.h.
- * - **It can't see a wrong address.** A block that is freed twice is given to two
+ * - It can't see a wrong address. A block that is freed twice is given to two
  *   owners later, and an address inside a block is taken for a block. A block from
  *   elsewhere goes to the larger allocator. Without one, it isn't freed, and gets no
  *   other size. A strict allocator in front of the pool finds all three mistakes:
  *   allocator_strict.h.
- * - **It hides mistakes.** AddressSanitizer and Valgrind see one array. Look for
+ * - It hides mistakes. AddressSanitizer and Valgrind see one array. Look for
  *   such mistakes without the pool.
- * - **The rule about types** is broken, as allocator_arena.h explains.
- * - **What NULL and SIZE_MAX mean** stands in allocator_type.h, for all headers.
+ * - The rule about types is broken, as allocator_arena.h explains.
+ * - What NULL and SIZE_MAX mean stands in allocator_type.h, for all headers.
  *
  * @see https://arxiv.org/abs/2210.16471
  *   Ben Kenwright, "Fast Efficient Fixed-Size Memory Pool: No Loops and No
@@ -50,6 +50,7 @@
 #define ALLOCATOR_POOL_H
 
 #include <stddef.h>
+#include "allocator_status_codes.h"
 #include "allocator_type.h"
 
 /**
@@ -117,6 +118,8 @@ struct allocator_pool {
  *
  * @param struct allocator_pool *pool
  *   The pool.
+ * @param size_t block_size
+ *   The largest request that the pool gives, in bytes. 0 is refused.
  * @param void *memory
  *   The array, which may start at any address. It has to stay as long as the
  *   program uses memory, and nobody else may write to it.
@@ -124,14 +127,12 @@ struct allocator_pool {
  *   Its size in bytes. Each block takes block_size bytes, rounded up to a multiple
  *   of the alignment, _Alignof(max_align_t): 16 on a 64-bit PC. An array that
  *   doesn't start at such a multiple loses the bytes before the first one.
- * @param size_t block_size
- *   The largest request that the pool gives, in bytes. 0 is refused.
  *
- * @return int
- *   0 when it is started. 1 when the pool or the array is NULL, or when the array is
- *   too small for one block.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is started. ALLOCATOR_BAD_ARGUMENT when the pool or the array is NULL,
+ *   when the blocks have no bytes, or when the array is too small for one of them.
  */
-int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size, size_t block_size);
+enum allocator_status allocator_pool_start(struct allocator_pool *pool, size_t block_size, void *memory, size_t size);
 
 /**
  * Set the allocator that gets each request above the size of the pool's blocks: the
@@ -146,16 +147,16 @@ int allocator_pool_start(struct allocator_pool *pool, void *memory, size_t size,
  * @param const struct allocator *larger
  *   The allocator, which is copied.
  *
- * @return int
- *   0 when it is set. 1 when it is NULL or lacks a function, when it is the pool itself
- *   or a pool whose larger requests come back to this one, when another one is set, or
- *   when the pool has given a block.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is set. ALLOCATOR_BAD_ARGUMENT when it is NULL or lacks a function, or
+ *   when it is the pool itself or a pool whose larger requests come back to this one.
+ *   ALLOCATOR_TOO_LATE when another one is set, or when the pool has given a block.
  */
-int allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger);
+enum allocator_status allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger);
 
 /**
- * Give what allocator_set() needs to put a pool in place. It is also what the pool
- * for smaller blocks takes as its larger one.
+ * Give a pool as an allocator, for allocator_set(), or for the pool with smaller blocks, which
+ * takes it as its larger one.
  *
  * A block that gets another size stays where it is when the new size fits.
  * Otherwise it moves to a larger one, and at most block_size bytes are copied. It

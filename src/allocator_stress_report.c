@@ -18,6 +18,7 @@
  * @brief What a round has shown: judge it, and write it into the report of the run.
  */
 
+#include <stdbool.h>
 #include "../include/allocator_stress.h"
 #include "allocator_stress_report.h"
 
@@ -25,7 +26,7 @@
 struct allocator_stress_report allocator_internal_stress_empty_report(void) {
   struct allocator_stress_report report = {
     .problem = ALLOCATOR_STRESS_NO_PROBLEM,
-    .round = {.kind = ALLOCATOR_ROUND_NONE, .first = 0, .second = 0, .is_strict = 0},
+    .round = {.kind = ALLOCATOR_ROUND_NONE, .first = 0, .second = 0, .is_strict = false},
     .finding = {.mistake = ALLOCATOR_NO_MISTAKE, .block = NULL, .size = 0, .request_number = 0},
   };
   return report;
@@ -89,13 +90,13 @@ enum allocator_stress_problem allocator_internal_stress_judge(const struct alloc
  * @param const struct allocator_stress *stress
  *   The stress allocator, after the round.
  *
- * @return int
- *   0 when one didn't, although an earlier round had it; otherwise 1.
+ * @return bool
+ *   False when one didn't, although an earlier round had it.
  */
-static int has_failed_as_planned(const struct allocator_stress *stress) {
+static bool has_failed_as_planned(const struct allocator_stress *stress) {
   // The source refused something too, so the job took another way.
   if (stress->failed_count > stress->chosen_count) {
-    return 1;
+    return true;
   }
   switch (stress->round.kind) {
     case ALLOCATOR_ROUND_ONE:
@@ -109,7 +110,7 @@ static int has_failed_as_planned(const struct allocator_stress *stress) {
     case ALLOCATOR_ROUND_NONE:
     case ALLOCATOR_ROUND_RANDOM:
     default:
-      return 1;
+      return true;
   }
 }
 

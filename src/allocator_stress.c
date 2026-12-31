@@ -19,6 +19,7 @@
  *   are. allocator_stress_round.c plays each one, and allocator_stress_report.c judges it.
  */
 
+#include <stdbool.h>
 #include "../include/allocator_stress.h"
 #include "allocator_stress_report.h"
 #include "allocator_stress_requests.h"
@@ -64,18 +65,18 @@ struct stress_run {
   size_t most_rounds;
 
   /**
-   * 1 when the blocks come from the strict allocator now; otherwise 0.
+   * True when the blocks come from the strict allocator now.
    *
-   * @var int is_strict.
+   * @var bool is_strict.
    */
-  int is_strict;
+  bool is_strict;
 
   /**
-   * 1 when the run can't go on; otherwise 0.
+   * True when the run can't go on.
    *
-   * @var int is_over.
+   * @var bool is_over.
    */
-  int is_over;
+  bool is_over;
 
   /**
    * What the first rounds write down for the others.
@@ -174,10 +175,10 @@ static void run_store_first_numbers(struct stress_run *run) {
  * @param const struct stress_run *run
  *   The run.
  *
- * @return int
- *   1 when it had; otherwise 0.
+ * @return bool
+ *   True when it had.
  */
-static int run_is_same_as_first(const struct stress_run *run) {
+static bool run_is_same_as_first(const struct stress_run *run) {
   size_t request_count = allocator_internal_stress_requests_of_round(run->stress);
   return request_count == run->report.request_count && run->stress->peak == run->report.peak;
 }
@@ -196,16 +197,16 @@ static int run_is_same_as_first(const struct stress_run *run) {
  *   lists.
  */
 static enum allocator_stress_problem run_judge_first_round(const struct stress_run *run, enum allocator_job_result result) {
-  int is_same = run_is_same_as_first(run);
-  int is_stopped = result == ALLOCATOR_JOB_FAILED || is_same == 0;
-  if (run->stress->first_failed > 0 && is_stopped != 0) {
+  bool is_same = run_is_same_as_first(run);
+  bool is_stopped = result == ALLOCATOR_JOB_FAILED || !is_same;
+  if (run->stress->first_failed > 0 && is_stopped) {
     return ALLOCATOR_STRESS_NOT_RUN;
   }
-  if (run->report.request_count == 0 || run->lists.is_incomplete != 0) {
+  if (run->report.request_count == 0 || run->lists.is_incomplete) {
     return ALLOCATOR_STRESS_NOT_RUN;
   }
   enum allocator_stress_problem problem = allocator_internal_stress_judge(run->stress, result);
-  if (problem == ALLOCATOR_STRESS_NO_PROBLEM && is_same == 0) {
+  if (problem == ALLOCATOR_STRESS_NO_PROBLEM && !is_same) {
     return ALLOCATOR_STRESS_NOT_THE_SAME;
   }
   return problem;
@@ -221,17 +222,17 @@ static void run_play_first_round(struct stress_run *run) {
   struct allocator_round round = {.kind = ALLOCATOR_ROUND_NONE, .is_strict = run->is_strict};
 
   // The round with the strict allocator is a repetition: its numbers are there already.
-  if (run->is_strict == 0) {
+  if (!run->is_strict) {
     run->stress->lists = &run->lists;
   }
   enum allocator_job_result result = allocator_internal_stress_play(run->stress, &round, run->job, run->context);
   run->stress->lists = NULL;
-  if (run->is_strict == 0) {
+  if (!run->is_strict) {
     run_store_first_numbers(run);
   }
   enum allocator_stress_problem problem = run_judge_first_round(run, result);
   if (problem == ALLOCATOR_STRESS_NOT_RUN) {
-    run->is_over = 1;
+    run->is_over = true;
   }
   allocator_internal_stress_report_add_problem(&run->report, run->stress, problem);
   allocator_internal_stress_report_count_round(&run->report, run->stress, result);
@@ -266,10 +267,10 @@ static size_t count_later_requests(const struct allocator_stress *stress, size_t
  */
 static void run_write_later_count(struct stress_run *run, size_t request) {
   size_t later_count = count_later_requests(run->stress, request);
-  int status = allocator_internal_number_list_add(&run->lists.later_counts, later_count, &run->stress->source);
-  if (status != 0) {
+  enum allocator_status status = allocator_internal_number_list_add(&run->lists.later_counts, later_count, &run->stress->source);
+  if (status != ALLOCATOR_OK) {
     allocator_internal_stress_report_add_problem(&run->report, run->stress, ALLOCATOR_STRESS_NOT_RUN);
-    run->is_over = 1;
+    run->is_over = true;
   }
 }
 
@@ -283,7 +284,7 @@ static void run_play_single_failures(struct stress_run *run) {
   size_t request_count = run->report.request_count;
   size_t taken_count = run_take_rounds(run, request_count);
   run->lists.later_counts.count = 0;
-  for (size_t i = 0; i < taken_count && run->is_over == 0; i++) {
+  for (size_t i = 0; i < taken_count && !run->is_over; i++) {
     size_t request = pick_round(request_count, taken_count, i) + 1;
     run_play_round(run, ALLOCATOR_ROUND_ONE, request, 0);
     run_write_later_count(run, request);
@@ -406,10 +407,10 @@ static void run_play_limits(struct stress_run *run, enum allocator_round_kind ki
  */
 static void run_play_every_kind(struct stress_run *run) {
   run_play_first_round(run);
-  if (run->is_over == 0) {
+  if (!run->is_over) {
     run_play_single_failures(run);
   }
-  if (run->is_over != 0) {
+  if (run->is_over) {
     return;
   }
   run_play_lasting_failures(run);
@@ -429,7 +430,7 @@ static void start_lists(struct allocator_stress_lists *lists) {
   allocator_internal_number_list_start(&lists->sizes);
   allocator_internal_number_list_start(&lists->peaks);
   allocator_internal_number_list_start(&lists->later_counts);
-  lists->is_incomplete = 0;
+  lists->is_incomplete = false;
 }
 
 /**
@@ -447,7 +448,7 @@ static void free_lists(struct allocator_stress_lists *lists, const struct alloca
 }
 
 /** {@inheritdoc} */
-struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job_function job, void *context, size_t most_rounds) {
+struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, size_t most_rounds, allocator_job_function job, void *context) {
   if (stress == NULL || job == NULL || most_rounds == 0) {
     return allocator_internal_stress_not_run_report();
   }
@@ -457,8 +458,8 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
   run_play_every_kind(&run);
 
   // Once more, with blocks from the strict allocator.
-  if (run.is_over == 0) {
-    run.is_strict = 1;
+  if (!run.is_over) {
+    run.is_strict = true;
     run_play_every_kind(&run);
   }
   free_lists(&run.lists, &stress->source);
@@ -471,15 +472,15 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
  * @param const struct allocator_round *round
  *   The round.
  *
- * @return int
- *   1 when it does; 0 when its kind doesn't exist, or its numbers make no sense.
+ * @return bool
+ *   True when it does; false when its kind doesn't exist, or its numbers make no sense.
  */
-static int round_is_valid(const struct allocator_round *round) {
+static bool round_is_valid(const struct allocator_round *round) {
   switch (round->kind) {
     case ALLOCATOR_ROUND_NONE:
     case ALLOCATOR_ROUND_TOTAL:
     case ALLOCATOR_ROUND_BLOCK:
-      return 1;
+      return true;
     case ALLOCATOR_ROUND_ONE:
     case ALLOCATOR_ROUND_ONE_AND_ALL:
       return round->first != 0;
@@ -488,12 +489,12 @@ static int round_is_valid(const struct allocator_round *round) {
     case ALLOCATOR_ROUND_RANDOM:
       return round->second != 0;
     default:
-      return 0;
+      return false;
   }
 }
 
 /** {@inheritdoc} */
-struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, allocator_job_function job, void *context, const struct allocator_round *round) {
+struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, const struct allocator_round *round, allocator_job_function job, void *context) {
   if (stress == NULL || job == NULL || round == NULL) {
     return allocator_internal_stress_not_run_report();
   }

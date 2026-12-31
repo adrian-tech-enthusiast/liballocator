@@ -18,6 +18,7 @@
  * @brief The tests of two blocks that share memory.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -28,7 +29,7 @@
 /**
  * The function that these tests check.
  */
-#define SUBJECT "allocator_blocks_overlap()"
+#define SUBJECT "allocator_are_overlapping()"
 
 /**
  * The bytes in which the blocks lie.
@@ -87,30 +88,30 @@ struct block_pair {
   size_t second_size;
 
   /**
-   * 1 when they share a byte; otherwise 0.
+   * True when they share a byte.
    *
-   * @var int expected.
+   * @var bool expected.
    */
-  int expected;
+  bool expected;
 };
 
 /**
  * The pairs. Most of them have two sizes that differ, so that mixing them up shows.
  */
 static const struct block_pair pairs[] = {
-  {"one block twice", 8, 5, 8, 5, 1},
-  {"one byte twice", 8, 1, 8, 1, 1},
-  {"two blocks with the same start", 8, 5, 8, 3, 1},
-  {"two blocks with the same end", 8, 5, 10, 3, 1},
-  {"the last byte of the first one", 8, 5, 12, 3, 1},
-  {"a block inside the other one", 8, 7, 10, 2, 1},
-  {"a block right behind the other one", 8, 5, 13, 3, 0},
-  {"a block far behind the other one", 0, 5, 20, 3, 0},
-  {"an empty block at the start of the other one", 8, 5, 8, 0, 0},
-  {"an empty block in the middle of the other one", 8, 5, 10, 0, 0},
-  {"an empty block at the end of the other one", 8, 5, 13, 0, 0},
-  {"two empty blocks in one place", 8, 0, 8, 0, 0},
-  {"a size that didn't fit, and a block behind the start", 8, SIZE_MAX, 10, 3, 1},
+  {"one block twice", 8, 5, 8, 5, true},
+  {"one byte twice", 8, 1, 8, 1, true},
+  {"two blocks with the same start", 8, 5, 8, 3, true},
+  {"two blocks with the same end", 8, 5, 10, 3, true},
+  {"the last byte of the first one", 8, 5, 12, 3, true},
+  {"a block inside the other one", 8, 7, 10, 2, true},
+  {"a block right behind the other one", 8, 5, 13, 3, false},
+  {"a block far behind the other one", 0, 5, 20, 3, false},
+  {"an empty block at the start of the other one", 8, 5, 8, 0, false},
+  {"an empty block in the middle of the other one", 8, 5, 10, 0, false},
+  {"an empty block at the end of the other one", 8, 5, 13, 0, false},
+  {"two empty blocks in one place", 8, 0, 8, 0, false},
+  {"a size that didn't fit, and a block behind the start", 8, SIZE_MAX, 10, 3, true},
 };
 
 /**
@@ -125,8 +126,8 @@ static int check_pairs(void) {
     const struct block_pair *pair = &pairs[i];
     const unsigned char *first = &room[pair->first_start];
     const unsigned char *second = &room[pair->second_start];
-    int answer = allocator_blocks_overlap(first, pair->first_size, second, pair->second_size);
-    int other_answer = allocator_blocks_overlap(second, pair->second_size, first, pair->first_size);
+    bool answer = allocator_are_overlapping(first, pair->first_size, second, pair->second_size);
+    bool other_answer = allocator_are_overlapping(second, pair->second_size, first, pair->first_size);
     failure_count += unit_test_report(SUBJECT, answer == pair->expected && other_answer == pair->expected, pair->name);
   }
   return failure_count;
@@ -139,14 +140,14 @@ static int check_pairs(void) {
  *   The number of tests that failed.
  */
 static int check_null(void) {
-  int empty_answer = allocator_blocks_overlap(NULL, 0, room, ROOM_SIZE);
-  int first_answer = allocator_blocks_overlap(NULL, SIZE_MAX, room, ROOM_SIZE);
-  int second_answer = allocator_blocks_overlap(room, ROOM_SIZE, NULL, SIZE_MAX);
-  int both_answer = allocator_blocks_overlap(NULL, 5, NULL, 5);
-  int failure_count = unit_test_report(SUBJECT, empty_answer == 0, "NULL with a size of 0");
-  failure_count += unit_test_report(SUBJECT, first_answer == 0, "NULL as the first block");
-  failure_count += unit_test_report(SUBJECT, second_answer == 0, "NULL as the second block");
-  failure_count += unit_test_report(SUBJECT, both_answer == 0, "NULL twice");
+  bool empty_answer = allocator_are_overlapping(NULL, 0, room, ROOM_SIZE);
+  bool first_answer = allocator_are_overlapping(NULL, SIZE_MAX, room, ROOM_SIZE);
+  bool second_answer = allocator_are_overlapping(room, ROOM_SIZE, NULL, SIZE_MAX);
+  bool both_answer = allocator_are_overlapping(NULL, 5, NULL, 5);
+  int failure_count = unit_test_report(SUBJECT, !empty_answer, "NULL with a size of 0");
+  failure_count += unit_test_report(SUBJECT, !first_answer, "NULL as the first block");
+  failure_count += unit_test_report(SUBJECT, !second_answer, "NULL as the second block");
+  failure_count += unit_test_report(SUBJECT, !both_answer, "NULL twice");
   return failure_count;
 }
 
@@ -156,18 +157,18 @@ static int check_null(void) {
  * @param const struct block_pair *pair
  *   The two blocks.
  *
- * @return int
- *   1 when there is one; otherwise 0.
+ * @return bool
+ *   True when there is one.
  */
-static int search_shared_byte(const struct block_pair *pair) {
+static bool search_shared_byte(const struct block_pair *pair) {
   for (size_t i = 0; i < pair->first_size; i++) {
     for (size_t k = 0; k < pair->second_size; k++) {
       if (pair->first_start + i == pair->second_start + k) {
-        return 1;
+        return true;
       }
     }
   }
-  return 0;
+  return false;
 }
 
 /**
@@ -176,17 +177,17 @@ static int search_shared_byte(const struct block_pair *pair) {
  * @param struct block_pair *pair
  *   The first block. The second one changes.
  *
- * @return int
+ * @return size_t
  *   How many answers differ from the search.
  */
-static int count_wrong_answers(struct block_pair *pair) {
+static size_t count_wrong_answers(struct block_pair *pair) {
   const unsigned char *first = &room[pair->first_start];
-  int wrong_count = 0;
+  size_t wrong_count = 0;
   for (pair->second_start = 0; pair->second_start < ROOM_SIZE - MOST_BYTES; pair->second_start++) {
     const unsigned char *second = &room[pair->second_start];
     for (pair->second_size = 0; pair->second_size <= MOST_BYTES; pair->second_size++) {
-      int answer = allocator_blocks_overlap(first, pair->first_size, second, pair->second_size);
-      int expected = search_shared_byte(pair);
+      bool answer = allocator_are_overlapping(first, pair->first_size, second, pair->second_size);
+      bool expected = search_shared_byte(pair);
       wrong_count += (answer == expected) ? 0 : 1;
     }
   }
@@ -200,7 +201,7 @@ static int count_wrong_answers(struct block_pair *pair) {
  *   The number of tests that failed.
  */
 static int check_all_pairs(void) {
-  int wrong_count = 0;
+  size_t wrong_count = 0;
   for (size_t start = 0; start < ROOM_SIZE - MOST_BYTES; start++) {
     for (size_t size = 0; size <= MOST_BYTES; size++) {
       struct block_pair pair = {.name = "", .first_start = start, .first_size = size};
