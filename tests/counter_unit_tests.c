@@ -154,13 +154,15 @@ static int test_start(void) {
  */
 static int test_own_functions(void) {
   struct allocator_counter counter;
+  const struct allocator *plain = plain_allocator();
+  enum allocator_status first_status = allocator_counter_start(&counter, plain);
   struct allocator own_functions = allocator_counter_functions(&counter);
-  struct allocator other_functions = *plain_allocator();
+  struct allocator other_functions = *plain;
   other_functions.context = &counter;
   enum allocator_status own_status = allocator_counter_start(&counter, &own_functions);
   enum allocator_status measuring_status = allocator_counter_start_measuring(&counter, &own_functions);
   enum allocator_status other_status = allocator_counter_start(&counter, &other_functions);
-  int failure_count = unit_test_report("allocator_counter_start()", own_status == ALLOCATOR_BAD_ARGUMENT, "the counter itself is refused as its source");
+  int failure_count = unit_test_report("allocator_counter_start()", first_status == ALLOCATOR_OK && own_status == ALLOCATOR_BAD_ARGUMENT, "the counter itself is refused as its source");
   failure_count += unit_test_report("allocator_counter_start_measuring()", measuring_status == ALLOCATOR_BAD_ARGUMENT, "the counter itself is refused as its source");
   failure_count += unit_test_report("allocator_counter_start()", other_status == ALLOCATOR_OK, "other functions with the counter as their context are taken");
   return failure_count;

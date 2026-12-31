@@ -1037,7 +1037,7 @@ static int test_seed(void) {
 }
 
 /**
- * Start stress allocators that are refused, and one after them.
+ * Start a stress allocator, and then again with sources that are refused, and with a right one.
  *
  * @return int
  *   The number of tests that failed.
@@ -1047,6 +1047,7 @@ static int test_start(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator without_release = *plain;
   without_release.release = NULL;
+  enum allocator_status first_status = allocator_stress_start(&stress, plain);
   struct allocator own_functions = allocator_stress_functions(&stress);
   enum allocator_status no_stress_status = allocator_stress_start(NULL, plain);
   enum allocator_status source_status = allocator_stress_start(&stress, &without_release);
@@ -1054,7 +1055,7 @@ static int test_start(void) {
   enum allocator_status right_status = allocator_stress_start(&stress, plain);
   int failure_count = unit_test_report("allocator_stress_start()", no_stress_status == ALLOCATOR_BAD_ARGUMENT, "no stress allocator is refused");
   failure_count += unit_test_report("allocator_stress_start()", source_status == ALLOCATOR_BAD_ARGUMENT, "a source that can't free is refused");
-  failure_count += unit_test_report("allocator_stress_start()", own_status == ALLOCATOR_BAD_ARGUMENT, "the stress allocator itself is refused as its source");
+  failure_count += unit_test_report("allocator_stress_start()", first_status == ALLOCATOR_OK && own_status == ALLOCATOR_BAD_ARGUMENT, "the stress allocator itself is refused as its source");
   failure_count += unit_test_report("allocator_stress_start()", right_status == ALLOCATOR_OK, "it starts after three refusals");
   return failure_count;
 }

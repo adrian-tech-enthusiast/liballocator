@@ -24,6 +24,7 @@
 #include <num.h>
 #include "../include/allocator_counter.h"
 #include "../include/allocator_counter_failures.h"
+#include "allocator_counter_started.h"
 #include "allocator_counter_text.h"
 
 /**
@@ -43,18 +44,18 @@ static size_t count_most_rounds(const struct allocator_counter_job *job) {
   return num_smaller_size(job->request_count, SIZE_MAX - 1) + 1;
 }
 
-/** {@inheritdoc} */
-struct allocator_counter_result allocator_counter_fail_both_ways(struct allocator_counter *counter, const struct allocator_counter_job *job) {
-  if (counter == NULL) {
-    return (struct allocator_counter_result){.is_right = false, .text = "there is no counter"};
-  }
-  if (job == NULL) {
-    return (struct allocator_counter_result){.is_right = false, .text = "there is no job"};
-  }
-  if (job->run == NULL) {
-    return (struct allocator_counter_result){.is_right = false, .text = "the job has no function"};
-  }
-
+/**
+ * Run a job in both ways, and put what they have shown into words.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, which was started.
+ * @param const struct allocator_counter_job *job
+ *   The job, which has a function.
+ *
+ * @return struct allocator_counter_result
+ *   Whether it was right, and the text.
+ */
+static struct allocator_counter_result run_both_ways(struct allocator_counter *counter, const struct allocator_counter_job *job) {
   size_t most_rounds = count_most_rounds(job);
   struct counter_ways ways = {.request_count = job->request_count};
   ways.alone = allocator_counter_fail_each(counter, most_rounds, job->run, job->context);
@@ -63,4 +64,21 @@ struct allocator_counter_result allocator_counter_fail_both_ways(struct allocato
     ways.request_count = ways.alone.failed_count;
   }
   return allocator_internal_counter_describe_ways(&ways);
+}
+
+/** {@inheritdoc} */
+struct allocator_counter_result allocator_counter_fail_both_ways(struct allocator_counter *counter, const struct allocator_counter_job *job) {
+  if (counter == NULL) {
+    return (struct allocator_counter_result){.is_right = false, .text = "there is no counter"};
+  }
+  if (!allocator_internal_is_started_counter(counter)) {
+    return (struct allocator_counter_result){.is_right = false, .text = "the counter wasn't started"};
+  }
+  if (job == NULL) {
+    return (struct allocator_counter_result){.is_right = false, .text = "there is no job"};
+  }
+  if (job->run == NULL) {
+    return (struct allocator_counter_result){.is_right = false, .text = "the job has no function"};
+  }
+  return run_both_ways(counter, job);
 }

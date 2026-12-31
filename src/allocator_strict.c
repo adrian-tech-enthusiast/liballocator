@@ -252,6 +252,33 @@ static void* resize_strictly(void *block, size_t size, void *context) {
 }
 
 /**
+ * Tell whether there is a strict allocator that was started.
+ *
+ * @param const struct allocator_strict *strict
+ *   The strict allocator, or NULL.
+ *
+ * @return bool
+ *   True when it has a source, which its start gives it.
+ */
+static bool is_started_strict(const struct allocator_strict *strict) {
+  return strict != NULL && allocator_internal_is_complete(&strict->source);
+}
+
+/**
+ * Put the functions of a strict allocator together. It doesn't have to be started.
+ *
+ * @param struct allocator_strict *strict
+ *   The strict allocator.
+ *
+ * @return struct allocator
+ *   The allocator.
+ */
+static struct allocator make_strict_functions(struct allocator_strict *strict) {
+  struct allocator functions = {.allocate = allocate_strictly, .resize = resize_strictly, .release = free_strictly, .context = strict};
+  return functions;
+}
+
+/**
  * Choose where the blocks of a strict allocator come from.
  *
  * @param struct allocator_strict *strict
@@ -267,7 +294,7 @@ static const struct allocator* choose_strict_source(struct allocator_strict *str
   if (strict == NULL) {
     return NULL;
   }
-  struct allocator own_functions = allocator_strict_functions(strict);
+  struct allocator own_functions = make_strict_functions(strict);
   return allocator_internal_source_or_default(source, &own_functions);
 }
 
@@ -298,7 +325,7 @@ enum allocator_status allocator_strict_install(struct allocator_strict *strict, 
   }
 
   // The choice comes first: a strict allocator that is in use already keeps its table then.
-  struct allocator functions = allocator_strict_functions(strict);
+  struct allocator functions = make_strict_functions(strict);
   enum allocator_status status = allocator_set(&functions);
   if (status != ALLOCATOR_OK) {
     return status;
@@ -308,7 +335,7 @@ enum allocator_status allocator_strict_install(struct allocator_strict *strict, 
 
 /** {@inheritdoc} */
 void allocator_strict_set_report(struct allocator_strict *strict, allocator_report_function report, void *context) {
-  if (strict == NULL) {
+  if (!is_started_strict(strict)) {
     return;
   }
   strict->report = report;
@@ -317,16 +344,15 @@ void allocator_strict_set_report(struct allocator_strict *strict, allocator_repo
 
 /** {@inheritdoc} */
 struct allocator allocator_strict_functions(struct allocator_strict *strict) {
-  if (strict == NULL) {
+  if (!is_started_strict(strict)) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {.allocate = allocate_strictly, .resize = resize_strictly, .release = free_strictly, .context = strict};
-  return functions;
+  return make_strict_functions(strict);
 }
 
 /** {@inheritdoc} */
 size_t allocator_strict_check(struct allocator_strict *strict) {
-  if (strict == NULL) {
+  if (!is_started_strict(strict)) {
     return SIZE_MAX;
   }
   for (size_t i = 0; i < strict->table.capacity; i++) {
@@ -356,7 +382,7 @@ static void tell_left_blocks(struct allocator_strict *strict) {
 
 /** {@inheritdoc} */
 size_t allocator_strict_finish(struct allocator_strict *strict) {
-  if (strict == NULL) {
+  if (!is_started_strict(strict)) {
     return SIZE_MAX;
   }
 

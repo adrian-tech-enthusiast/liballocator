@@ -449,7 +449,7 @@ static void free_lists(struct allocator_stress_lists *lists, const struct alloca
 
 /** {@inheritdoc} */
 struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, size_t most_rounds, allocator_job_function job, void *context) {
-  if (stress == NULL || job == NULL || most_rounds == 0) {
+  if (!allocator_internal_is_started_stress(stress) || job == NULL || most_rounds == 0) {
     return allocator_internal_stress_not_run_report();
   }
   struct stress_run run = {.stress = stress, .job = job, .context = context, .most_rounds = most_rounds};
@@ -495,7 +495,7 @@ static bool round_is_valid(const struct allocator_round *round) {
 
 /** {@inheritdoc} */
 struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, const struct allocator_round *round, allocator_job_function job, void *context) {
-  if (stress == NULL || job == NULL || round == NULL) {
+  if (!allocator_internal_is_started_stress(stress) || job == NULL || round == NULL) {
     return allocator_internal_stress_not_run_report();
   }
   if (!round_is_valid(round)) {

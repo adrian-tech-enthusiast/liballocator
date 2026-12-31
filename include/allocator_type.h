@@ -28,6 +28,8 @@
  * - NULL in place of the allocator changes nothing. A status is ALLOCATOR_BAD_ARGUMENT, and a
  *   number is SIZE_MAX. The functions for allocator_set() are all NULL, so allocator_set() refuses
  *   them, and so does each start function that gets them as its source.
+ * - An allocator that nobody has started gets the same answers when all of its bytes are 0, as in a
+ *   static one or behind "= {0}". With any other bytes, nobody can tell: start it where it stands.
  */
 
 #ifndef ALLOCATOR_TYPE_H

@@ -24,6 +24,7 @@
 #include <stdint.h>
 #include "../include/allocator_counter_failures.h"
 #include "../include/allocator_size.h"
+#include "allocator_counter_started.h"
 
 /**
  * Give the number of a call that comes later.
@@ -47,7 +48,7 @@ static size_t counter_later_call(const struct allocator_counter *counter, size_t
 
 /** {@inheritdoc} */
 void allocator_counter_fail_once(struct allocator_counter *counter, size_t call_number) {
-  if (counter == NULL) {
+  if (!allocator_internal_is_started_counter(counter)) {
     return;
   }
   size_t call = counter_later_call(counter, call_number);
@@ -57,7 +58,7 @@ void allocator_counter_fail_once(struct allocator_counter *counter, size_t call_
 
 /** {@inheritdoc} */
 void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_number) {
-  if (counter == NULL) {
+  if (!allocator_internal_is_started_counter(counter)) {
     return;
   }
   size_t first_call = counter_later_call(counter, call_number);
@@ -67,7 +68,7 @@ void allocator_counter_fail_from(struct allocator_counter *counter, size_t call_
 
 /** {@inheritdoc} */
 void allocator_counter_fail_none(struct allocator_counter *counter) {
-  if (counter == NULL) {
+  if (!allocator_internal_is_started_counter(counter)) {
     return;
   }
   atomic_store(&counter->last_failure, 0);
@@ -235,7 +236,7 @@ static void report_add_round(struct allocator_counter_report *report, size_t num
  */
 static struct allocator_counter_report run_play(struct counter_run *run, size_t most_rounds) {
   struct allocator_counter_report report = {.failed_count = 0, .wrong_count = 0, .first_wrong = 0};
-  if (run->counter == NULL || run->job == NULL) {
+  if (!allocator_internal_is_started_counter(run->counter) || run->job == NULL) {
     report.wrong_count = 1;
     return report;
   }
