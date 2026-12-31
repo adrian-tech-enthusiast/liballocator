@@ -180,7 +180,7 @@ struct refused_array {
   const char *name;
 
   /**
-   * True when there is an array; 0 for NULL.
+   * True when there is an array; false for NULL.
    *
    * @var bool has_block.
    */

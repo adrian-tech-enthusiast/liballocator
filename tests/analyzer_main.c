@@ -109,6 +109,29 @@ static int test_zeroed(void) {
 }
 
 /**
+ * Take an array of one type, and one with every value 0.
+ *
+ * @return int
+ *   EXIT_SUCCESS when there are both; otherwise EXIT_FAILURE.
+ */
+static int test_types(void) {
+  double *numbers = allocator_allocate_double(2);
+  if (numbers == NULL) {
+    return EXIT_FAILURE;
+  }
+  numbers[0] = 0.5;
+  double *sums = allocator_allocate_zeroed_double(2);
+  if (sums == NULL) {
+    allocator_free(numbers);
+    return EXIT_FAILURE;
+  }
+  printf("%.1f %.1f %.1f\n", numbers[0], sums[0], sums[1]);
+  allocator_free(numbers);
+  allocator_free(sums);
+  return EXIT_SUCCESS;
+}
+
+/**
  * Run the functions that gcc's analyzer reads, once each: what they show it has
  * to be right too.
  *
@@ -118,9 +141,10 @@ static int test_zeroed(void) {
 int main(void) {
   int resize_status = test_resize();
   int zeroed_status = test_zeroed();
+  int types_status = test_types();
   int list_status = test_list();
   int huge_status = test_huge_list();
-  bool is_right = resize_status == EXIT_SUCCESS && zeroed_status == EXIT_SUCCESS;
+  bool is_right = resize_status == EXIT_SUCCESS && zeroed_status == EXIT_SUCCESS && types_status == EXIT_SUCCESS;
   is_right = is_right && list_status == EXIT_SUCCESS && huge_status == EXIT_SUCCESS;
   return is_right ? EXIT_SUCCESS : EXIT_FAILURE;
 }

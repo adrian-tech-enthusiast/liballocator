@@ -91,7 +91,7 @@ struct call_case {
   char function;
 
   /**
-   * True when it hands in a block; 0 for NULL, or when the function takes none.
+   * True when it hands in a block; false for NULL, or when the function takes none.
    *
    * @var bool has_block.
    */

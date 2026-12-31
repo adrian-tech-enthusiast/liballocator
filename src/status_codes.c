@@ -18,26 +18,22 @@
  * @brief One sentence for each answer of the library.
  */
 
-#include <stddef.h>
 #include "../include/allocator_status_codes.h"
-
-/**
- * The sentences, each at the number of its status.
- */
-static const char *const status_texts[] = {
-  [ALLOCATOR_OK] = "It worked.",
-  [ALLOCATOR_BAD_ARGUMENT] = "The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.",
-  [ALLOCATOR_NO_MEMORY] = "There is not enough memory.",
-  [ALLOCATOR_TOO_LARGE] = "The size doesn't fit into a size_t.",
-  [ALLOCATOR_TOO_LATE] = "The allocator was chosen before, or has given a block already.",
-};
 
 /** {@inheritdoc} */
 const char* allocator_status_text(enum allocator_status status) {
-  size_t text_count = sizeof(status_texts) / sizeof(status_texts[0]);
-  size_t index = (size_t)status;
-  if (index >= text_count) {
-    return "This number is no status of liballocator.";
+  switch (status) {
+    case ALLOCATOR_OK:
+      return "It worked.";
+    case ALLOCATOR_BAD_ARGUMENT:
+      return "The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.";
+    case ALLOCATOR_NO_MEMORY:
+      return "There is not enough memory.";
+    case ALLOCATOR_TOO_LARGE:
+      return "The size doesn't fit into a size_t.";
+    case ALLOCATOR_TOO_LATE:
+      return "The allocator was chosen before, or has given a block already.";
+    default:
+      return "This number is no status of liballocator.";
   }
-  return status_texts[index];
 }
