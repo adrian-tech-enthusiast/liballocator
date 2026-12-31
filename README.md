@@ -82,7 +82,7 @@ version 3.3.1:
    ```bash
    VERSION=v3.3.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
-   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_limits allocator_strict allocator_stress allocator_arena allocator_pool allocator_analyzer; do
+   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_limits allocator_strict allocator_stress allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -109,7 +109,7 @@ the library yourself, clone the repository, run `.github/build.sh`, and then
 
 int main(void) {
   // Room for 3 numbers.
-  int *squares = allocator_allocate(3, sizeof(int));
+  int *squares = allocator_allocate_int(3);
   if (squares == NULL) {
     fprintf(stderr, "Error: there is no memory left.\n");
     return EXIT_FAILURE;
@@ -138,8 +138,14 @@ It prints:
 The last square is 25.
 ```
 
-A new block holds bytes that nobody set, as with `malloc()`. Give each value its start in a loop, or
-take `allocator_allocate_zeroed()` when 0 is the value that you want.
+- **An array of one type takes no `sizeof`:** `allocator_allocate_double()`, `_size_t()`, `_int()`
+  and `_char()` know the size of a value. `allocator_allocate_float()` stands in
+  `allocator_float.h`. With `double *x = allocator_allocate(n, sizeof(float))`, the block would be
+  too short, and no compiler says so.
+- **Everything else,** such as structs, takes `allocator_allocate()` with the size of one item.
+- **A new block holds bytes that nobody set,** as with `malloc()`. Give each value its start in a
+  loop, or take the same function with `_zeroed` in its name, such as
+  `allocator_allocate_zeroed_double()`, when 0 is the value that you want.
 
 ### A size with several parts
 
@@ -354,7 +360,7 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  double *prices = allocator_allocate(4, sizeof(double));
+  double *prices = allocator_allocate_double(4);
   if (prices == NULL) {
     fprintf(stderr, "Error: there is no memory left.\n");
     return EXIT_FAILURE;
@@ -395,11 +401,11 @@ test makes each request fail in turn, and sees whether the program notices it an
 
 // The function to test: it needs two blocks, and gives false when there is no memory.
 static bool use_two_blocks(void) {
-  int *first = allocator_allocate(10, sizeof(int));
+  int *first = allocator_allocate_int(10);
   if (first == NULL) {
     return false;
   }
-  int *second = allocator_allocate(10, sizeof(int));
+  int *second = allocator_allocate_int(10);
   if (second == NULL) {
     allocator_free(first);
     return false;
@@ -483,7 +489,7 @@ that number as the limit, the same job works, and a larger one is refused cleanl
 
 // The job: a text grows, and a copy of its first half is made beside it. False without memory.
 static bool copy_half(size_t length) {
-  char *text = allocator_allocate(length / 2, 1);
+  char *text = allocator_allocate_char(length / 2);
   if (text == NULL) {
     return false;
   }
@@ -492,7 +498,7 @@ static bool copy_half(size_t length) {
     allocator_free(text);
     return false;
   }
-  char *copy = allocator_allocate(length / 2, 1);
+  char *copy = allocator_allocate_char(length / 2);
   if (copy == NULL) {
     allocator_free(longer_text);
     return false;
@@ -596,7 +602,7 @@ static void show_mistake(const struct allocator_finding *finding, void *context)
 
 // The function to test. The first loop goes one step too far, and the names are never freed.
 static void use_two_blocks(void) {
-  int *numbers = allocator_allocate(4, sizeof(int));
+  int *numbers = allocator_allocate_int(4);
   char **names = allocator_allocate(2, sizeof(char *));
   if (numbers != NULL) {
     for (int i = 0; i <= 4; i++) {
@@ -674,13 +680,13 @@ mistake:
 // The job says whether it did its work, or noticed that there was no memory.
 static enum allocator_job_result join_texts(void *context) {
   (void)context;
-  char *text = allocator_allocate(10, 1);
+  char *text = allocator_allocate_char(10);
   if (text == NULL) {
     return ALLOCATOR_JOB_FAILED;
   }
-  char *copy = allocator_allocate(100, 1);
+  char *copy = allocator_allocate_char(100);
   if (copy == NULL) {
-    char *message = allocator_allocate(20, 1);
+    char *message = allocator_allocate_char(20);
     if (message == NULL) {
       return ALLOCATOR_JOB_FAILED; // The mistake: nobody frees the text.
     }
@@ -786,7 +792,7 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  int *numbers = allocator_allocate(10, sizeof(int));
+  int *numbers = allocator_allocate_int(10);
   if (numbers == NULL) {
     fprintf(stderr, "Error: the array is full.\n");
     return EXIT_FAILURE;
@@ -868,8 +874,8 @@ int main(void) {
     return EXIT_FAILURE;
   }
 
-  int *numbers = allocator_allocate(8, sizeof(int));
-  char *line = allocator_allocate(200, 1);
+  int *numbers = allocator_allocate_int(8);
+  char *line = allocator_allocate_char(200);
   if (numbers == NULL || line == NULL) {
     fprintf(stderr, "Error: a pool is empty.\n");
     allocator_free(numbers);
@@ -921,13 +927,11 @@ bytes of the arena are in many places.
 ### gcc's static analyzer
 
 `gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
-other functions. `allocator_analyzer.h` shows it what the functions for blocks do. For that check,
-and only there, let it take the place of `allocator.h`, with a file in a folder of its own:
+other functions. With `ALLOCATOR_FOR_ANALYZER`, `allocator.h` shows it what the functions for blocks
+do. That is for this check only, because such a program goes around the library:
 
 ```bash
-mkdir analyzer
-echo '#include <allocator_analyzer.h>' > analyzer/allocator.h
-gcc -fanalyzer -Wsystem-headers -Ianalyzer -c my_program.c
+gcc -fanalyzer -Wsystem-headers -DALLOCATOR_FOR_ANALYZER -c my_program.c
 ```
 
 Without `-Wsystem-headers`, gcc is silent about a leak on a path that ends in `return NULL;`: `NULL`
@@ -935,8 +939,8 @@ is a macro of a system header. With the library in `/usr/local`, a folder of the
 would miss a block that is freed twice too.
 
 The shared checks of [c-library-ci](https://github.com/adrian-tech-enthusiast/c-library-ci), from
-version 1.8.0 on, put this header in place for a library that names liballocator in
-`.github/deps.txt`. They don't set `-Wsystem-headers`.
+version 1.8.0 on, do the same for a library that names liballocator in `.github/deps.txt`: they put
+`allocator_analyzer.h` in the place of `allocator.h`. They don't set `-Wsystem-headers`.
 
 ### Compiling
 
@@ -967,6 +971,8 @@ Each function is described in its header:
 | [`allocator_counter_failures.h`](include/allocator_counter_failures.h) | chosen calls that fail, for special cases |
 | [`allocator_counter_limits.h`](include/allocator_counter_limits.h) | the bytes in use, their peak, and two limits |
 | [`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h) | the strict and the stress allocator |
+| [`allocator_float.h`](include/allocator_float.h) | arrays of `float` |
+| [`allocator_analyzer.h`](include/allocator_analyzer.h) | takes the place of `allocator.h` for gcc's analyzer. The functions that it reads then stand in `allocator_analyzer_functions.h` |
 | [`allocator_job.h`](include/allocator_job.h) | the type of a job, for the counter and the stress allocator |
 
 | Function | What it does |
@@ -975,6 +981,8 @@ Each function is described in its header:
 | `allocator_status_text()` | gives the sentence for a status, for a message of the program |
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_allocate_zeroed()` | does the same, with every byte 0 |
+| `allocator_allocate_double()`, `_size_t()`, `_int()`, `_char()` | give an array of one type. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double()` |
+| `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_make_room()` | makes room for one more item in an array that grows |
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
