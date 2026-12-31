@@ -27,6 +27,7 @@
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "../include/allocator_job.h"
+#include "../include/allocator_strict.h"
 #include "arrays_unit_tests.h"
 #include "chosen_allocator.h"
 
@@ -325,6 +326,35 @@ static int test_empty_lists(void) {
   return failure_count;
 }
 
+/**
+ * Free arrays that the program made by hand, with a list that names each field twice. Only the
+ * strict allocator says that a block is freed a second time.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_fields_listed_twice(void) {
+  struct allocator_strict strict;
+  const struct allocator *plain = plain_allocator();
+  bool is_started = (allocator_strict_start(&strict, 1000, plain) == ALLOCATOR_OK);
+  struct allocator functions = allocator_strict_functions(&strict);
+  choose_allocator(&functions);
+  struct test_network network = {.weights = allocator_allocate_double(WEIGHT_COUNT), .order = allocator_allocate_size_t(ORDER_COUNT)};
+  bool is_filled = network.weights != NULL && network.order != NULL;
+  const struct allocator_array arrays[] = {
+    {.doubles = &network.weights, .count = WEIGHT_COUNT},
+    {.sizes = &network.order, .count = ORDER_COUNT},
+    {.doubles = &network.weights, .count = WEIGHT_COUNT},
+    {.sizes = &network.order, .count = ORDER_COUNT},
+  };
+  allocator_free_arrays(arrays, sizeof(arrays) / sizeof(arrays[0]));
+  size_t mistake_count = allocator_strict_finish(&strict);
+  choose_allocator(NULL);
+  bool is_empty = is_empty_network(&network);
+  int failure_count = unit_test_report("the strict allocator behind the arrays", is_started && is_filled, "it starts, and gives two blocks");
+  return failure_count + unit_test_report("allocator_free_arrays()", mistake_count == 0 && is_empty, "a field that stands in two entries is freed once");
+}
+
 /** {@inheritdoc} */
 int run_arrays_unit_tests(void) {
   struct allocator_counter counter;
@@ -339,5 +369,6 @@ int run_arrays_unit_tests(void) {
   size_t block_count = allocator_counter_blocks(&counter);
   failure_count += unit_test_report("the arrays of an object", block_count == 0, "nothing is left");
   choose_allocator(NULL);
+  failure_count += test_fields_listed_twice();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

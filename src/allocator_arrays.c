@@ -131,13 +131,17 @@ void allocator_free_arrays(const struct allocator_array *arrays, size_t count) {
   if (arrays == NULL) {
     return;
   }
+
+  // Each field is NULL right after its block is gone, so a second entry with the same field finds
+  // nothing to free.
   for (size_t i = 0; i < count; i++) {
     if (arrays[i].doubles != NULL) {
       allocator_free(*arrays[i].doubles);
+      *arrays[i].doubles = NULL;
     }
     if (arrays[i].sizes != NULL) {
       allocator_free(*arrays[i].sizes);
+      *arrays[i].sizes = NULL;
     }
   }
-  clear_fields(arrays, count);
 }

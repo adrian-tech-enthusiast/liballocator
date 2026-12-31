@@ -87,8 +87,8 @@ enum allocator_status allocator_create_arrays(const struct allocator_array *arra
  * Free all arrays of a list, and set the fields of the object to NULL.
  *
  * @param const struct allocator_array *arrays
- *   The list, the same as for allocator_create_arrays(). A field that is NULL already stays so.
- *   Without a list, nothing happens.
+ *   The list, the same as for allocator_create_arrays(). A field that is NULL already stays so, and
+ *   one that stands in two entries is freed once. Without a list, nothing happens.
  * @param size_t count
  *   The number of arrays.
  */
