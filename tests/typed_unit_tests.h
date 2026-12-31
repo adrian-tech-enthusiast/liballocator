@@ -15,7 +15,7 @@
 
 /**
  * @file typed_unit_tests.h
- * @brief The tests of the functions that allocate an array of one type.
+ * @brief The tests of the functions that allocate an array of one type, a table or a text.
  */
 
 #ifndef TYPED_UNIT_TESTS_H

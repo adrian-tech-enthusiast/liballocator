@@ -15,7 +15,7 @@
 
 /**
  * @file typed_unit_tests.c
- * @brief The tests of the functions that allocate an array of one type.
+ * @brief The tests of the functions that allocate an array of one type, a table or a text.
  */
 
 #include <stdbool.h>
@@ -335,6 +335,54 @@ static int test_size_t_table(void) {
   return failure_count + unit_test_report("allocator_allocate_zeroed_size_t_table()", no_columns == NULL, "no columns are refused");
 }
 
+/**
+ * Look at a new text: its size, its characters, which nobody has set, and the zero byte behind
+ * them. Then free it.
+ *
+ * @param const struct typed_setup *setup
+ *   Where it comes from. No other block is in use.
+ * @param char *text
+ *   The text.
+ * @param size_t length
+ *   The number of characters that it was asked for.
+ * @param const char *name
+ *   What is checked.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int check_text(const struct typed_setup *setup, char *text, size_t length, const char *name) {
+  bool is_whole = text != NULL && allocator_counter_bytes(&setup->counter) == length + 1;
+  int failure_count = unit_test_report(name, is_whole, "there is room for the characters and one byte, and for no more");
+  bool is_right = is_whole && text[length] == '\0' && has_only((const unsigned char *)text, length, OLD_BYTE);
+  failure_count += unit_test_report(name, is_right, "only the last byte is set, to 0");
+  allocator_free(text);
+  return failure_count;
+}
+
+/**
+ * Allocate texts.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_text(void) {
+  static struct typed_setup setup;
+  bool is_started = start_setup(&setup);
+  if (!is_started) {
+    return unit_test_report("texts", 0, "their memory is ready");
+  }
+  char *text = allocator_allocate_text(5);
+  int failure_count = check_text(&setup, text, 5, "allocator_allocate_text(5)");
+  is_started = start_setup(&setup); // The bytes are the old ones again.
+  char *empty_text = allocator_allocate_text(0);
+  failure_count += check_text(&setup, empty_text, 0, "allocator_allocate_text(0)");
+  const char *longest_text = allocator_allocate_text(SIZE_MAX);
+  const char *long_text = allocator_allocate_text(SIZE_MAX - 1);
+  bool is_refused = is_started && longest_text == NULL && long_text == NULL;
+  return failure_count + unit_test_report("allocator_allocate_text()", is_refused, "a length that leaves no room for the last byte is refused");
+}
+
 /** {@inheritdoc} */
 int run_typed_unit_tests(void) {
   int failure_count = test_double();
@@ -344,6 +392,7 @@ int run_typed_unit_tests(void) {
   failure_count += test_float();
   failure_count += test_double_table();
   failure_count += test_size_t_table();
+  failure_count += test_text();
   choose_allocator(NULL);
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
