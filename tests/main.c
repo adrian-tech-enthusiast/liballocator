@@ -62,7 +62,7 @@ static const struct unit_test_group groups[] = {
   {"allocator_make_room()", run_make_room_unit_tests},
   {"two blocks that overlap", run_overlap_unit_tests},
   {"lists of blocks that overlap", run_apart_unit_tests},
-  {"arrays of one type", run_typed_unit_tests},
+  {"arrays of one type, tables and texts", run_typed_unit_tests},
   {"calls with NULL", run_null_unit_tests},
 };
 

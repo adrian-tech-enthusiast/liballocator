@@ -26,9 +26,9 @@
  *
  * allocator_float.h, allocator_arena.h and allocator_pool.h are for a program that asks for them.
  *
- * - Nothing is added to a block, before it or after it, and only the functions with "zeroed" in
- *   their name set its bytes. So with malloc() behind the functions, AddressSanitizer and Valgrind
- *   see exactly the block that the program asked for.
+ * - Nothing is added to a block, before it or after it. Only the functions with "zeroed" in their
+ *   name set its bytes, and allocator_allocate_text() the last one. So with malloc() behind the
+ *   functions, AddressSanitizer and Valgrind see exactly the block that the program asked for.
  * - Several threads can call each function but allocator_set() at once, when the functions of the
  *   allocator allow it, as those of malloc() do.
  * - NULL is the only sign that there is no block: errno can hold anything then.
@@ -241,8 +241,8 @@ static inline int* allocator_allocate_zeroed_int(size_t count) {
 }
 
 /**
- * Allocate an array of bytes, whose values nobody has set yet. A text needs one more than it has
- * characters, for the zero byte at its end.
+ * Allocate an array of bytes, whose values nobody has set yet. For a text, take
+ * allocator_allocate_text(), which has room for the zero byte at its end.
  *
  * @param size_t count
  *   The number of bytes. 0 is refused.
@@ -265,6 +265,26 @@ static inline char* allocator_allocate_char(size_t count) {
  */
 static inline char* allocator_allocate_zeroed_char(size_t count) {
   return allocator_allocate_zeroed(count, sizeof(char));
+}
+
+/**
+ * Allocate a text: room for its characters, and for the zero byte behind them, which is set. Nobody
+ * has set the characters yet.
+ *
+ * @param size_t length
+ *   The number of characters, as strlen() gives it, without the zero byte. 0 gives an empty text.
+ *
+ * @return char*
+ *   The text, which allocator_free() frees. NULL when allocator_allocate() would give it for the
+ *   length and one byte more.
+ */
+static inline char* allocator_allocate_text(size_t length) {
+  size_t size = allocator_size_add(length, 1);
+  char *text = allocator_allocate(size, sizeof(char));
+  if (text != NULL) {
+    text[length] = '\0';
+  }
+  return text;
 }
 
 /**
