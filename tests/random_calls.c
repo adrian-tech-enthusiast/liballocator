@@ -97,14 +97,14 @@ static size_t change_random_slot(struct marked_block *slots, struct prng *prng, 
 }
 
 /** {@inheritdoc} */
-size_t run_random_calls(uint64_t seed, int step_count, size_t largest_size) {
+size_t run_random_calls(uint64_t seed, size_t step_count, size_t largest_size) {
   struct marked_block slots[SLOT_COUNT] = {{NULL, 0, 0}};
   struct prng *prng = prng_create(seed);
   if (prng == NULL) {
     return 1;
   }
   size_t wrong_count = 0;
-  for (int step = 0; step < step_count; step++) {
+  for (size_t step = 0; step < step_count; step++) {
     wrong_count += change_random_slot(slots, prng, largest_size);
   }
   for (size_t i = 0; i < SLOT_COUNT; i++) {

@@ -18,11 +18,13 @@
  * @brief An array that grows item by item: its steps, its values, and what is refused.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_counter_failures.h"
 #include "chosen_allocator.h"
 #include "make_room_unit_tests.h"
 
@@ -178,11 +180,11 @@ struct refused_array {
   const char *name;
 
   /**
-   * 1 when there is an array; 0 for NULL.
+   * True when there is an array; 0 for NULL.
    *
-   * @var int has_block.
+   * @var bool has_block.
    */
-  int has_block;
+  bool has_block;
 
   /**
    * The number of items.
@@ -210,13 +212,13 @@ struct refused_array {
  * The arrays that are refused.
  */
 static const struct refused_array refused_arrays[] = {
-  {"items of 0 bytes", 1, 1, 2, 0},
-  {"more items than room", 1, 3, 2, 4},
-  {"an array without its capacity", 1, 0, 0, 4},
-  {"a capacity without an array", 0, 0, 2, 4},
-  {"items without an array", 0, 1, 0, 4},
-  {"twice the capacity would go round to 16", 1, SIZE_MAX / 2 + 9, SIZE_MAX / 2 + 9, 1},
-  {"twice the capacity fits, and its bytes don't", 1, SIZE_MAX / 4, SIZE_MAX / 4, 4},
+  {"items of 0 bytes", true, 1, 2, 0},
+  {"more items than room", true, 3, 2, 4},
+  {"an array without its capacity", true, 0, 0, 4},
+  {"a capacity without an array", false, 0, 2, 4},
+  {"items without an array", false, 1, 0, 4},
+  {"twice the capacity would go round to 16", true, SIZE_MAX / 2 + 9, SIZE_MAX / 2 + 9, 1},
+  {"twice the capacity fits, and its bytes don't", true, SIZE_MAX / 4, SIZE_MAX / 4, 4},
 };
 
 /**
@@ -235,7 +237,7 @@ static int test_refusals(const struct allocator_counter *counter) {
   for (size_t i = 0; i < sizeof(refused_arrays) / sizeof(refused_arrays[0]); i++) {
     const struct refused_array *test = &refused_arrays[i];
     size_t capacity = test->capacity;
-    void *block = (test->has_block != 0) ? &number : NULL;
+    void *block = test->has_block ? &number : NULL;
     const void *answer = allocator_make_room(block, test->count, &capacity, test->size);
     failure_count += unit_test_report("allocator_make_room() refuses", answer == NULL && capacity == test->capacity, test->name);
   }
@@ -250,9 +252,9 @@ static int test_refusals(const struct allocator_counter *counter) {
 int run_make_room_unit_tests(void) {
   struct allocator_counter counter;
   struct allocator functions;
-  int start_status = start_plain_counter(&counter, &functions);
+  bool is_started = start_plain_counter(&counter, &functions);
   choose_allocator(&functions);
-  int failure_count = unit_test_report("the counter behind an array that grows", start_status == 0, "it starts");
+  int failure_count = unit_test_report("the counter behind an array that grows", is_started, "it starts");
   failure_count += test_growth(&counter);
   failure_count += test_no_memory(&counter);
   failure_count += test_refusals(&counter);

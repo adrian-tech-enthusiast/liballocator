@@ -19,6 +19,7 @@
  *   the program has changed what it may not change, and tells it.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -83,18 +84,18 @@ void allocator_internal_strict_fill_freed(void *block, size_t size) {
  * @param uint32_t pattern
  *   The pattern.
  *
- * @return int
- *   1 when each byte is as fill_bytes() left it; otherwise 0.
+ * @return bool
+ *   True when each byte is as fill_bytes() left it.
  */
-static int is_filled(const unsigned char *bytes, size_t size, uint32_t pattern) {
+static bool is_filled(const unsigned char *bytes, size_t size, uint32_t pattern) {
   unsigned char parts[sizeof(pattern)];
   memcpy(parts, &pattern, sizeof(parts));
   for (size_t i = 0; i < size; i++) {
     if (bytes[i] != parts[i % sizeof(parts)]) {
-      return 0;
+      return false;
     }
   }
-  return 1;
+  return true;
 }
 
 /** {@inheritdoc} */
@@ -170,7 +171,7 @@ void allocator_internal_strict_check_block(struct allocator_strict *strict, cons
   struct strict_area freed_bytes = {.start = 0, .size = record->size, .pattern = FREED_PATTERN, .mistake = ALLOCATOR_WRITTEN_AFTER_FREE};
   check_area(strict, record, &guard_before);
   check_area(strict, record, &guard_behind);
-  if (record->is_freed != 0) {
+  if (record->is_freed) {
     check_area(strict, record, &freed_bytes);
   }
 }

@@ -18,6 +18,7 @@
  * @brief Random calls in three pools behind each other, compared with a list of owners.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <prng.h>
@@ -79,11 +80,11 @@ struct three_pools {
   struct allocator functions;
 
   /**
-   * 1 for each block that somebody owns; otherwise 0.
+   * True for each block that somebody owns.
    *
-   * @var int is_owned[POOL_COUNT][BLOCK_COUNT].
+   * @var bool is_owned[POOL_COUNT][BLOCK_COUNT].
    */
-  int is_owned[POOL_COUNT][BLOCK_COUNT];
+  bool is_owned[POOL_COUNT][BLOCK_COUNT];
 
   /**
    * How many blocks of each pool are owned.
@@ -126,23 +127,22 @@ struct block_place {
  * @param struct three_pools *all
  *   The pools, with 0 in every byte.
  *
- * @return size_t
- *   The number of calls that failed.
+ * @return bool
+ *   True when all of them started.
  */
-static size_t start_pools(struct three_pools *all) {
-  size_t wrong_count = 0;
+static bool start_pools(struct three_pools *all) {
+  bool is_started = true;
 
   // From the largest blocks to the smallest: each pool has to know the next one.
   for (size_t left_count = POOL_COUNT; left_count > 0; left_count--) {
     size_t i = left_count - 1;
-    int status = allocator_pool_start(&all->pools[i], all->memory[i], BLOCK_COUNT * block_sizes[i], block_sizes[i]);
+    is_started = is_started && allocator_pool_start(&all->pools[i], block_sizes[i], all->memory[i], BLOCK_COUNT * block_sizes[i]) == ALLOCATOR_OK;
     if (left_count < POOL_COUNT) {
-      status += allocator_pool_set_larger(&all->pools[i], &all->functions);
+      is_started = is_started && allocator_pool_set_larger(&all->pools[i], &all->functions) == ALLOCATOR_OK;
     }
     all->functions = allocator_pool_functions(&all->pools[i]);
-    wrong_count += (size_t)status;
   }
-  return wrong_count;
+  return is_started;
 }
 
 /**
@@ -198,7 +198,7 @@ static struct block_place find_place(const struct three_pools *all, const unsign
  */
 static void add_owned_block(struct three_pools *all, struct block_place place) {
   size_t pool_index = place.pool_index;
-  all->is_owned[pool_index][place.block_index] = 1;
+  all->is_owned[pool_index][place.block_index] = true;
   all->owned_count[pool_index]++;
   if (all->owned_count[pool_index] > all->most_owned[pool_index]) {
     all->most_owned[pool_index] = all->owned_count[pool_index];
@@ -216,7 +216,7 @@ static void add_owned_block(struct three_pools *all, struct block_place place) {
 static void remove_owned_block(struct three_pools *all, const unsigned char *bytes) {
   struct block_place place = find_place(all, bytes);
   if (place.pool_index < POOL_COUNT) {
-    all->is_owned[place.pool_index][place.block_index] = 0;
+    all->is_owned[place.pool_index][place.block_index] = false;
     all->owned_count[place.pool_index]--;
   }
 }
@@ -237,15 +237,15 @@ static void remove_owned_block(struct three_pools *all, const unsigned char *byt
  */
 static size_t check_answer(struct three_pools *all, const unsigned char *bytes, size_t size) {
   size_t expected_pool = find_pool(size);
-  int has_block = expected_pool < POOL_COUNT && all->owned_count[expected_pool] < BLOCK_COUNT;
+  bool has_block = expected_pool < POOL_COUNT && all->owned_count[expected_pool] < BLOCK_COUNT;
   if (bytes == NULL) {
-    return (has_block != 0) ? 1 : 0;
+    return has_block ? 1 : 0;
   }
   struct block_place place = find_place(all, bytes);
-  if (has_block == 0 || place.pool_index != expected_pool) {
+  if (!has_block || place.pool_index != expected_pool) {
     return 1;
   }
-  if (all->is_owned[place.pool_index][place.block_index] != 0) {
+  if (all->is_owned[place.pool_index][place.block_index]) {
     return 1;
   }
   add_owned_block(all, place);
@@ -317,9 +317,9 @@ static size_t move_block(struct three_pools *all, struct marked_block *owner, un
  */
 static size_t resize_block(struct three_pools *all, struct marked_block *owner, size_t size) {
   struct block_place place = find_place(all, owner->bytes);
-  int is_large_enough = place.pool_index < POOL_COUNT && size <= block_sizes[place.pool_index];
+  bool is_large_enough = place.pool_index < POOL_COUNT && size <= block_sizes[place.pool_index];
   unsigned char *bytes = all->functions.resize(owner->bytes, size, all->functions.context);
-  if (is_large_enough == 0) {
+  if (!is_large_enough) {
     return move_block(all, owner, bytes, size);
   }
   if (bytes != owner->bytes) {
@@ -390,9 +390,9 @@ static size_t make_random_call(struct three_pools *all, struct marked_block *own
 static size_t check_end(struct three_pools *all, size_t pool_index) {
   size_t needed_blocks = allocator_pool_needed_blocks(&all->pools[pool_index]);
   size_t block_count = allocator_pool_capacity(&all->pools[pool_index]);
-  int is_right_count = needed_blocks == BLOCK_COUNT && block_count == BLOCK_COUNT;
-  int was_empty = (all->most_owned[pool_index] == BLOCK_COUNT);
-  size_t wrong_count = (is_right_count != 0 && was_empty != 0) ? 0 : 1;
+  bool is_right_count = needed_blocks == BLOCK_COUNT && block_count == BLOCK_COUNT;
+  bool was_empty = (all->most_owned[pool_index] == BLOCK_COUNT);
+  size_t wrong_count = (is_right_count && was_empty) ? 0 : 1;
 
   // One request more than there are blocks: the last one gets nothing.
   for (size_t i = 0; i <= BLOCK_COUNT; i++) {
@@ -403,15 +403,16 @@ static size_t check_end(struct three_pools *all, size_t pool_index) {
 }
 
 /** {@inheritdoc} */
-size_t run_pool_calls(uint64_t seed, int step_count) {
+size_t run_pool_calls(uint64_t seed, size_t step_count) {
   struct three_pools all = {.owned_count = {0}};
   struct marked_block owners[OWNER_COUNT] = {{NULL, 0, 0}};
   struct prng *prng = prng_create(seed);
   if (prng == NULL) {
     return 1;
   }
-  size_t wrong_count = start_pools(&all);
-  for (int step = 0; step < step_count; step++) {
+  bool is_started = start_pools(&all);
+  size_t wrong_count = is_started ? 0 : 1;
+  for (size_t step = 0; step < step_count; step++) {
     struct marked_block *owner = &owners[prng_next_below(prng, OWNER_COUNT)];
     wrong_count += make_random_call(&all, owner, prng);
   }

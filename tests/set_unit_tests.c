@@ -19,6 +19,7 @@
  */
 
 #include <errno.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,9 +36,9 @@ struct recorder {
   /**
    * How many calls there were.
    *
-   * @var int call_count.
+   * @var size_t call_count.
    */
-  int call_count;
+  size_t call_count;
 
   /**
    * The function of the last call: 'a' for allocate, 'r' for resize and 'f'
@@ -90,11 +91,11 @@ struct call_case {
   char function;
 
   /**
-   * 1 when it hands in a block; 0 for NULL, or when the function takes none.
+   * True when it hands in a block; 0 for NULL, or when the function takes none.
    *
-   * @var int has_block.
+   * @var bool has_block.
    */
-  int has_block;
+  bool has_block;
 
   /**
    * The number of items.
@@ -125,11 +126,11 @@ struct call_case {
   size_t asked_size;
 
   /**
-   * 1 when the allocator has a block for the call; 0 when it gives NULL.
+   * True when the allocator has a block for the call; false when it gives NULL.
    *
-   * @var int has_answer.
+   * @var bool has_answer.
    */
-  int has_answer;
+  bool has_answer;
 };
 
 /**
@@ -137,23 +138,23 @@ struct call_case {
  * program gets it when the library asks.
  */
 static const struct call_case call_cases[] = {
-  {"a block of 3 items of 4 bytes is one of 12 bytes", 'a', 0, 3, 4, 'a', 12, 1},
-  {"with every byte 0, it is one of 12 bytes too", 'z', 0, 3, 4, 'a', 12, 1},
-  {"5 items of 4 bytes for a block are 20 bytes", 'r', 1, 5, 4, 'r', 20, 1},
-  {"a new size for NULL is a new block", 'r', 0, 2, 4, 'a', 8, 1},
-  {"a block to free arrives", 'f', 1, 0, 0, 'f', 0, 0},
-  {"a block of one byte less than SIZE_MAX", 'a', 0, SIZE_MAX - 1, 1, 'a', SIZE_MAX - 1, 0},
-  {"the same block with every byte 0", 'z', 0, 1, SIZE_MAX - 1, 'a', SIZE_MAX - 1, 0},
-  {"one byte less than SIZE_MAX for a block", 'r', 1, 1, SIZE_MAX - 1, 'r', SIZE_MAX - 1, 0},
-  {"a product above SIZE_MAX", 'a', 0, SIZE_MAX / 2 + 1, 2, '-', 0, 1},
-  {"SIZE_MAX items of one byte", 'a', 0, SIZE_MAX, 1, '-', 0, 1},
-  {"a product above SIZE_MAX, with every byte 0", 'z', 0, SIZE_MAX / 2 + 1, 2, '-', 0, 1},
-  {"SIZE_MAX items of one byte, with every byte 0", 'z', 0, SIZE_MAX, 1, '-', 0, 1},
-  {"no items, with every byte 0", 'z', 0, 0, 2, '-', 0, 1},
-  {"a product above SIZE_MAX for a block", 'r', 1, SIZE_MAX / 2 + 1, 2, '-', 0, 1},
-  {"one item of SIZE_MAX bytes for a block", 'r', 1, 1, SIZE_MAX, '-', 0, 1},
-  {"no items for a block", 'r', 1, 0, 2, '-', 0, 1},
-  {"NULL to free", 'f', 0, 0, 0, '-', 0, 1},
+  {"a block of 3 items of 4 bytes is one of 12 bytes", 'a', false, 3, 4, 'a', 12, true},
+  {"with every byte 0, it is one of 12 bytes too", 'z', false, 3, 4, 'a', 12, true},
+  {"5 items of 4 bytes for a block are 20 bytes", 'r', true, 5, 4, 'r', 20, true},
+  {"a new size for NULL is a new block", 'r', false, 2, 4, 'a', 8, true},
+  {"a block to free arrives", 'f', true, 0, 0, 'f', 0, false},
+  {"a block of one byte less than SIZE_MAX", 'a', false, SIZE_MAX - 1, 1, 'a', SIZE_MAX - 1, false},
+  {"the same block with every byte 0", 'z', false, 1, SIZE_MAX - 1, 'a', SIZE_MAX - 1, false},
+  {"one byte less than SIZE_MAX for a block", 'r', true, 1, SIZE_MAX - 1, 'r', SIZE_MAX - 1, false},
+  {"a product above SIZE_MAX", 'a', false, SIZE_MAX / 2 + 1, 2, '-', 0, true},
+  {"SIZE_MAX items of one byte", 'a', false, SIZE_MAX, 1, '-', 0, true},
+  {"a product above SIZE_MAX, with every byte 0", 'z', false, SIZE_MAX / 2 + 1, 2, '-', 0, true},
+  {"SIZE_MAX items of one byte, with every byte 0", 'z', false, SIZE_MAX, 1, '-', 0, true},
+  {"no items, with every byte 0", 'z', false, 0, 2, '-', 0, true},
+  {"a product above SIZE_MAX for a block", 'r', true, SIZE_MAX / 2 + 1, 2, '-', 0, true},
+  {"one item of SIZE_MAX bytes for a block", 'r', true, 1, SIZE_MAX, '-', 0, true},
+  {"no items for a block", 'r', true, 0, 2, '-', 0, true},
+  {"NULL to free", 'f', false, 0, 0, '-', 0, true},
 };
 
 /**
@@ -268,15 +269,15 @@ static void* make_call(const struct call_case *test, void *block) {
  * @param const void *block
  *   The block that it handed in, or NULL.
  *
- * @return int
- *   1 when it did; otherwise 0.
+ * @return bool
+ *   True when it did.
  */
-static int is_right_request(const struct recorder *recorder, const struct call_case *test, const void *block) {
+static bool is_right_request(const struct recorder *recorder, const struct call_case *test, const void *block) {
   if (test->asked_function == '-') {
     return recorder->call_count == 0;
   }
   if (recorder->call_count != 1 || recorder->function != test->asked_function) {
-    return 0;
+    return false;
   }
   return recorder->block == block && recorder->size == test->asked_size;
 }
@@ -295,13 +296,13 @@ static int test_call(const struct call_case *test) {
   int item = 0;
   unsigned char room[32];
   struct recorder recorder;
-  void *block = (test->has_block != 0) ? &item : NULL;
-  void *answer = (test->has_answer != 0) ? room : NULL;
+  void *block = test->has_block ? &item : NULL;
+  void *answer = test->has_answer ? room : NULL;
   choose_recorder(&recorder, answer);
   const void *result = make_call(test, block);
   choose_allocator(NULL);
   const void *expected_result = (test->asked_function != '-') ? answer : NULL;
-  int is_right = is_right_request(&recorder, test, block);
+  bool is_right = is_right_request(&recorder, test, block);
   int failure_count = unit_test_report("what the allocator is asked for", is_right, test->name);
   failure_count += unit_test_report("the program gets the allocator's block, or NULL", result == expected_result, test->name);
   return failure_count;
@@ -312,16 +313,16 @@ static int test_call(const struct call_case *test) {
  *
  * @param const struct allocator *allocator
  *   The allocator, or NULL.
- * @param int expected_status
- *   0 when it has to be set, or 1 when it has to be refused.
+ * @param enum allocator_status expected_status
+ *   What the call has to give.
  * @param const char *name
  *   What is checked.
  *
  * @return int
  *   0 when it was so; otherwise 1.
  */
-static int check_set(const struct allocator *allocator, int expected_status, const char *name) {
-  int status = allocator_set(allocator);
+static int check_set(const struct allocator *allocator, enum allocator_status expected_status, const char *name) {
+  enum allocator_status status = allocator_set(allocator);
   return unit_test_report("allocator_set()", status == expected_status, name);
 }
 
@@ -339,10 +340,10 @@ static int test_refused_allocators(void) {
   without_resize.resize = NULL;
   struct allocator without_release = *own;
   without_release.release = NULL;
-  int failure_count = check_set(NULL, 1, "NULL is refused");
-  failure_count += check_set(&without_allocate, 1, "one that can't allocate is refused");
-  failure_count += check_set(&without_resize, 1, "one that can't resize is refused");
-  failure_count += check_set(&without_release, 1, "one that can't free is refused");
+  int failure_count = check_set(NULL, ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
+  failure_count += check_set(&without_allocate, ALLOCATOR_BAD_ARGUMENT, "one that can't allocate is refused");
+  failure_count += check_set(&without_resize, ALLOCATOR_BAD_ARGUMENT, "one that can't resize is refused");
+  failure_count += check_set(&without_release, ALLOCATOR_BAD_ARGUMENT, "one that can't free is refused");
   return failure_count;
 }
 
@@ -358,8 +359,8 @@ static int test_set(void) {
   // What was refused so far, and a request for nothing, close nothing.
   const void *nothing = allocator_allocate(0, 1);
   int failure_count = unit_test_report("allocator_allocate()", nothing == NULL, "no items are refused before an allocator is set");
-  failure_count += check_set(&own, 0, "a whole one is set after all that");
-  failure_count += check_set(&own, 1, "a second one is refused");
+  failure_count += check_set(&own, ALLOCATOR_OK, "a whole one is set after all that");
+  failure_count += check_set(&own, ALLOCATOR_TOO_LATE, "a second one is refused");
 
   // The library has a copy, so this changes nothing: every later test needs it.
   own.allocate = NULL;

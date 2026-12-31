@@ -19,6 +19,7 @@
  */
 
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,6 +27,7 @@
 #include <prng.h>
 #include <test.h>
 #include "../include/allocator_counter.h"
+#include "../include/allocator_counter_failures.h"
 #include "../src/block_table.h"
 #include "block_table_unit_tests.h"
 #include "chosen_allocator.h"
@@ -89,16 +91,16 @@ struct locked_table {
   /**
    * 1 as soon as the thread is about to take the lock.
    *
-   * @var atomic_int is_waiting.
+   * @var atomic_bool is_waiting.
    */
-  atomic_int is_waiting;
+  atomic_bool is_waiting;
 
   /**
    * 1 as soon as the thread has the lock.
    *
-   * @var atomic_int is_done.
+   * @var atomic_bool is_done.
    */
-  atomic_int is_done;
+  atomic_bool is_done;
 };
 
 /**
@@ -124,9 +126,9 @@ struct slow_source {
   /**
    * How many places the other thread reserves.
    *
-   * @var int place_count.
+   * @var size_t place_count.
    */
-  int place_count;
+  size_t place_count;
 };
 
 /**
@@ -135,10 +137,10 @@ struct slow_source {
  * @param struct counted_table *counted
  *   Gets the table and its counter.
  *
- * @return int
- *   0 when the counter started; otherwise 1.
+ * @return bool
+ *   True when the counter started.
  */
-static int start_counted_table(struct counted_table *counted) {
+static bool start_counted_table(struct counted_table *counted) {
   allocator_internal_block_table_start(&counted->table);
   memset(expected_sizes, 0, sizeof(expected_sizes));
   return start_plain_counter(&counted->counter, &counted->source);
@@ -178,8 +180,8 @@ static size_t compare_block(const struct allocator_block_table *table, size_t in
  *   0 when it is there; 1 when there was no place for it.
  */
 static size_t add_block(struct counted_table *counted, size_t index, size_t size) {
-  int status = allocator_internal_block_table_reserve(&counted->table, &counted->source);
-  if (status != 0) {
+  enum allocator_status status = allocator_internal_block_table_reserve(&counted->table, &counted->source);
+  if (status != ALLOCATOR_OK) {
     return 1;
   }
   struct allocator_block_record record = {.block = addresses + index * ADDRESS_DISTANCE, .size = size};
@@ -207,9 +209,9 @@ static size_t remove_block(struct counted_table *counted, size_t index) {
   }
   struct allocator_block_record record = allocator_internal_block_table_take(&counted->table, found);
   allocator_internal_block_table_give_back(&counted->table, &counted->source);
-  int is_right = record.block == block && record.size == expected_sizes[index];
+  bool is_right = record.block == block && record.size == expected_sizes[index];
   expected_sizes[index] = 0;
-  return (is_right != 0) ? 0 : 1;
+  return is_right ? 0 : 1;
 }
 
 /**
@@ -283,11 +285,11 @@ static size_t remove_every_block(struct counted_table *counted, size_t block_cou
  */
 static int test_random_blocks(size_t block_count, size_t step_count, const char *name) {
   struct counted_table counted;
-  int start_status = start_counted_table(&counted);
+  bool is_started = start_counted_table(&counted);
   size_t wrong_count = change_random_blocks(&counted, block_count, step_count);
   wrong_count += remove_every_block(&counted, block_count);
   size_t left_count = allocator_counter_blocks(&counted.counter);
-  int failure_count = unit_test_report("the table and a list have the same blocks", start_status == 0 && wrong_count == 0, name);
+  int failure_count = unit_test_report("the table and a list have the same blocks", is_started && wrong_count == 0, name);
   failure_count += unit_test_report("without a block, the table needs no memory", left_count == 0 && counted.table.capacity == 0, name);
   return failure_count;
 }
@@ -300,10 +302,10 @@ static int test_random_blocks(size_t block_count, size_t step_count, const char 
  */
 static int test_no_first_table(void) {
   struct counted_table counted;
-  int start_status = start_counted_table(&counted);
+  bool is_started = start_counted_table(&counted);
   allocator_counter_fail_once(&counted.counter, 1);
-  int status = allocator_internal_block_table_reserve(&counted.table, &counted.source);
-  return unit_test_report("no memory for the first table", start_status == 0 && status == 1, "it is refused");
+  enum allocator_status status = allocator_internal_block_table_reserve(&counted.table, &counted.source);
+  return unit_test_report("no memory for the first table", is_started && status == ALLOCATOR_NO_MEMORY, "it is refused");
 }
 
 /**
@@ -335,9 +337,9 @@ static size_t fill_table(struct counted_table *counted) {
  */
 static int test_full_table(void) {
   struct counted_table counted;
-  int start_status = start_counted_table(&counted);
+  bool is_started = start_counted_table(&counted);
   size_t block_count = fill_table(&counted);
-  int failure_count = unit_test_report("no memory for a larger table", start_status == 0 && block_count == counted.table.capacity / 2, "half of the places can be used");
+  int failure_count = unit_test_report("no memory for a larger table", is_started && block_count == counted.table.capacity / 2, "half of the places can be used");
   const struct allocator_block_record *found = allocator_internal_block_table_find(&counted.table, addresses);
   if (found == NULL) {
     return failure_count + unit_test_report("no memory for a larger table", 0, "the first record is there");
@@ -364,11 +366,11 @@ static int test_full_table(void) {
  */
 static void* allocate_slowly(size_t size, void *context) {
   struct slow_source *slow = context;
-  int place_count = slow->place_count;
+  size_t place_count = slow->place_count;
   slow->place_count = 0;
-  for (int i = 0; i < place_count; i++) {
-    int status = allocator_internal_block_table_reserve(slow->table, &slow->source);
-    if (status != 0) {
+  for (size_t i = 0; i < place_count; i++) {
+    enum allocator_status status = allocator_internal_block_table_reserve(slow->table, &slow->source);
+    if (status != ALLOCATOR_OK) {
       return NULL;
     }
   }
@@ -392,7 +394,7 @@ static void free_slowly(void *block, void *context) {
  * Let another thread make the table larger while one asks for the memory to do
  * the same.
  *
- * @param int place_count
+ * @param size_t place_count
  *   How many places the other thread reserves.
  * @param const char *name
  *   What is tested.
@@ -400,15 +402,15 @@ static void free_slowly(void *block, void *context) {
  * @return int
  *   The number of tests that failed.
  */
-static int test_faster_thread(int place_count, const char *name) {
+static int test_faster_thread(size_t place_count, const char *name) {
   struct counted_table counted;
-  int start_status = start_counted_table(&counted);
+  bool is_started = start_counted_table(&counted);
   struct slow_source slow = {&counted.table, counted.source, place_count};
   struct allocator source = {allocate_slowly, NULL, free_slowly, &slow};
-  int status = allocator_internal_block_table_reserve(&counted.table, &source);
+  enum allocator_status status = allocator_internal_block_table_reserve(&counted.table, &source);
   size_t block_count = allocator_counter_blocks(&counted.counter);
   size_t reserved_count = counted.table.reserved_count;
-  int failure_count = unit_test_report("another thread is faster", start_status == 0 && status == 0, name);
+  int failure_count = unit_test_report("another thread is faster", is_started && status == ALLOCATOR_OK, name);
   failure_count += unit_test_report("another thread is faster, and all have their place", reserved_count == (size_t)place_count + 1, name);
   failure_count += unit_test_report("another thread is faster, and half of the table is free", counted.table.capacity / 2 >= reserved_count, name);
   failure_count += unit_test_report("another thread is faster, and one array is left", block_count == 1, name);
@@ -431,9 +433,9 @@ static int test_faster_thread(int place_count, const char *name) {
  */
 static int wait_for_lock(void *argument) {
   struct locked_table *locked = argument;
-  atomic_store(&locked->is_waiting, 1);
+  atomic_store(&locked->is_waiting, true);
   allocator_internal_block_table_lock(&locked->table);
-  atomic_store(&locked->is_done, 1);
+  atomic_store(&locked->is_done, true);
   allocator_internal_block_table_unlock(&locked->table);
   return 0;
 }
@@ -446,25 +448,25 @@ static int wait_for_lock(void *argument) {
  * @param thrd_t *thread_out
  *   Receives the thread, which is about to take the lock.
  *
- * @return int
- *   0 when it started; otherwise 1, and nobody has the lock.
+ * @return bool
+ *   True when it started. Otherwise nobody has the lock.
  */
-static int lock_and_start_thread(struct locked_table *locked, thrd_t *thread_out) {
+static bool lock_and_start_thread(struct locked_table *locked, thrd_t *thread_out) {
   allocator_internal_block_table_start(&locked->table);
-  atomic_init(&locked->is_waiting, 0);
-  atomic_init(&locked->is_done, 0);
+  atomic_init(&locked->is_waiting, false);
+  atomic_init(&locked->is_done, false);
   allocator_internal_block_table_lock(&locked->table);
   int status = thrd_create(thread_out, wait_for_lock, locked);
   if (status != thrd_success) {
     allocator_internal_block_table_unlock(&locked->table);
-    return 1;
+    return false;
   }
-  int is_waiting = 0;
-  while (is_waiting == 0) {
+  bool is_waiting = false;
+  while (!is_waiting) {
     thrd_yield();
     is_waiting = atomic_load(&locked->is_waiting);
   }
-  return 0;
+  return true;
 }
 
 /**
@@ -476,8 +478,8 @@ static int lock_and_start_thread(struct locked_table *locked, thrd_t *thread_out
 static int test_lock(void) {
   struct locked_table locked;
   thrd_t thread;
-  int start_status = lock_and_start_thread(&locked, &thread);
-  if (start_status != 0) {
+  bool is_started = lock_and_start_thread(&locked, &thread);
+  if (!is_started) {
     return unit_test_report("the lock", 0, "the other thread starts");
   }
 
@@ -486,12 +488,12 @@ static int test_lock(void) {
 
   // A sleep that a signal ends early only makes the test easier.
   (void)thrd_sleep(&duration, NULL);
-  int is_done_early = atomic_load(&locked.is_done);
+  bool is_done_early = atomic_load(&locked.is_done);
   allocator_internal_block_table_unlock(&locked.table);
   int join_status = thrd_join(thread, NULL);
-  int is_done = atomic_load(&locked.is_done);
-  int failure_count = unit_test_report("the lock", is_done_early == 0, "another thread waits for it");
-  failure_count += unit_test_report("the lock", join_status == thrd_success && is_done != 0, "then the other thread gets it");
+  bool is_done = atomic_load(&locked.is_done);
+  int failure_count = unit_test_report("the lock", !is_done_early, "another thread waits for it");
+  failure_count += unit_test_report("the lock", join_status == thrd_success && is_done, "then the other thread gets it");
   return failure_count;
 }
 
@@ -503,13 +505,13 @@ static int test_lock(void) {
  */
 static int test_largest_table(void) {
   struct counted_table counted;
-  int start_status = start_counted_table(&counted);
+  bool is_started = start_counted_table(&counted);
   counted.table.capacity = SIZE_MAX / 2 + 1;
   counted.table.reserved_count = counted.table.capacity / 2;
-  int status = allocator_internal_block_table_reserve(&counted.table, &counted.source);
+  enum allocator_status status = allocator_internal_block_table_reserve(&counted.table, &counted.source);
   size_t call_count = allocator_counter_calls(&counted.counter);
-  int is_same = counted.table.reserved_count == counted.table.capacity / 2 && counted.table.records == NULL;
-  int failure_count = unit_test_report("the largest table", start_status == 0 && status == 1 && is_same != 0, "it can't grow");
+  bool is_same = counted.table.reserved_count == counted.table.capacity / 2 && counted.table.records == NULL;
+  int failure_count = unit_test_report("the largest table", is_started && status == ALLOCATOR_NO_MEMORY && is_same, "it can't grow");
   failure_count += unit_test_report("the largest table", call_count == 0, "the source is never asked");
   return failure_count;
 }

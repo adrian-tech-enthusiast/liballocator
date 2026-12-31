@@ -22,7 +22,7 @@
 #define OVERLAP_UNIT_TESTS_H
 
 /**
- * Test allocator_blocks_overlap().
+ * Test allocator_are_overlapping().
  *
  * @return int
  *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.

@@ -33,6 +33,7 @@
 #include "pool_unit_tests.h"
 #include "set_unit_tests.h"
 #include "size_unit_tests.h"
+#include "status_unit_tests.h"
 #include "strict_mistakes_unit_tests.h"
 #include "strict_unit_tests.h"
 #include "stress_unit_tests.h"
@@ -49,6 +50,7 @@ static const struct unit_test_group groups[] = {
   {"the arena", run_arena_unit_tests},
   {"several threads", run_thread_unit_tests},
   {"the sizes", run_size_unit_tests},
+  {"the sentences for the answers", run_status_unit_tests},
   {"the table of blocks", run_block_table_unit_tests},
   {"the mistakes that the strict allocator finds", run_strict_mistakes_unit_tests},
   {"the strict allocator", run_strict_unit_tests},

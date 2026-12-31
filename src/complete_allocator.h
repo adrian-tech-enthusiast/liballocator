@@ -22,6 +22,7 @@
 #ifndef COMPLETE_ALLOCATOR_H
 #define COMPLETE_ALLOCATOR_H
 
+#include <stdbool.h>
 #include "../include/allocator.h"
 
 /**
@@ -30,10 +31,10 @@
  * @param const struct allocator *allocator
  *   The allocator, or NULL.
  *
- * @return int
- *   1 when it is there and has all three functions; otherwise 0.
+ * @return bool
+ *   True when it is there and has all three functions.
  */
-int allocator_internal_is_complete(const struct allocator *allocator);
+bool allocator_internal_is_complete(const struct allocator *allocator);
 
 /**
  * Give an allocator that can't be used, for a call with NULL in place of one.

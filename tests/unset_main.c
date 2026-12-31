@@ -78,8 +78,9 @@ static void free_nothing(void *block, void *context) {
  */
 static void set_allocator_too_late(void) {
   const struct allocator late_allocator = {allocate_nothing, resize_nothing, free_nothing, NULL};
-  int late_status = allocator_set(&late_allocator);
-  printf("allocator_set() after the first block gives %d.\n", late_status);
+  enum allocator_status late_status = allocator_set(&late_allocator);
+  const char *late_text = allocator_status_text(late_status);
+  printf("allocator_set() after the first block: %s\n", late_text);
 }
 
 /**
@@ -115,8 +116,8 @@ static int use_default_allocator(void) {
  */
 static int use_counter_without_source(void) {
   struct allocator_counter counter;
-  int start_status = allocator_counter_start(&counter, NULL);
-  if (start_status != 0) {
+  enum allocator_status start_status = allocator_counter_start(&counter, NULL);
+  if (start_status != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
   struct allocator functions = allocator_counter_functions(&counter);

@@ -18,10 +18,12 @@
  * @brief Use every allocator that allows it on eight threads at once.
  */
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <threads.h>
 #include <test.h>
 #include "../include/allocator_counter.h"
+#include "../include/allocator_counter_limits.h"
 #include "../include/allocator_strict.h"
 #include "../include/allocator_stress.h"
 #include "chosen_allocator.h"
@@ -57,9 +59,9 @@ static int test_counter(void) {
   struct allocator_counter counter;
   struct allocator_counter expected_counter;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_counter_start_measuring(&counter, plain);
-  start_failures += allocator_counter_start(&expected_counter, plain);
-  if (start_failures > 0) {
+  bool is_started = (allocator_counter_start_measuring(&counter, plain) == ALLOCATOR_OK);
+  is_started = is_started && allocator_counter_start(&expected_counter, plain) == ALLOCATOR_OK;
+  if (!is_started) {
     return unit_test_report("the counter", 0, "two of them start");
   }
   struct allocator functions = allocator_counter_functions(&counter);
@@ -86,10 +88,10 @@ static int test_strict(void) {
   struct allocator_counter counter;
   struct allocator_strict strict;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_counter_start(&counter, plain);
+  bool is_started = (allocator_counter_start(&counter, plain) == ALLOCATOR_OK);
   struct allocator counting = allocator_counter_functions(&counter);
-  start_failures += allocator_strict_start(&strict, &counting, 20000);
-  if (start_failures > 0) {
+  is_started = is_started && allocator_strict_start(&strict, 20000, &counting) == ALLOCATOR_OK;
+  if (!is_started) {
     return unit_test_report("the strict allocator", 0, "it starts");
   }
   struct allocator functions = allocator_strict_functions(&strict);
@@ -112,10 +114,10 @@ static int test_stress(void) {
   struct allocator_counter counter;
   struct allocator_stress stress;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_counter_start(&counter, plain);
+  bool is_started = (allocator_counter_start(&counter, plain) == ALLOCATOR_OK);
   struct allocator counting = allocator_counter_functions(&counter);
-  start_failures += allocator_stress_start(&stress, &counting);
-  if (start_failures > 0) {
+  is_started = is_started && allocator_stress_start(&stress, &counting) == ALLOCATOR_OK;
+  if (!is_started) {
     return unit_test_report("the stress allocator", 0, "it starts");
   }
   struct allocator functions = allocator_stress_functions(&stress);
@@ -136,9 +138,9 @@ static int test_locked_arena(void) {
   static unsigned char memory[ARENA_SIZE];
   struct allocator_arena arena;
   struct locked_arena locked;
-  int start_status = allocator_arena_start(&arena, memory, sizeof(memory));
+  enum allocator_status start_status = allocator_arena_start(&arena, memory, sizeof(memory));
   int lock_status = mtx_init(&locked.lock, mtx_plain);
-  if (start_status != 0 || lock_status != thrd_success) {
+  if (start_status != ALLOCATOR_OK || lock_status != thrd_success) {
     return unit_test_report("an arena with a lock", 0, "it starts");
   }
   locked.arena = allocator_arena_functions(&arena);

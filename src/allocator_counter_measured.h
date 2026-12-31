@@ -14,12 +14,12 @@
 */
 
 /**
- * @file allocator_counter_sizes.h
+ * @file allocator_counter_measured.h
  * @brief The requests of a counter that measures its blocks, for the library only.
  */
 
-#ifndef ALLOCATOR_COUNTER_SIZES_H
-#define ALLOCATOR_COUNTER_SIZES_H
+#ifndef ALLOCATOR_COUNTER_MEASURED_H
+#define ALLOCATOR_COUNTER_MEASURED_H
 
 #include "../include/allocator_counter.h"
 
@@ -64,4 +64,4 @@ void* allocator_internal_counter_resize_measured(struct allocator_counter *count
  */
 void allocator_internal_counter_free_measured(struct allocator_counter *counter, void *block);
 
-#endif // ALLOCATOR_COUNTER_SIZES_H
+#endif // ALLOCATOR_COUNTER_MEASURED_H

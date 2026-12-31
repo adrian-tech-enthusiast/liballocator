@@ -148,7 +148,7 @@ enum allocator_job_result use_ten_blocks(void *context);
 enum allocator_job_result resize_one_block(void *context);
 
 /**
- * Ask for `wanted_size` bytes, and do with 10 when there aren't as many.
+ * Ask for wanted_size bytes, and do with 10 when there aren't as many.
  *
  * @param void *context
  *   The struct job_context.

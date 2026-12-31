@@ -21,7 +21,9 @@
 #ifndef BLOCK_TABLE_H
 #define BLOCK_TABLE_H
 
+#include <stdbool.h>
 #include "../include/allocator_block_table.h"
+#include "../include/allocator_status_codes.h"
 #include "../include/allocator_type.h"
 
 /**
@@ -51,18 +53,18 @@ struct allocator_block_record {
   size_t request_number;
 
   /**
-   * 1 when the program freed the block, and it is kept back; otherwise 0.
+   * True when the program freed the block, and it is kept back.
    *
-   * @var int is_freed.
+   * @var bool is_freed.
    */
-  int is_freed;
+  bool is_freed;
 
   /**
-   * 1 when the program was told that it never freed the block; otherwise 0.
+   * True when the program was told that it never freed the block.
    *
-   * @var int is_told.
+   * @var bool is_told.
    */
-  int is_told;
+  bool is_told;
 
   /**
    * The block that was freed after this one, or NULL.
@@ -110,10 +112,11 @@ void allocator_internal_block_table_unlock(struct allocator_block_table *table);
  * @param const struct allocator *source
  *   Where the memory of the table comes from.
  *
- * @return int
- *   0 when the place is reserved; 1 when there is no memory for a larger table.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when the place is reserved; ALLOCATOR_NO_MEMORY when there is none for a
+ *   larger table.
  */
-int allocator_internal_block_table_reserve(struct allocator_block_table *table, const struct allocator *source);
+enum allocator_status allocator_internal_block_table_reserve(struct allocator_block_table *table, const struct allocator *source);
 
 /**
  * Give up a reserved place that holds no record. With the last one, the memory

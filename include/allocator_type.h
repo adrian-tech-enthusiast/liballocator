@@ -15,25 +15,19 @@
 
 /**
  * @file allocator_type.h
- * @brief The types that several headers share, and the rules that all of them keep.
+ * @brief What an allocator is, and the rules that all of them keep.
  *
  * An allocator is three functions and what they get. Most allocators of this library stand in front
  * of another one, their source: they count, check or refuse a request, and hand it on. So a program
  * can put them in front of each other, and malloc() stands at the end.
  *
- * Each header that needs this one includes it. A program doesn't include it itself, but
- * for allocator_set() it includes allocator.h: the counter, the arena, the pool, the
- * strict and the stress allocator leave that to the program, because for gcc's analyzer
- * another header takes its place.
- *
  * Whatever allocator of this library a program takes, it gets the same answers:
  *
- * - **A status is 0 or 1.** 0: it is done. 1: it is refused, and nothing changes.
- * - **SIZE_MAX stands for a number that isn't there,** such as the bytes in use of a
- *   counter that doesn't measure. 0 would look like a result.
- * - **NULL in place of the allocator** changes nothing. A status is 1, a number is
- *   SIZE_MAX, and the functions for allocator_set() are all NULL, so allocator_set()
- *   refuses them, and so does each start function that gets them as its source.
+ * - SIZE_MAX stands for a number that isn't there, such as the bytes in use of a counter that
+ *   doesn't measure. 0 would look like a result.
+ * - NULL in place of the allocator changes nothing. A status is ALLOCATOR_BAD_ARGUMENT, and a
+ *   number is SIZE_MAX. The functions for allocator_set() are all NULL, so allocator_set() refuses
+ *   them, and so does each start function that gets them as its source.
  */
 
 #ifndef ALLOCATOR_TYPE_H
@@ -84,33 +78,5 @@ struct allocator {
    */
   void *context;
 };
-
-/**
- * What a job says about itself.
- */
-enum allocator_job_result {
-
-  /**
-   * It did its work, and its result is right.
-   */
-  ALLOCATOR_JOB_DONE = 0,
-
-  /**
-   * It noticed that there was no memory, and freed what it had.
-   */
-  ALLOCATOR_JOB_FAILED = 1,
-
-  /**
-   * Its result is wrong.
-   */
-  ALLOCATOR_JOB_WRONG = 2,
-};
-
-/**
- * A job, for allocator_counter_fail_each(), allocator_counter_fail_from_each() and
- * allocator_stress_run(): it asks for memory, frees all of it, and compares its result
- * with the right one. It does the same in each call.
- */
-typedef enum allocator_job_result (*allocator_job_function)(void *context);
 
 #endif // ALLOCATOR_TYPE_H

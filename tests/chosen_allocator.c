@@ -18,6 +18,7 @@
  * @brief C's own functions as an allocator, and one that hands each call on.
  */
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include "chosen_allocator.h"
@@ -148,9 +149,9 @@ void choose_allocator(const struct allocator *allocator) {
 }
 
 /** {@inheritdoc} */
-int start_plain_counter(struct allocator_counter *counter, struct allocator *functions_out) {
+bool start_plain_counter(struct allocator_counter *counter, struct allocator *functions_out) {
   memset(counter, 0, sizeof(*counter));
-  int status = allocator_counter_start(counter, &plain);
-  *functions_out = (status == 0) ? allocator_counter_functions(counter) : plain;
-  return status;
+  enum allocator_status status = allocator_counter_start(counter, &plain);
+  *functions_out = (status == ALLOCATOR_OK) ? allocator_counter_functions(counter) : plain;
+  return status == ALLOCATOR_OK;
 }

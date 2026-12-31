@@ -19,6 +19,7 @@
  *   fits.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include <num.h>
@@ -43,11 +44,11 @@ struct arena_piece {
   size_t size;
 
   /**
-   * 1 when it holds a block; 0 when it is free.
+   * True when it holds a block; false when it is free.
    *
-   * @var size_t is_used.
+   * @var bool is_used.
    */
-  size_t is_used;
+  bool is_used;
 };
 
 /**
@@ -83,10 +84,10 @@ static struct arena_piece arena_read_piece(const struct allocator_arena *arena, 
  *   Where the piece starts.
  * @param size_t size
  *   The size of the piece.
- * @param size_t is_used
- *   1 when it holds a block; 0 when it is free.
+ * @param bool is_used
+ *   True when it holds a block; false when it is free.
  */
-static void arena_write_piece(struct allocator_arena *arena, size_t position, size_t size, size_t is_used) {
+static void arena_write_piece(struct allocator_arena *arena, size_t position, size_t size, bool is_used) {
   struct arena_piece piece = {.size = size, .is_used = is_used};
   memcpy(arena->memory + position, &piece, sizeof(piece));
 }
@@ -143,7 +144,7 @@ static size_t arena_joined_size(const struct allocator_arena *arena, size_t posi
   size_t joined_size = piece.size;
   while (position + joined_size < arena->size) {
     struct arena_piece next = arena_read_piece(arena, position + joined_size);
-    if (next.is_used != 0) {
+    if (next.is_used) {
       break;
     }
     joined_size += next.size;
@@ -186,7 +187,7 @@ static struct arena_stretch arena_next_stretch(const struct allocator_arena *are
   size_t position = start;
   while (position < arena->size) {
     struct arena_piece piece = arena_read_piece(arena, position);
-    if (piece.is_used == 0) {
+    if (!piece.is_used) {
       size_t size = arena_joined_size(arena, position);
       return (struct arena_stretch){.position = position, .size = size};
     }
@@ -207,9 +208,9 @@ static struct arena_stretch arena_next_stretch(const struct allocator_arena *are
  */
 static void arena_use_stretch(struct allocator_arena *arena, struct arena_stretch stretch, size_t piece_size) {
   size_t end = stretch.position + piece_size;
-  arena_write_piece(arena, stretch.position, piece_size, 1);
+  arena_write_piece(arena, stretch.position, piece_size, true);
   if (stretch.size > piece_size) {
-    arena_write_piece(arena, end, stretch.size - piece_size, 0);
+    arena_write_piece(arena, end, stretch.size - piece_size, false);
   }
   if (end > arena->highest_end) {
     arena->highest_end = end;
@@ -236,7 +237,7 @@ static void* arena_place(struct allocator_arena *arena, size_t piece_size) {
     }
 
     // It becomes one piece, so that the next call has fewer of them to look at.
-    arena_write_piece(arena, stretch.position, stretch.size, 0);
+    arena_write_piece(arena, stretch.position, stretch.size, false);
     stretch = arena_next_stretch(arena, stretch.position + stretch.size);
   }
   return NULL;
@@ -274,7 +275,7 @@ static void free_in_arena(void *block, void *context) {
   struct allocator_arena *arena = context;
   size_t position = arena_find_position(arena, block);
   struct arena_piece piece = arena_read_piece(arena, position);
-  arena_write_piece(arena, position, piece.size, 0);
+  arena_write_piece(arena, position, piece.size, false);
 }
 
 /**
@@ -333,22 +334,22 @@ static void* resize_in_arena(void *block, size_t size, void *context) {
 }
 
 /** {@inheritdoc} */
-int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size) {
+enum allocator_status allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size) {
   if (arena == NULL || memory == NULL) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
 
   // One piece needs room for its fields, and for a block of the smallest size.
   size_t skipped_size = allocator_internal_skipped_size(memory);
   if (size < skipped_size + ARENA_BLOCK_START + ARENA_BLOCK_START) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
   unsigned char *bytes = memory;
   arena->memory = bytes + skipped_size;
   arena->size = (size - skipped_size) / ARENA_BLOCK_START * ARENA_BLOCK_START;
   arena->highest_end = 0;
-  arena_write_piece(arena, 0, arena->size, 0);
-  return 0;
+  arena_write_piece(arena, 0, arena->size, false);
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */

@@ -18,6 +18,7 @@
  * @brief The same tests on every allocator of the library.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,6 +26,7 @@
 #include "../include/allocator.h"
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
+#include "../include/allocator_counter_limits.h"
 #include "../include/allocator_pool.h"
 #include "../include/allocator_strict.h"
 #include "../include/allocator_stress.h"
@@ -117,8 +119,8 @@ static int test_counter(void) {
   struct allocator_counter counter;
   struct allocator functions;
   const struct allocator *plain = plain_allocator();
-  int start_status = start_plain_counter(&counter, &functions);
-  int failure_count = unit_test_report("the counter", start_status == 0, "it starts");
+  bool is_started = start_plain_counter(&counter, &functions);
+  int failure_count = unit_test_report("the counter", is_started, "it starts");
   failure_count += test_allocator(plain, "malloc()");
   failure_count += test_allocator(&functions, "the counter");
   size_t block_count = allocator_counter_blocks(&counter);
@@ -137,8 +139,8 @@ static int test_counter(void) {
  */
 static int test_arena(unsigned char *memory) {
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, ARENA_SIZE);
-  if (status != 0) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, ARENA_SIZE);
+  if (status != ALLOCATOR_OK) {
     return unit_test_report("the arena", 0, "it starts");
   }
   struct allocator functions = allocator_arena_functions(&arena);
@@ -159,10 +161,10 @@ static int test_arena(unsigned char *memory) {
 static int test_measured_arena(unsigned char *memory) {
   struct allocator_arena arena;
   struct allocator_counter counter;
-  int start_failures = allocator_arena_start(&arena, memory, ARENA_SIZE);
+  bool is_started = (allocator_arena_start(&arena, memory, ARENA_SIZE) == ALLOCATOR_OK);
   struct allocator pieces = allocator_arena_functions(&arena);
-  start_failures += allocator_counter_start_measuring(&counter, &pieces);
-  if (start_failures > 0) {
+  is_started = is_started && allocator_counter_start_measuring(&counter, &pieces) == ALLOCATOR_OK;
+  if (!is_started) {
     return unit_test_report("a counter on an arena", 0, "both of them start");
   }
   struct allocator functions = allocator_counter_functions(&counter);
@@ -188,14 +190,14 @@ static int test_pools(unsigned char *memory) {
   struct allocator_pool small_pool;
   struct allocator_pool middle_pool;
   struct allocator_pool large_pool;
-  int start_failures = allocator_pool_start(&large_pool, memory, 200000, 4000);
+  bool is_started = (allocator_pool_start(&large_pool, 4000, memory, 200000) == ALLOCATOR_OK);
   struct allocator large_functions = allocator_pool_functions(&large_pool);
-  start_failures += allocator_pool_start(&middle_pool, memory + 200000, 40000, 800);
-  start_failures += allocator_pool_set_larger(&middle_pool, &large_functions);
+  is_started = is_started && allocator_pool_start(&middle_pool, 800, memory + 200000, 40000) == ALLOCATOR_OK;
+  is_started = is_started && allocator_pool_set_larger(&middle_pool, &large_functions) == ALLOCATOR_OK;
   struct allocator middle_functions = allocator_pool_functions(&middle_pool);
-  start_failures += allocator_pool_start(&small_pool, memory + 240000, 4000, 80);
-  start_failures += allocator_pool_set_larger(&small_pool, &middle_functions);
-  if (start_failures > 0) {
+  is_started = is_started && allocator_pool_start(&small_pool, 80, memory + 240000, 4000) == ALLOCATOR_OK;
+  is_started = is_started && allocator_pool_set_larger(&small_pool, &middle_functions) == ALLOCATOR_OK;
+  if (!is_started) {
     return unit_test_report("three pools", 0, "all of them start");
   }
   struct allocator functions = allocator_pool_functions(&small_pool);
@@ -215,8 +217,8 @@ static int test_pools(unsigned char *memory) {
  */
 static int test_strict(const struct allocator *source, const char *name) {
   struct allocator_strict strict;
-  int status = allocator_strict_start(&strict, source, KEPT_SIZE);
-  if (status != 0) {
+  enum allocator_status status = allocator_strict_start(&strict, KEPT_SIZE, source);
+  if (status != ALLOCATOR_OK) {
     return unit_test_report(name, 0, "it starts");
   }
   struct allocator functions = allocator_strict_functions(&strict);
@@ -237,8 +239,8 @@ static int test_strict(const struct allocator *source, const char *name) {
  */
 static int test_strict_arena(unsigned char *memory) {
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, ARENA_SIZE);
-  if (status != 0) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, ARENA_SIZE);
+  if (status != ALLOCATOR_OK) {
     return unit_test_report("a strict allocator on an arena", 0, "the arena starts");
   }
   struct allocator pieces = allocator_arena_functions(&arena);
@@ -258,10 +260,10 @@ static int test_stress(void) {
   struct allocator_strict strict;
   struct allocator_stress stress;
   const struct allocator *plain = plain_allocator();
-  int start_failures = allocator_strict_start(&strict, plain, KEPT_SIZE);
+  bool is_started = (allocator_strict_start(&strict, KEPT_SIZE, plain) == ALLOCATOR_OK);
   struct allocator strict_functions = allocator_strict_functions(&strict);
-  start_failures += allocator_stress_start(&stress, &strict_functions);
-  if (start_failures > 0) {
+  is_started = is_started && allocator_stress_start(&stress, &strict_functions) == ALLOCATOR_OK;
+  if (!is_started) {
     return unit_test_report("the stress allocator", 0, "it starts");
   }
   struct allocator functions = allocator_stress_functions(&stress);

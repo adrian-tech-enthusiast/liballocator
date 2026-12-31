@@ -14,15 +14,16 @@
 */
 
 /**
- * @file allocator_counter_sizes.c
+ * @file allocator_counter_limits.c
  * @brief The sizes of the blocks that a counter measures: it writes each block down, adds the bytes
  *   up, and keeps the limit. allocator_counter.c hands its requests on to here.
  */
 
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdint.h>
-#include "../include/allocator_counter.h"
-#include "allocator_counter_sizes.h"
+#include "../include/allocator_counter_limits.h"
+#include "allocator_counter_measured.h"
 #include "block_table.h"
 
 /**
@@ -33,13 +34,13 @@
  * @param size_t size
  *   The number of bytes.
  *
- * @return int
- *   1 when they are; otherwise 0. A limit that was set later can be below the bytes that
+ * @return bool
+ *   True when they are. A limit that was set later can be below the bytes that
  *   are claimed already.
  */
-static int counter_has_room(const struct allocator_counter *counter, size_t size) {
+static bool counter_has_room(const struct allocator_counter *counter, size_t size) {
   if (counter->claimed_bytes > counter->total_limit) {
-    return 0;
+    return false;
   }
   return size <= counter->total_limit - counter->claimed_bytes;
 }
@@ -53,15 +54,15 @@ static int counter_has_room(const struct allocator_counter *counter, size_t size
  * @param size_t size
  *   The number of bytes.
  *
- * @return int
- *   0 when they are claimed; 1 when they are above the limit.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when they are claimed; ALLOCATOR_NO_MEMORY when they are above the limit.
  */
-static int counter_claim(struct allocator_counter *counter, size_t size) {
-  int status = 1;
+static enum allocator_status counter_claim(struct allocator_counter *counter, size_t size) {
+  enum allocator_status status = ALLOCATOR_NO_MEMORY;
   allocator_internal_block_table_lock(&counter->table);
   if (counter_has_room(counter, size)) {
     counter->claimed_bytes += size;
-    status = 0;
+    status = ALLOCATOR_OK;
   }
   allocator_internal_block_table_unlock(&counter->table);
   return status;
@@ -123,8 +124,8 @@ static void counter_record_block(struct allocator_counter *counter, void *block,
 
 /** {@inheritdoc} */
 void* allocator_internal_counter_allocate_measured(struct allocator_counter *counter, size_t size) {
-  int status = counter_claim(counter, size);
-  if (status != 0) {
+  enum allocator_status status = counter_claim(counter, size);
+  if (status != ALLOCATOR_OK) {
     return NULL;
   }
   void *block = allocator_internal_block_table_get_block(&counter->table, &counter->source, &counter->source, size);
@@ -156,8 +157,8 @@ static void* counter_resize_within_limit(struct allocator_counter *counter, cons
     return counter->source.resize(record->block, size, counter->source.context);
   }
   size_t added_size = size - record->size;
-  int status = counter_claim(counter, added_size);
-  if (status != 0) {
+  enum allocator_status status = counter_claim(counter, added_size);
+  if (status != ALLOCATOR_OK) {
     return NULL;
   }
   void *new_block = counter->source.resize(record->block, size, counter->source.context);
@@ -218,8 +219,17 @@ void allocator_internal_counter_free_measured(struct allocator_counter *counter,
 }
 
 /** {@inheritdoc} */
+enum allocator_status allocator_counter_start_measuring(struct allocator_counter *counter, const struct allocator *source) {
+  enum allocator_status status = allocator_counter_start(counter, source);
+  if (status == ALLOCATOR_OK) {
+    counter->is_measuring = true;
+  }
+  return status;
+}
+
+/** {@inheritdoc} */
 size_t allocator_counter_bytes(const struct allocator_counter *counter) {
-  if (counter == NULL || counter->is_measuring == 0) {
+  if (counter == NULL || !counter->is_measuring) {
     return SIZE_MAX;
   }
   return atomic_load(&counter->bytes);
@@ -227,19 +237,28 @@ size_t allocator_counter_bytes(const struct allocator_counter *counter) {
 
 /** {@inheritdoc} */
 size_t allocator_counter_peak(const struct allocator_counter *counter) {
-  if (counter == NULL || counter->is_measuring == 0) {
+  if (counter == NULL || !counter->is_measuring) {
     return SIZE_MAX;
   }
   return atomic_load(&counter->peak);
 }
 
 /** {@inheritdoc} */
-int allocator_counter_limit_total(struct allocator_counter *counter, size_t size) {
-  if (counter == NULL || counter->is_measuring == 0) {
-    return 1;
+enum allocator_status allocator_counter_limit_total(struct allocator_counter *counter, size_t size) {
+  if (counter == NULL || !counter->is_measuring || size == 0) {
+    return ALLOCATOR_BAD_ARGUMENT;
   }
   allocator_internal_block_table_lock(&counter->table);
   counter->total_limit = size;
   allocator_internal_block_table_unlock(&counter->table);
-  return 0;
+  return ALLOCATOR_OK;
+}
+
+/** {@inheritdoc} */
+enum allocator_status allocator_counter_limit_block(struct allocator_counter *counter, size_t size) {
+  if (counter == NULL || size == 0) {
+    return ALLOCATOR_BAD_ARGUMENT;
+  }
+  atomic_store(&counter->block_limit, size);
+  return ALLOCATOR_OK;
 }

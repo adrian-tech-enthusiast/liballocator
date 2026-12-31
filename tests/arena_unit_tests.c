@@ -70,9 +70,9 @@ struct start_case {
   /**
    * What allocator_arena_start() has to give.
    *
-   * @var int expected_status.
+   * @var enum allocator_status expected_status.
    */
-  int expected_status;
+  enum allocator_status expected_status;
 };
 
 /**
@@ -80,14 +80,14 @@ struct start_case {
  * it. What stands before the first multiple of 16 comes on top.
  */
 static const struct start_case start_cases[] = {
-  {"the smallest array", 0, 32, 0},
-  {"one byte less", 0, 31, 1},
-  {"the smallest array that starts 1 byte later", 1, 47, 0},
-  {"one byte less than that", 1, 46, 1},
-  {"the smallest array that starts 15 bytes later", 15, 33, 0},
-  {"one byte less than that one", 15, 32, 1},
-  {"an array that ends before the first multiple of 16", 1, 14, 1},
-  {"an array of no size", 0, 0, 1},
+  {"the smallest array", 0, 32, ALLOCATOR_OK},
+  {"one byte less", 0, 31, ALLOCATOR_BAD_ARGUMENT},
+  {"the smallest array that starts 1 byte later", 1, 47, ALLOCATOR_OK},
+  {"one byte less than that", 1, 46, ALLOCATOR_BAD_ARGUMENT},
+  {"the smallest array that starts 15 bytes later", 15, 33, ALLOCATOR_OK},
+  {"one byte less than that one", 15, 32, ALLOCATOR_BAD_ARGUMENT},
+  {"an array that ends before the first multiple of 16", 1, 14, ALLOCATOR_BAD_ARGUMENT},
+  {"an array of no size", 0, 0, ALLOCATOR_BAD_ARGUMENT},
 };
 
 /**
@@ -293,13 +293,13 @@ static int test_start(void) {
   size_t case_count = sizeof(start_cases) / sizeof(start_cases[0]);
   for (size_t i = 0; i < case_count; i++) {
     const struct start_case *test = &start_cases[i];
-    int status = allocator_arena_start(&arena, memory + test->offset, test->size);
+    enum allocator_status status = allocator_arena_start(&arena, memory + test->offset, test->size);
     failure_count += unit_test_report("allocator_arena_start()", status == test->expected_status, test->name);
   }
-  int no_arena_status = allocator_arena_start(NULL, memory, sizeof(memory));
-  int no_memory_status = allocator_arena_start(&arena, NULL, sizeof(memory));
-  failure_count += unit_test_report("allocator_arena_start()", no_arena_status == 1, "no arena");
-  failure_count += unit_test_report("allocator_arena_start()", no_memory_status == 1, "no array");
+  enum allocator_status no_arena_status = allocator_arena_start(NULL, memory, sizeof(memory));
+  enum allocator_status no_memory_status = allocator_arena_start(&arena, NULL, sizeof(memory));
+  failure_count += unit_test_report("allocator_arena_start()", no_arena_status == ALLOCATOR_BAD_ARGUMENT, "no arena");
+  failure_count += unit_test_report("allocator_arena_start()", no_memory_status == ALLOCATOR_BAD_ARGUMENT, "no array");
   return failure_count;
 }
 
@@ -320,9 +320,9 @@ static int test_script(const struct arena_script *script) {
   }
   unsigned char *memory = start + script->offset;
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, script->size);
-  int failure_count = unit_test_report(script->subject, status == 0, "the arena starts");
-  if (status == 0) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, script->size);
+  int failure_count = unit_test_report(script->subject, status == ALLOCATOR_OK, "the arena starts");
+  if (status == ALLOCATOR_OK) {
     struct allocator functions = allocator_arena_functions(&arena);
     struct block_player player = create_block_player(script->subject, functions, memory, script->size);
     failure_count += play_block_steps(&player, script->steps, script->step_count);
@@ -384,8 +384,8 @@ static int test_numbers(const struct counted_step *steps, size_t step_count, con
   const struct counted_step before = {{first_name, FREE, 0, 0, 0}, 0, 304, 304};
   _Alignas(16) unsigned char memory[COUNTED_SIZE];
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, sizeof(memory));
-  if (status != 0) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, sizeof(memory));
+  if (status != ALLOCATOR_OK) {
     return unit_test_report("the numbers of an arena", 0, "the arena starts");
   }
   struct allocator functions = allocator_arena_functions(&arena);
@@ -404,17 +404,17 @@ static int test_numbers(const struct counted_step *steps, size_t step_count, con
  * @param unsigned char *memory
  *   An array of 2,000 bytes, which has room for all of them.
  *
- * @return int
+ * @return size_t
  *   The number of blocks that are missing, or that don't start at a multiple of 16.
  */
-static int count_unaligned_blocks(unsigned char *memory) {
+static size_t count_unaligned_blocks(unsigned char *memory) {
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, 2000);
-  if (status != 0) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, 2000);
+  if (status != ALLOCATOR_OK) {
     return 1;
   }
   struct allocator functions = allocator_arena_functions(&arena);
-  int wrong_count = 0;
+  size_t wrong_count = 0;
   for (size_t size = 1; size <= 40; size++) {
     const void *block = functions.allocate(size, functions.context);
     if (block == NULL || (uintptr_t)block % 16 != 0) {
@@ -433,7 +433,7 @@ static int count_unaligned_blocks(unsigned char *memory) {
  */
 static int test_alignment(void) {
   _Alignas(16) unsigned char memory[2016];
-  int wrong_count = 0;
+  size_t wrong_count = 0;
   for (size_t offset = 0; offset < 16; offset++) {
     wrong_count += count_unaligned_blocks(memory + offset);
   }

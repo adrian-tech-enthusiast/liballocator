@@ -22,13 +22,13 @@
  * one is often full of zeros. This allocator stands before another one, its
  * source, and does the opposite:
  *
- * - **Each new size moves the block.** The old one is freed.
- * - **A new block is filled** with 0x7FFA5A5A in every four bytes, and a freed one
+ * - Each new size moves the block. The old one is freed.
+ * - A new block is filled with 0x7FFA5A5A in every four bytes, and a freed one
  *   with 0x7FFDDDDD. Both are "not a number" as a float and as a double, a very
  *   large int, and no valid address on a 64-bit PC.
- * - **A freed block is kept back** for a while. When it goes, its bytes have to be
+ * - A freed block is kept back for a while. When it goes, its bytes have to be
  *   as they were.
- * - **Each block has a guard on both sides,** which nobody may change.
+ * - Each block has a guard on both sides, which nobody may change.
  *
  * What it finds, it tells a function of the program. The library prints nothing. A
  * wrong call does nothing else: a block that was freed already, or that it doesn't know,
@@ -37,15 +37,15 @@
  * Reading an old, a freed or an unset value can't be told: the value is wrong, and
  * the test has to notice.
  *
- * - **It hides unset bytes from Valgrind, and a byte too many from
- *   AddressSanitizer,** because it fills and guards the blocks itself. Run the tests
+ * - It hides unset bytes from Valgrind, and a byte too many from
+ *   AddressSanitizer, because it fills and guards the blocks itself. Run the tests
  *   without it too, under these tools.
- * - **It needs more memory:** two guards for each block, a table of all blocks, the
+ * - It needs more memory: two guards for each block, a table of all blocks, the
  *   blocks that are kept back, and two blocks at once for a new size. So it can
  *   refuse a request that the source alone would grant.
- * - **Several threads** may use it at once. The exceptions are the two functions that
+ * - Several threads may use it at once. The exceptions are the two functions that
  *   look at all blocks.
- * - **What NULL and SIZE_MAX mean** stands in allocator_type.h, for all headers.
+ * - What NULL and SIZE_MAX mean stands in allocator_type.h, for all headers.
  *
  * @see https://www.iso.org/standard/57853.html
  *   ISO/IEC 9899:2011, "Programming languages - C", 2011. Sections 7.22.3.3 to
@@ -58,6 +58,7 @@
 
 #include <stddef.h>
 #include "allocator_block_table.h"
+#include "allocator_status_codes.h"
 #include "allocator_type.h"
 
 /**
@@ -233,22 +234,22 @@ struct allocator_strict {
  *
  * @param struct allocator_strict *strict
  *   The strict allocator.
+ * @param size_t kept_size
+ *   How many bytes of freed blocks are kept back at most, with their guards. The
+ *   more there are, the later a write into a freed block is still found. With 0, a
+ *   freed block goes back to the source at once.
  * @param const struct allocator *source
  *   Where the blocks come from, which is copied and was started before. NULL stands for
  *   malloc(). The strict allocator's own functions are refused: it would ask itself
  *   without end. So would two allocators that get each other's functions, and that isn't
  *   noticed.
- * @param size_t kept_size
- *   How many bytes of freed blocks are kept back at most, with their guards. The
- *   more there are, the later a write into a freed block is still found. With 0, a
- *   freed block goes back to the source at once.
  *
- * @return int
- *   0 when it is started. 1 when the strict allocator is NULL, when the source lacks a
- *   function or is the strict allocator itself, or when it is NULL in a build without
- *   malloc().
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is started. ALLOCATOR_BAD_ARGUMENT when the strict allocator is NULL, when
+ *   the source lacks a function or is the strict allocator itself, or when it is NULL in a build
+ *   without malloc().
  */
-int allocator_strict_start(struct allocator_strict *strict, const struct allocator *source, size_t kept_size);
+enum allocator_status allocator_strict_start(struct allocator_strict *strict, size_t kept_size, const struct allocator *source);
 
 /**
  * Set the function that gets each finding. Call it before the first block, so that no
@@ -264,7 +265,7 @@ int allocator_strict_start(struct allocator_strict *strict, const struct allocat
 void allocator_strict_set_report(struct allocator_strict *strict, allocator_report_function report, void *context);
 
 /**
- * Give what allocator_set() needs to put a strict allocator in place.
+ * Give a strict allocator as an allocator, for allocator_set() or as the source of another one.
  *
  * @param struct allocator_strict *strict
  *   The strict allocator, which was started.

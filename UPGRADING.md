@@ -2,6 +2,47 @@
 
 What a program has to change for each new major version of liballocator, with the newest first.
 
+## From version 3 to version 4
+
+The functions for blocks give the same blocks as before, and every allocator works as before, bit
+for bit. The types say more:
+
+| Version 3 | Version 4 |
+|---|---|
+| A status is an `int`: 0, or 1 for every reason | It is an `enum allocator_status`: `ALLOCATOR_OK`, `ALLOCATOR_BAD_ARGUMENT`, `ALLOCATOR_NO_MEMORY`, `ALLOCATOR_TOO_LARGE` or `ALLOCATOR_TOO_LATE`. `allocator_status_text()` has a sentence for each |
+| A yes or no is an `int` | It is a `bool` of `<stdbool.h>` |
+
+`ALLOCATOR_OK` is 0, so a program that compares with 0 works as before. A program that compares with
+1 has to change that: a second allocator is refused with `ALLOCATOR_TOO_LATE`, which is another
+number.
+
+The compiler reports each of these calls:
+
+| Version 3 | Version 4 |
+|---|---|
+| `allocator_blocks_overlap()`, `allocator_blocks_are_apart()` | `allocator_are_overlapping()`, `allocator_are_apart()` |
+| `allocator_pool_start(pool, memory, size, block_size)` | `allocator_pool_start(pool, block_size, memory, size)` |
+| `allocator_strict_start(strict, source, kept_size)` | `allocator_strict_start(strict, kept_size, source)` |
+| `allocator_counter_fail_each(counter, job, context, most_rounds)`, and `allocator_counter_fail_from_each()` in the same way | `allocator_counter_fail_each(counter, most_rounds, job, context)` |
+| `allocator_stress_run(stress, job, context, most_rounds)` | `allocator_stress_run(stress, most_rounds, job, context)` |
+| `allocator_stress_repeat(stress, job, context, round)` | `allocator_stress_repeat(stress, round, job, context)` |
+| `is_right = allocator_counter_fail_both_ways(counter, &job, text, sizeof(text))` | `result = allocator_counter_fail_both_ways(counter, &job)`, a struct with `is_right` and `text` |
+| `is_right = allocator_counter_describe(&report, request_count, text, sizeof(text))` | `result = allocator_counter_describe(request_count, &report)`, the same struct |
+
+The counter has three headers now. `allocator_counter.h` has what most tests need, and doesn't
+include the two others:
+
+| Header | What moved there |
+|---|---|
+| `allocator_counter_failures.h` | `allocator_counter_fail_once()`, `_from()`, `_none()`, `_each()` and `_from_each()`, `allocator_counter_describe()` |
+| `allocator_counter_limits.h` | `allocator_counter_start_measuring()`, `_bytes()`, `_peak()`, `_limit_total()` and `_limit_block()` |
+
+These calls still compile, and get another answer:
+
+| Version 3 | Version 4 |
+|---|---|
+| `allocator_counter_limit_total()` and `allocator_counter_limit_block()` took a limit of 0, which refused every request | They give `ALLOCATOR_BAD_ARGUMENT`, and the old limit stays. `ALLOCATOR_NO_LIMIT` takes a limit away |
+
 ## From version 2 to version 3
 
 Two types have new names. A program that only hands its function over doesn't name them, so it

@@ -18,6 +18,7 @@
  * @brief A program that uses each function of allocator_analyzer.h.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -119,7 +120,7 @@ int main(void) {
   int zeroed_status = test_zeroed();
   int list_status = test_list();
   int huge_status = test_huge_list();
-  int is_right = resize_status == EXIT_SUCCESS && zeroed_status == EXIT_SUCCESS;
-  is_right = is_right != 0 && list_status == EXIT_SUCCESS && huge_status == EXIT_SUCCESS;
-  return (is_right != 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  bool is_right = resize_status == EXIT_SUCCESS && zeroed_status == EXIT_SUCCESS;
+  is_right = is_right && list_status == EXIT_SUCCESS && huge_status == EXIT_SUCCESS;
+  return is_right ? EXIT_SUCCESS : EXIT_FAILURE;
 }
