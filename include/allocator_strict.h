@@ -252,6 +252,22 @@ struct allocator_strict {
 enum allocator_status allocator_strict_start(struct allocator_strict *strict, size_t kept_size, const struct allocator *source);
 
 /**
+ * Start a strict allocator in front of malloc(), and set it as the allocator of the program. It is
+ * the first thing that a test does, because allocator_set() has to come before the first block.
+ *
+ * @param struct allocator_strict *strict
+ *   The strict allocator.
+ * @param size_t kept_size
+ *   How many bytes of freed blocks are kept back at most, as for allocator_strict_start().
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when every block of the program goes through it from now on. ALLOCATOR_TOO_LATE
+ *   when an allocator is set or a block was asked for already. ALLOCATOR_BAD_ARGUMENT when the
+ *   strict allocator is NULL, or in a build without malloc().
+ */
+enum allocator_status allocator_strict_install(struct allocator_strict *strict, size_t kept_size);
+
+/**
  * Set the function that gets each finding. Call it before the first block, so that no
  * finding comes too early.
  *

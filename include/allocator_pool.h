@@ -135,6 +135,26 @@ struct allocator_pool {
 enum allocator_status allocator_pool_start(struct allocator_pool *pool, size_t block_size, void *memory, size_t size);
 
 /**
+ * Start a pool, and set it as the allocator of the program: every block comes from it from now on.
+ * With several pools, call it for the one with the smallest blocks, and then
+ * allocator_pool_set_larger().
+ *
+ * @param struct allocator_pool *pool
+ *   The pool.
+ * @param size_t block_size
+ *   The largest request that the pool gives, in bytes. 0 is refused.
+ * @param void *memory
+ *   The array, as for allocator_pool_start().
+ * @param size_t size
+ *   Its size in bytes.
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is set. ALLOCATOR_BAD_ARGUMENT in the cases of allocator_pool_start(), and
+ *   ALLOCATOR_TOO_LATE when an allocator is set or a block was asked for already.
+ */
+enum allocator_status allocator_pool_install(struct allocator_pool *pool, size_t block_size, void *memory, size_t size);
+
+/**
  * Set the allocator that gets each request above the size of the pool's blocks: the
  * next pool, or any other one. It is set once, before the pool gives its first block,
  * because a block has to go back to the allocator that gave it.

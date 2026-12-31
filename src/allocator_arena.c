@@ -23,6 +23,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <num.h>
+#include "../include/allocator.h"
 #include "../include/allocator_arena.h"
 #include "alignment.h"
 #include "complete_allocator.h"
@@ -333,23 +334,56 @@ static void* resize_in_arena(void *block, size_t size, void *context) {
   return block;
 }
 
-/** {@inheritdoc} */
-enum allocator_status allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size) {
+/**
+ * Tell whether an arena can start, without a change to anything.
+ *
+ * @param const struct allocator_arena *arena
+ *   The arena, or NULL.
+ * @param const void *memory
+ *   The array, or NULL.
+ * @param size_t size
+ *   Its size in bytes.
+ *
+ * @return bool
+ *   True when both are there, and the array has room for one block.
+ */
+static bool arena_can_start(const struct allocator_arena *arena, const void *memory, size_t size) {
   if (arena == NULL || memory == NULL) {
-    return ALLOCATOR_BAD_ARGUMENT;
+    return false;
   }
 
   // One piece needs room for its fields, and for a block of the smallest size.
   size_t skipped_size = allocator_internal_skipped_size(memory);
-  if (size < skipped_size + ARENA_BLOCK_START + ARENA_BLOCK_START) {
+  return size >= skipped_size + ARENA_BLOCK_START + ARENA_BLOCK_START;
+}
+
+/** {@inheritdoc} */
+enum allocator_status allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size) {
+  if (!arena_can_start(arena, memory, size)) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
+  size_t skipped_size = allocator_internal_skipped_size(memory);
   unsigned char *bytes = memory;
   arena->memory = bytes + skipped_size;
   arena->size = (size - skipped_size) / ARENA_BLOCK_START * ARENA_BLOCK_START;
   arena->highest_end = 0;
   arena_write_piece(arena, 0, arena->size, false);
   return ALLOCATOR_OK;
+}
+
+/** {@inheritdoc} */
+enum allocator_status allocator_arena_install(struct allocator_arena *arena, void *memory, size_t size) {
+  if (!arena_can_start(arena, memory, size)) {
+    return ALLOCATOR_BAD_ARGUMENT;
+  }
+
+  // The choice comes first: an arena that is in use already keeps its blocks then.
+  struct allocator functions = allocator_arena_functions(arena);
+  enum allocator_status status = allocator_set(&functions);
+  if (status != ALLOCATOR_OK) {
+    return status;
+  }
+  return allocator_arena_start(arena, memory, size);
 }
 
 /** {@inheritdoc} */

@@ -24,6 +24,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <num.h>
+#include "../include/allocator.h"
 #include "../include/allocator_strict.h"
 #include "allocator_strict_kept_blocks.h"
 #include "allocator_strict_marks.h"
@@ -287,6 +288,22 @@ enum allocator_status allocator_strict_start(struct allocator_strict *strict, si
   strict->request_count = 0;
   strict->mistake_count = 0;
   return ALLOCATOR_OK;
+}
+
+/** {@inheritdoc} */
+enum allocator_status allocator_strict_install(struct allocator_strict *strict, size_t kept_size) {
+  const struct allocator *source = choose_strict_source(strict, NULL);
+  if (source == NULL) {
+    return ALLOCATOR_BAD_ARGUMENT;
+  }
+
+  // The choice comes first: a strict allocator that is in use already keeps its table then.
+  struct allocator functions = allocator_strict_functions(strict);
+  enum allocator_status status = allocator_set(&functions);
+  if (status != ALLOCATOR_OK) {
+    return status;
+  }
+  return allocator_strict_start(strict, kept_size, source);
 }
 
 /** {@inheritdoc} */

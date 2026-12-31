@@ -93,6 +93,24 @@ struct allocator_arena {
 enum allocator_status allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size);
 
 /**
+ * Start an arena, and set it as the allocator of the program: every block comes from its array from
+ * now on. It is the first thing that a program does, because allocator_set() has to come before the
+ * first block.
+ *
+ * @param struct allocator_arena *arena
+ *   The arena.
+ * @param void *memory
+ *   The array, as for allocator_arena_start().
+ * @param size_t size
+ *   Its size in bytes.
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is set. ALLOCATOR_BAD_ARGUMENT in the cases of allocator_arena_start(),
+ *   and ALLOCATOR_TOO_LATE when an allocator is set or a block was asked for already.
+ */
+enum allocator_status allocator_arena_install(struct allocator_arena *arena, void *memory, size_t size);
+
+/**
  * Give an arena as an allocator, for allocator_set() or as the source of another one.
  *
  * @param struct allocator_arena *arena

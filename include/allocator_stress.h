@@ -437,6 +437,20 @@ struct allocator_stress {
 enum allocator_status allocator_stress_start(struct allocator_stress *stress, const struct allocator *source);
 
 /**
+ * Start a stress allocator in front of malloc(), and set it as the allocator of the program. A
+ * program does that once, before its first block, and can then run as many jobs as it likes.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when every block of the program goes through it from now on. ALLOCATOR_TOO_LATE
+ *   when an allocator is set or a block was asked for already. ALLOCATOR_BAD_ARGUMENT when the
+ *   stress allocator is NULL, or in a build without malloc().
+ */
+enum allocator_status allocator_stress_install(struct allocator_stress *stress);
+
+/**
  * Set the start number of the random rounds, for other ones than those of the last
  * run. Without this call, it is 1.
  *

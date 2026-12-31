@@ -43,6 +43,12 @@ for `size_t`, `int`, `char` and `float`, each also with `_zeroed` in its name. A
 `size_t` takes its rows and columns: `allocator_allocate_double_table()`. A text takes its length:
 `allocator_allocate_text()` adds the closing zero byte. The old calls stay.
 
+One call starts an allocator and sets it for the program, in the place of `_start()`, `_functions()`
+and `allocator_set()`: `allocator_arena_install()`, `allocator_pool_install()`,
+`allocator_strict_install()`, `allocator_stress_install()` and
+`allocator_counter_install_measuring()`. The three old steps stay, for an allocator in front of
+another one.
+
 The functions of `allocator_size.h` and `allocator_overlap.h` stand in the headers now. A library
 that calls nothing else needs only the two files, and can take `-lallocator` away.
 
