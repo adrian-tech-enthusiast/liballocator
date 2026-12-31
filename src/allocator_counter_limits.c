@@ -24,6 +24,7 @@
 #include <stdint.h>
 #include "../include/allocator_counter_limits.h"
 #include "allocator_counter_measured.h"
+#include "allocator_counter_started.h"
 #include "block_table.h"
 
 /**
@@ -265,7 +266,7 @@ enum allocator_status allocator_counter_limit_total(struct allocator_counter *co
 
 /** {@inheritdoc} */
 enum allocator_status allocator_counter_limit_block(struct allocator_counter *counter, size_t size) {
-  if (counter == NULL || size == 0) {
+  if (!allocator_internal_is_started_counter(counter) || size == 0) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
   atomic_store(&counter->block_limit, size);

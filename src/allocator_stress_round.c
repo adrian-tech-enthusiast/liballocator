@@ -354,6 +354,25 @@ static void end_round(struct allocator_stress *stress) {
   look_for_left_block(stress);
 }
 
+/** {@inheritdoc} */
+bool allocator_internal_is_started_stress(const struct allocator_stress *stress) {
+  return stress != NULL && allocator_internal_is_complete(&stress->source);
+}
+
+/**
+ * Put the functions of a stress allocator together. It doesn't have to be started.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ *
+ * @return struct allocator
+ *   The allocator.
+ */
+static struct allocator make_stress_functions(struct allocator_stress *stress) {
+  struct allocator functions = {.allocate = allocate_under_stress, .resize = resize_under_stress, .release = free_under_stress, .context = stress};
+  return functions;
+}
+
 /**
  * Choose where the blocks of a stress allocator come from.
  *
@@ -370,7 +389,7 @@ static const struct allocator* choose_stress_source(struct allocator_stress *str
   if (stress == NULL) {
     return NULL;
   }
-  struct allocator own_functions = allocator_stress_functions(stress);
+  struct allocator own_functions = make_stress_functions(stress);
   return allocator_internal_source_or_default(source, &own_functions);
 }
 
@@ -397,7 +416,7 @@ enum allocator_status allocator_stress_install(struct allocator_stress *stress) 
   }
 
   // The choice comes first: a stress allocator that is in use already keeps its table then.
-  struct allocator functions = allocator_stress_functions(stress);
+  struct allocator functions = make_stress_functions(stress);
   enum allocator_status status = allocator_set(&functions);
   if (status != ALLOCATOR_OK) {
     return status;
@@ -407,7 +426,7 @@ enum allocator_status allocator_stress_install(struct allocator_stress *stress) 
 
 /** {@inheritdoc} */
 void allocator_stress_set_seed(struct allocator_stress *stress, size_t seed) {
-  if (stress == NULL) {
+  if (!allocator_internal_is_started_stress(stress)) {
     return;
   }
   stress->seed = seed;
@@ -415,11 +434,10 @@ void allocator_stress_set_seed(struct allocator_stress *stress, size_t seed) {
 
 /** {@inheritdoc} */
 struct allocator allocator_stress_functions(struct allocator_stress *stress) {
-  if (stress == NULL) {
+  if (!allocator_internal_is_started_stress(stress)) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {.allocate = allocate_under_stress, .resize = resize_under_stress, .release = free_under_stress, .context = stress};
-  return functions;
+  return make_stress_functions(stress);
 }
 
 /** {@inheritdoc} */

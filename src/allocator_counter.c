@@ -26,6 +26,7 @@
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "allocator_counter_measured.h"
+#include "allocator_counter_started.h"
 #include "block_table.h"
 #include "complete_allocator.h"
 
@@ -155,6 +156,20 @@ static void free_and_count(void *block, void *context) {
 }
 
 /**
+ * Put the functions of a counter together. It doesn't have to be started.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ *
+ * @return struct allocator
+ *   The allocator.
+ */
+static struct allocator make_counter_functions(struct allocator_counter *counter) {
+  struct allocator functions = {.allocate = allocate_and_count, .resize = resize_and_count, .release = free_and_count, .context = counter};
+  return functions;
+}
+
+/**
  * Choose where the blocks of a counter come from.
  *
  * @param struct allocator_counter *counter
@@ -170,7 +185,7 @@ static const struct allocator* counter_choose_source(struct allocator_counter *c
   if (counter == NULL) {
     return NULL;
   }
-  struct allocator own_functions = allocator_counter_functions(counter);
+  struct allocator own_functions = make_counter_functions(counter);
   return allocator_internal_source_or_default(source, &own_functions);
 }
 
@@ -203,7 +218,7 @@ enum allocator_status allocator_counter_install(struct allocator_counter *counte
   }
 
   // The choice comes first: a counter that is in use already keeps its counts then.
-  struct allocator functions = allocator_counter_functions(counter);
+  struct allocator functions = make_counter_functions(counter);
   enum allocator_status status = allocator_set(&functions);
   if (status != ALLOCATOR_OK) {
     return status;
@@ -217,17 +232,21 @@ struct allocator_counter* allocator_counter_of_program(void) {
 }
 
 /** {@inheritdoc} */
+bool allocator_internal_is_started_counter(const struct allocator_counter *counter) {
+  return counter != NULL && allocator_internal_is_complete(&counter->source);
+}
+
+/** {@inheritdoc} */
 struct allocator allocator_counter_functions(struct allocator_counter *counter) {
-  if (counter == NULL) {
+  if (!allocator_internal_is_started_counter(counter)) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {.allocate = allocate_and_count, .resize = resize_and_count, .release = free_and_count, .context = counter};
-  return functions;
+  return make_counter_functions(counter);
 }
 
 /** {@inheritdoc} */
 size_t allocator_counter_blocks(const struct allocator_counter *counter) {
-  if (counter == NULL) {
+  if (!allocator_internal_is_started_counter(counter)) {
     return SIZE_MAX;
   }
   return atomic_load(&counter->block_count);
@@ -240,7 +259,7 @@ size_t allocator_counter_blocks_of_context(const void *context) {
 
 /** {@inheritdoc} */
 size_t allocator_counter_calls(const struct allocator_counter *counter) {
-  if (counter == NULL) {
+  if (!allocator_internal_is_started_counter(counter)) {
     return SIZE_MAX;
   }
   return atomic_load(&counter->call_count);

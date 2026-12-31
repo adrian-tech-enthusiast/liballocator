@@ -335,6 +335,33 @@ static void* resize_in_arena(void *block, size_t size, void *context) {
 }
 
 /**
+ * Tell whether there is an arena that was started.
+ *
+ * @param const struct allocator_arena *arena
+ *   The arena, or NULL.
+ *
+ * @return bool
+ *   True when it has an array, which its start gives it.
+ */
+static bool arena_is_started(const struct allocator_arena *arena) {
+  return arena != NULL && arena->memory != NULL;
+}
+
+/**
+ * Put the functions of an arena together. It doesn't have to be started.
+ *
+ * @param struct allocator_arena *arena
+ *   The arena.
+ *
+ * @return struct allocator
+ *   The allocator.
+ */
+static struct allocator arena_make_functions(struct allocator_arena *arena) {
+  struct allocator functions = {.allocate = allocate_in_arena, .resize = resize_in_arena, .release = free_in_arena, .context = arena};
+  return functions;
+}
+
+/**
  * Tell whether an arena can start, without a change to anything.
  *
  * @param const struct allocator_arena *arena
@@ -378,7 +405,7 @@ enum allocator_status allocator_arena_install(struct allocator_arena *arena, voi
   }
 
   // The choice comes first: an arena that is in use already keeps its blocks then.
-  struct allocator functions = allocator_arena_functions(arena);
+  struct allocator functions = arena_make_functions(arena);
   enum allocator_status status = allocator_set(&functions);
   if (status != ALLOCATOR_OK) {
     return status;
@@ -388,16 +415,15 @@ enum allocator_status allocator_arena_install(struct allocator_arena *arena, voi
 
 /** {@inheritdoc} */
 struct allocator allocator_arena_functions(struct allocator_arena *arena) {
-  if (arena == NULL) {
+  if (!arena_is_started(arena)) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {.allocate = allocate_in_arena, .resize = resize_in_arena, .release = free_in_arena, .context = arena};
-  return functions;
+  return arena_make_functions(arena);
 }
 
 /** {@inheritdoc} */
 size_t allocator_arena_needed_size(const struct allocator_arena *arena) {
-  if (arena == NULL) {
+  if (!arena_is_started(arena)) {
     return SIZE_MAX;
   }
   if (arena->highest_end == 0) {
@@ -413,7 +439,7 @@ size_t allocator_arena_needed_size(const struct allocator_arena *arena) {
 
 /** {@inheritdoc} */
 size_t allocator_arena_free_bytes(const struct allocator_arena *arena) {
-  if (arena == NULL) {
+  if (!arena_is_started(arena)) {
     return SIZE_MAX;
   }
   size_t free_size = 0;
@@ -427,7 +453,7 @@ size_t allocator_arena_free_bytes(const struct allocator_arena *arena) {
 
 /** {@inheritdoc} */
 size_t allocator_arena_largest_block(const struct allocator_arena *arena) {
-  if (arena == NULL) {
+  if (!arena_is_started(arena)) {
     return SIZE_MAX;
   }
   size_t largest_size = 0;

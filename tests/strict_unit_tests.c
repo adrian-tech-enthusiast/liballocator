@@ -232,7 +232,7 @@ static int finish_setup(struct strict_setup *setup, size_t expected_count, const
 }
 
 /**
- * Start strict allocators that are refused.
+ * Start a strict allocator, and then again with sources that are refused.
  *
  * @return int
  *   The number of tests that failed.
@@ -242,13 +242,14 @@ static int test_start(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator without_resize = *plain;
   without_resize.resize = NULL;
+  enum allocator_status first_status = allocator_strict_start(&strict, 0, plain);
   struct allocator own_functions = allocator_strict_functions(&strict);
   enum allocator_status strict_status = allocator_strict_start(NULL, 0, plain);
   enum allocator_status source_status = allocator_strict_start(&strict, 0, &without_resize);
   enum allocator_status own_status = allocator_strict_start(&strict, 0, &own_functions);
   int failure_count = unit_test_report("allocator_strict_start()", strict_status == ALLOCATOR_BAD_ARGUMENT, "no strict allocator is refused");
   failure_count += unit_test_report("allocator_strict_start()", source_status == ALLOCATOR_BAD_ARGUMENT, "a source that can't resize is refused");
-  failure_count += unit_test_report("allocator_strict_start()", own_status == ALLOCATOR_BAD_ARGUMENT, "the strict allocator itself is refused as its source");
+  failure_count += unit_test_report("allocator_strict_start()", first_status == ALLOCATOR_OK && own_status == ALLOCATOR_BAD_ARGUMENT, "the strict allocator itself is refused as its source");
   return failure_count;
 }
 

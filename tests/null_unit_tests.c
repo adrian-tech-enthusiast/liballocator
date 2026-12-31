@@ -15,13 +15,15 @@
 
 /**
  * @file null_unit_tests.c
- * @brief The answers that every allocator gives when there is none.
+ * @brief The answers that every allocator gives when there is none, or when nobody started it.
  */
 
+#include <stdatomic.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <test.h>
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
@@ -34,46 +36,118 @@
 #include "null_unit_tests.h"
 
 /**
+ * One allocator of each kind that can't work.
+ */
+struct unready_allocators {
+
+  /**
+   * What is wrong with them, for the lines of the tests.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The counter.
+   *
+   * @var struct allocator_counter *counter.
+   */
+  struct allocator_counter *counter;
+
+  /**
+   * The strict allocator.
+   *
+   * @var struct allocator_strict *strict.
+   */
+  struct allocator_strict *strict;
+
+  /**
+   * The stress allocator.
+   *
+   * @var struct allocator_stress *stress.
+   */
+  struct allocator_stress *stress;
+
+  /**
+   * The arena.
+   *
+   * @var struct allocator_arena *arena.
+   */
+  struct allocator_arena *arena;
+
+  /**
+   * The pool.
+   *
+   * @var struct allocator_pool *pool.
+   */
+  struct allocator_pool *pool;
+};
+
+/**
+ * Report one check, with what is wrong with the allocator in its line.
+ *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
+ * @param const char *name
+ *   What was asked.
+ * @param bool is_passed
+ *   True when the answer is right.
+ *
+ * @return int
+ *   0 when it is; otherwise 1.
+ */
+static int report_unready(const struct unready_allocators *unready, const char *name, bool is_passed) {
+  return unit_test_report(name, is_passed, unready->name);
+}
+
+/**
  * Check that a counter refuses the functions of an allocator that isn't there.
  *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
  * @param struct allocator functions
- *   The functions.
+ *   The functions of one of them.
  * @param const char *name
- *   Whose they are.
+ *   Which call gave them.
  *
  * @return int
  *   0 when there is no function, and the counter doesn't start; otherwise 1.
  */
-static int check_functions(struct allocator functions, const char *name) {
+static int check_functions(const struct unready_allocators *unready, struct allocator functions, const char *name) {
   struct allocator_counter counter;
   bool is_empty = functions.allocate == NULL && functions.resize == NULL && functions.release == NULL;
   enum allocator_status start_status = allocator_counter_start(&counter, &functions);
-  return unit_test_report("the functions of NULL", is_empty && start_status == ALLOCATOR_BAD_ARGUMENT, name);
+  return report_unready(unready, name, is_empty && start_status == ALLOCATOR_BAD_ARGUMENT);
 }
 
 /**
  * Ask for the functions of each allocator.
  *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
+ *
  * @return int
  *   The number of tests that failed.
  */
-static int test_functions(void) {
-  struct allocator counter = allocator_counter_functions(NULL);
-  struct allocator strict = allocator_strict_functions(NULL);
-  struct allocator stress = allocator_stress_functions(NULL);
-  struct allocator arena = allocator_arena_functions(NULL);
-  struct allocator pool = allocator_pool_functions(NULL);
-  int failure_count = check_functions(counter, "a counter");
-  failure_count += check_functions(strict, "a strict allocator");
-  failure_count += check_functions(stress, "a stress allocator");
-  failure_count += check_functions(arena, "an arena");
-  failure_count += check_functions(pool, "a pool");
+static int test_functions(const struct unready_allocators *unready) {
+  struct allocator counter = allocator_counter_functions(unready->counter);
+  struct allocator strict = allocator_strict_functions(unready->strict);
+  struct allocator stress = allocator_stress_functions(unready->stress);
+  struct allocator arena = allocator_arena_functions(unready->arena);
+  struct allocator pool = allocator_pool_functions(unready->pool);
+  int failure_count = check_functions(unready, counter, "allocator_counter_functions()");
+  failure_count += check_functions(unready, strict, "allocator_strict_functions()");
+  failure_count += check_functions(unready, stress, "allocator_stress_functions()");
+  failure_count += check_functions(unready, arena, "allocator_arena_functions()");
+  failure_count += check_functions(unready, pool, "allocator_pool_functions()");
   return failure_count;
 }
 
 /**
  * Check that a function gives SIZE_MAX, and no 0 that looks like a result.
  *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
  * @param size_t number
  *   What it gave.
  * @param const char *name
@@ -82,74 +156,180 @@ static int test_functions(void) {
  * @return int
  *   0 when it is SIZE_MAX; otherwise 1.
  */
-static int check_number(size_t number, const char *name) {
-  return unit_test_report(name, number == SIZE_MAX, "SIZE_MAX for NULL");
+static int check_number(const struct unready_allocators *unready, size_t number, const char *name) {
+  return report_unready(unready, name, number == SIZE_MAX);
 }
 
 /**
  * Ask a counter and a strict allocator for each number.
  *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
+ *
  * @return int
  *   The number of tests that failed.
  */
-static int test_counted_numbers(void) {
-  size_t block_count = allocator_counter_blocks(NULL);
-  size_t context_count = allocator_counter_blocks_of_context(NULL);
-  size_t call_count = allocator_counter_calls(NULL);
-  size_t byte_count = allocator_counter_bytes(NULL);
-  size_t peak = allocator_counter_peak(NULL);
-  size_t mistake_count = allocator_strict_check(NULL);
-  size_t last_mistake_count = allocator_strict_finish(NULL);
-  int failure_count = check_number(block_count, "allocator_counter_blocks()");
-  failure_count += check_number(context_count, "allocator_counter_blocks_of_context()");
-  failure_count += check_number(call_count, "allocator_counter_calls()");
-  failure_count += check_number(byte_count, "allocator_counter_bytes()");
-  failure_count += check_number(peak, "allocator_counter_peak()");
-  failure_count += check_number(mistake_count, "allocator_strict_check()");
-  failure_count += check_number(last_mistake_count, "allocator_strict_finish()");
+static int test_counted_numbers(const struct unready_allocators *unready) {
+  size_t block_count = allocator_counter_blocks(unready->counter);
+  size_t context_count = allocator_counter_blocks_of_context(unready->counter);
+  size_t call_count = allocator_counter_calls(unready->counter);
+  size_t byte_count = allocator_counter_bytes(unready->counter);
+  size_t peak = allocator_counter_peak(unready->counter);
+  size_t mistake_count = allocator_strict_check(unready->strict);
+  size_t last_mistake_count = allocator_strict_finish(unready->strict);
+  int failure_count = check_number(unready, block_count, "allocator_counter_blocks()");
+  failure_count += check_number(unready, context_count, "allocator_counter_blocks_of_context()");
+  failure_count += check_number(unready, call_count, "allocator_counter_calls()");
+  failure_count += check_number(unready, byte_count, "allocator_counter_bytes()");
+  failure_count += check_number(unready, peak, "allocator_counter_peak()");
+  failure_count += check_number(unready, mistake_count, "allocator_strict_check()");
+  failure_count += check_number(unready, last_mistake_count, "allocator_strict_finish()");
   return failure_count;
 }
 
 /**
  * Ask an arena and a pool for each number.
  *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
+ *
  * @return int
  *   The number of tests that failed.
  */
-static int test_numbers_of_arrays(void) {
-  size_t needed_size = allocator_arena_needed_size(NULL);
-  size_t free_size = allocator_arena_free_bytes(NULL);
-  size_t largest_size = allocator_arena_largest_block(NULL);
-  size_t capacity = allocator_pool_capacity(NULL);
-  size_t needed_count = allocator_pool_needed_blocks(NULL);
-  int failure_count = check_number(needed_size, "allocator_arena_needed_size()");
-  failure_count += check_number(free_size, "allocator_arena_free_bytes()");
-  failure_count += check_number(largest_size, "allocator_arena_largest_block()");
-  failure_count += check_number(capacity, "allocator_pool_capacity()");
-  failure_count += check_number(needed_count, "allocator_pool_needed_blocks()");
+static int test_numbers_of_arrays(const struct unready_allocators *unready) {
+  size_t needed_size = allocator_arena_needed_size(unready->arena);
+  size_t free_size = allocator_arena_free_bytes(unready->arena);
+  size_t largest_size = allocator_arena_largest_block(unready->arena);
+  size_t capacity = allocator_pool_capacity(unready->pool);
+  size_t needed_count = allocator_pool_needed_blocks(unready->pool);
+  int failure_count = check_number(unready, needed_size, "allocator_arena_needed_size()");
+  failure_count += check_number(unready, free_size, "allocator_arena_free_bytes()");
+  failure_count += check_number(unready, largest_size, "allocator_arena_largest_block()");
+  failure_count += check_number(unready, capacity, "allocator_pool_capacity()");
+  failure_count += check_number(unready, needed_count, "allocator_pool_needed_blocks()");
   return failure_count;
+}
+
+/**
+ * Take a finding, and do nothing with it.
+ *
+ * @param const struct allocator_finding *finding
+ *   Not used.
+ * @param void *context
+ *   Not used.
+ */
+static void tell_nobody(const struct allocator_finding *finding, void *context) {
+  (void)finding;
+  (void)context;
 }
 
 /**
  * Call each function that changes something: the ones with a status refuse, and the
  * others do nothing.
  *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
+ *
  * @return int
  *   The number of tests that failed.
  */
-static int test_changes(void) {
-  enum allocator_status limit_status = allocator_counter_limit_total(NULL, 1);
+static int test_changes(const struct unready_allocators *unready) {
+  enum allocator_status limit_status = allocator_counter_limit_total(unready->counter, 1);
   const struct allocator *plain = plain_allocator();
-  enum allocator_status larger_status = allocator_pool_set_larger(NULL, plain);
-  enum allocator_status block_status = allocator_counter_limit_block(NULL, 1);
-  allocator_counter_fail_once(NULL, 1);
-  allocator_counter_fail_from(NULL, 1);
-  allocator_counter_fail_none(NULL);
-  allocator_strict_set_report(NULL, NULL, NULL);
-  allocator_stress_set_seed(NULL, 1);
-  int failure_count = unit_test_report("allocator_counter_limit_total()", limit_status == ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
-  failure_count += unit_test_report("allocator_counter_limit_block()", block_status == ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
-  failure_count += unit_test_report("allocator_pool_set_larger()", larger_status == ALLOCATOR_BAD_ARGUMENT, "NULL in place of the pool is refused");
+  enum allocator_status larger_status = allocator_pool_set_larger(unready->pool, plain);
+  enum allocator_status block_status = allocator_counter_limit_block(unready->counter, 1);
+  allocator_counter_fail_once(unready->counter, 1);
+  allocator_counter_fail_from(unready->counter, 1);
+  allocator_counter_fail_none(unready->counter);
+  allocator_strict_set_report(unready->strict, tell_nobody, NULL);
+  allocator_stress_set_seed(unready->stress, 1);
+  int failure_count = report_unready(unready, "allocator_counter_limit_total()", limit_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += report_unready(unready, "allocator_counter_limit_block()", block_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += report_unready(unready, "allocator_pool_set_larger()", larger_status == ALLOCATOR_BAD_ARGUMENT);
+  return failure_count;
+}
+
+/**
+ * Count how often this job is called. It needs no memory.
+ *
+ * @param void *context
+ *   The count, a size_t.
+ *
+ * @return enum allocator_job_result
+ *   ALLOCATOR_JOB_DONE.
+ */
+static enum allocator_job_result count_call(void *context) {
+  size_t *call_count = context;
+  (*call_count)++;
+  return ALLOCATOR_JOB_DONE;
+}
+
+/**
+ * Run a job with a counter and with a stress allocator. It is never called, and no run is
+ * right.
+ *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_runs(const struct unready_allocators *unready) {
+  size_t call_count = 0;
+  const struct allocator_counter_job job = {.run = count_call, .context = &call_count};
+  const struct allocator_round round = {.kind = ALLOCATOR_ROUND_ONE, .first = 1};
+  struct allocator_counter_report alone = allocator_counter_fail_each(unready->counter, 1, count_call, &call_count);
+  struct allocator_counter_report all_after = allocator_counter_fail_from_each(unready->counter, 1, count_call, &call_count);
+  struct allocator_counter_result both_ways = allocator_counter_fail_both_ways(unready->counter, &job);
+  struct allocator_stress_report run = allocator_stress_run(unready->stress, 1, count_call, &call_count);
+  struct allocator_stress_report repeated = allocator_stress_repeat(unready->stress, &round, count_call, &call_count);
+  const char *text = (unready->counter == NULL) ? "there is no counter" : "the counter wasn't started";
+  bool is_text_right = (strcmp(both_ways.text, text) == 0);
+  int failure_count = report_unready(unready, "allocator_counter_fail_each()", alone.wrong_count == 1);
+  failure_count += report_unready(unready, "allocator_counter_fail_from_each()", all_after.wrong_count == 1);
+  failure_count += report_unready(unready, "allocator_counter_fail_both_ways()", !both_ways.is_right && is_text_right);
+  failure_count += report_unready(unready, "allocator_stress_run()", run.problem == ALLOCATOR_STRESS_NOT_RUN);
+  failure_count += report_unready(unready, "allocator_stress_repeat()", repeated.problem == ALLOCATOR_STRESS_NOT_RUN);
+  failure_count += report_unready(unready, "none of these calls runs the job", call_count == 0);
+  return failure_count;
+}
+
+/**
+ * Ask allocators that can't work for everything.
+ *
+ * @param const struct unready_allocators *unready
+ *   The allocators.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_unready(const struct unready_allocators *unready) {
+  int failure_count = test_functions(unready);
+  failure_count += test_counted_numbers(unready);
+  failure_count += test_numbers_of_arrays(unready);
+  failure_count += test_changes(unready);
+  failure_count += test_runs(unready);
+  return failure_count;
+}
+
+/**
+ * Ask allocators that nobody started, and look at their bytes afterwards.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_unstarted(void) {
+  static struct allocator_counter counter;
+  static struct allocator_strict strict;
+  static struct allocator_stress stress;
+  static struct allocator_arena arena;
+  static struct allocator_pool pool;
+  const struct unready_allocators unstarted = {.name = "nobody started it", .counter = &counter, .strict = &strict, .stress = &stress, .arena = &arena, .pool = &pool};
+  int failure_count = test_unready(&unstarted);
+  bool is_counter_same = atomic_load(&counter.first_failure) == 0 && atomic_load(&counter.last_failure) == 0 && atomic_load(&counter.block_limit) == 0;
+  failure_count += unit_test_report("a counter that nobody started", is_counter_same, "it is as it was");
+  failure_count += unit_test_report("a strict allocator that nobody started", strict.report == NULL, "it is as it was");
+  failure_count += unit_test_report("a stress allocator that nobody started", stress.seed == 0, "it is as it was");
   return failure_count;
 }
 
@@ -201,10 +381,9 @@ static int test_installs_in_arrays(void) {
 
 /** {@inheritdoc} */
 int run_null_unit_tests(void) {
-  int failure_count = test_functions();
-  failure_count += test_counted_numbers();
-  failure_count += test_numbers_of_arrays();
-  failure_count += test_changes();
+  const struct unready_allocators nobody = {.name = "NULL is refused", .counter = NULL, .strict = NULL, .stress = NULL, .arena = NULL, .pool = NULL};
+  int failure_count = test_unready(&nobody);
+  failure_count += test_unstarted();
   failure_count += test_installs();
   failure_count += test_installs_in_arrays();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

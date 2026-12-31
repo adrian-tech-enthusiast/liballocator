@@ -249,6 +249,33 @@ static size_t pool_count_blocks(const void *memory, size_t size, size_t block_un
 }
 
 /**
+ * Tell whether there is a pool that was started.
+ *
+ * @param const struct allocator_pool *pool
+ *   The pool, or NULL.
+ *
+ * @return bool
+ *   True when it has an array, which its start gives it.
+ */
+static bool pool_is_started(const struct allocator_pool *pool) {
+  return pool != NULL && pool->memory != NULL;
+}
+
+/**
+ * Put the functions of a pool together. It doesn't have to be started.
+ *
+ * @param struct allocator_pool *pool
+ *   The pool.
+ *
+ * @return struct allocator
+ *   The allocator.
+ */
+static struct allocator pool_make_functions(struct allocator_pool *pool) {
+  struct allocator functions = {.allocate = allocate_in_pool, .resize = resize_in_pool, .release = free_in_pool, .context = pool};
+  return functions;
+}
+
+/**
  * Tell whether a pool can start, without a change to anything.
  *
  * @param const struct allocator_pool *pool
@@ -296,7 +323,7 @@ enum allocator_status allocator_pool_install(struct allocator_pool *pool, size_t
   }
 
   // The choice comes first: a pool that is in use already keeps its blocks then.
-  struct allocator functions = allocator_pool_functions(pool);
+  struct allocator functions = pool_make_functions(pool);
   enum allocator_status status = allocator_set(&functions);
   if (status != ALLOCATOR_OK) {
     return status;
@@ -333,7 +360,7 @@ static bool pool_stands_in_row(const struct allocator_pool *pool, const struct a
 
 /** {@inheritdoc} */
 enum allocator_status allocator_pool_set_larger(struct allocator_pool *pool, const struct allocator *larger) {
-  if (pool == NULL || !allocator_internal_is_complete(larger) || pool_stands_in_row(pool, larger)) {
+  if (!pool_is_started(pool) || !allocator_internal_is_complete(larger) || pool_stands_in_row(pool, larger)) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
   if (pool->larger.allocate != NULL || pool->given_count > 0) {
@@ -345,16 +372,15 @@ enum allocator_status allocator_pool_set_larger(struct allocator_pool *pool, con
 
 /** {@inheritdoc} */
 struct allocator allocator_pool_functions(struct allocator_pool *pool) {
-  if (pool == NULL) {
+  if (!pool_is_started(pool)) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {.allocate = allocate_in_pool, .resize = resize_in_pool, .release = free_in_pool, .context = pool};
-  return functions;
+  return pool_make_functions(pool);
 }
 
 /** {@inheritdoc} */
 size_t allocator_pool_capacity(const struct allocator_pool *pool) {
-  if (pool == NULL) {
+  if (!pool_is_started(pool)) {
     return SIZE_MAX;
   }
   return pool->block_count;
@@ -362,7 +388,7 @@ size_t allocator_pool_capacity(const struct allocator_pool *pool) {
 
 /** {@inheritdoc} */
 size_t allocator_pool_needed_blocks(const struct allocator_pool *pool) {
-  if (pool == NULL) {
+  if (!pool_is_started(pool)) {
     return SIZE_MAX;
   }
   return pool->given_count;
