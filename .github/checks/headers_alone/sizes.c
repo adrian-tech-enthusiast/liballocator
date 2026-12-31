@@ -66,9 +66,13 @@ int main(void) {
   bool is_beside = !allocator_are_overlapping(room, 5, room + 5, 5);
   bool is_apart = allocator_are_apart(apart, 2);
   bool is_refused = !allocator_are_apart(shared, 2);
+  struct allocator_block read = allocator_read_doubles(NULL, 2);
+  struct allocator_block written = allocator_written_doubles(NULL, 2);
   int failure_count = report(product == 42 && large_product == SIZE_MAX, "allocator_size_multiply() without the library");
   failure_count += report(sum == 13 && large_sum == SIZE_MAX, "allocator_size_add() without the library");
   failure_count += report(is_shared && is_beside, "allocator_are_overlapping() without the library");
   failure_count += report(is_apart && is_refused, "allocator_are_apart() without the library");
+  failure_count += report(read.size == 2 * sizeof(double) && !read.is_written, "allocator_read_doubles() without the library");
+  failure_count += report(written.size == 2 * sizeof(double) && written.is_written, "allocator_written_doubles() without the library");
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

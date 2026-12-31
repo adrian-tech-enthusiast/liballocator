@@ -112,6 +112,8 @@ static const struct block_pair pairs[] = {
   {"an empty block at the end of the other one", 8, 5, 13, 0, false},
   {"two empty blocks in one place", 8, 0, 8, 0, false},
   {"a size that didn't fit, and a block behind the start", 8, SIZE_MAX, 10, 3, true},
+  {"a size that didn't fit, and the byte before the start", 8, SIZE_MAX, 7, 1, true},
+  {"a size that didn't fit, and an empty block", 8, SIZE_MAX, 10, 0, false},
 };
 
 /**

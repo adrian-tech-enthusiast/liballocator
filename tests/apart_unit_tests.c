@@ -223,10 +223,50 @@ static int check_all_lists(void) {
   return unit_test_report(SUBJECT, wrong_count == 0, "all lists of three small blocks, compared byte by byte");
 }
 
+/**
+ * Describe arrays of double, and compare each field.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int check_doubles(void) {
+  static const double values[6];
+  struct allocator_block read = allocator_read_doubles(values, 3);
+  struct allocator_block written = allocator_written_doubles(values + 2, 4);
+  struct allocator_block none = allocator_written_doubles(NULL, 3);
+  struct allocator_block large_read = allocator_read_doubles(values, SIZE_MAX / sizeof(double) + 1);
+  struct allocator_block large_written = allocator_written_doubles(values, SIZE_MAX / sizeof(double) + 1);
+  bool is_read_right = read.start == values && read.size == 3 * sizeof(double) && !read.is_written;
+  bool is_written_right = written.start == values + 2 && written.size == 4 * sizeof(double) && written.is_written;
+  int failure_count = unit_test_report("allocator_read_doubles()", is_read_right, "three values, which are only read");
+  failure_count += unit_test_report("allocator_written_doubles()", is_written_right, "four values, which are written");
+  failure_count += unit_test_report("allocator_written_doubles()", none.start == NULL && none.is_written, "an array that was left out");
+  failure_count += unit_test_report("allocator_read_doubles()", large_read.size == SIZE_MAX, "a number whose bytes don't fit");
+  return failure_count + unit_test_report("allocator_written_doubles()", large_written.size == SIZE_MAX, "a number whose bytes don't fit");
+}
+
+/**
+ * Check lists of arrays of double that share one value, or none.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int check_lists_of_doubles(void) {
+  static const double values[6];
+  const struct allocator_block shared[] = {allocator_read_doubles(values, 3), allocator_written_doubles(values + 2, 4)};
+  const struct allocator_block beside[] = {allocator_read_doubles(values, 2), allocator_written_doubles(values + 2, 4)};
+  bool is_shared_refused = !allocator_are_apart(shared, 2);
+  bool is_beside_right = allocator_are_apart(beside, 2);
+  int failure_count = unit_test_report(SUBJECT, is_shared_refused, "two arrays of double that share one value");
+  return failure_count + unit_test_report(SUBJECT, is_beside_right, "two arrays of double side by side");
+}
+
 /** {@inheritdoc} */
 int run_apart_unit_tests(void) {
   int failure_count = check_lists();
   failure_count += check_counts();
   failure_count += check_all_lists();
+  failure_count += check_doubles();
+  failure_count += check_lists_of_doubles();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

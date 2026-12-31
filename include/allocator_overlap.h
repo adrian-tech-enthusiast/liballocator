@@ -31,9 +31,11 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "allocator_size.h"
 
 /**
- * A block that a function reads or writes.
+ * A block that a function reads or writes. For an array of double, allocator_read_doubles() and
+ * allocator_written_doubles() fill it.
  */
 struct allocator_block {
 
@@ -46,7 +48,8 @@ struct allocator_block {
   const void *start;
 
   /**
-   * Its bytes. An empty block shares nothing.
+   * Its bytes. An empty block shares nothing. SIZE_MAX, a size that didn't fit, shares a byte with
+   * every block that isn't empty.
    *
    * @var size_t size.
    */
@@ -62,6 +65,38 @@ struct allocator_block {
 };
 
 /**
+ * Describe an array of double that a function only reads.
+ *
+ * @param const double *values
+ *   The array, or NULL when the caller left it out.
+ * @param size_t count
+ *   The number of values, and not of bytes.
+ *
+ * @return struct allocator_block
+ *   The block, for the list of allocator_are_apart().
+ */
+static inline struct allocator_block allocator_read_doubles(const double *values, size_t count) {
+  size_t size = allocator_size_multiply(count, sizeof(double));
+  return (struct allocator_block){.start = values, .size = size, .is_written = false};
+}
+
+/**
+ * Describe an array of double that a function writes, also when it reads it too.
+ *
+ * @param const double *values
+ *   The array, or NULL when the caller left it out.
+ * @param size_t count
+ *   The number of values, and not of bytes.
+ *
+ * @return struct allocator_block
+ *   The block, for the list of allocator_are_apart().
+ */
+static inline struct allocator_block allocator_written_doubles(const double *values, size_t count) {
+  size_t size = allocator_size_multiply(count, sizeof(double));
+  return (struct allocator_block){.start = values, .size = size, .is_written = true};
+}
+
+/**
  * Tell whether two blocks share a byte. Then a write into one of them changes the other, also when
  * they start at different addresses. A function that writes its result into an array of the caller
  * asks this before it starts.
@@ -69,7 +104,8 @@ struct allocator_block {
  * @param const void *first
  *   The one block. NULL shares nothing, whatever its size is.
  * @param size_t first_size
- *   Its bytes. An empty block shares nothing.
+ *   Its bytes. An empty block shares nothing, and SIZE_MAX, a size that didn't fit, shares a byte
+ *   with every other one.
  * @param const void *second
  *   The other one.
  * @param size_t second_size
@@ -85,6 +121,9 @@ static inline bool allocator_are_overlapping(const void *first, size_t first_siz
   if (first_size == 0 || second_size == 0) {
     return false;
   }
+  if (first_size == SIZE_MAX || second_size == SIZE_MAX) {
+    return true;
+  }
 
   // When they share a byte, the one that begins later begins inside the other. A difference below
   // 0 goes round to a very large number, which lies behind the end of each block.
@@ -95,7 +134,14 @@ static inline bool allocator_are_overlapping(const void *first, size_t first_siz
 
 /**
  * Tell whether no block that a function writes shares a byte with another one of its blocks. A
- * function with several arrays of its caller asks this once, before it starts.
+ * function with several arrays of its caller asks this once, before it starts:
+ *
+ *   const struct allocator_block blocks[] = {
+ *     allocator_read_doubles(input, rows * columns),
+ *     allocator_read_doubles(weights, columns),
+ *     allocator_written_doubles(output, rows),
+ *   };
+ *   if (!allocator_are_apart(blocks, sizeof(blocks) / sizeof(blocks[0]))) {
  *
  * Two blocks that are only read may share their bytes. Each other pair is compared, so the order of
  * the list doesn't matter. The time grows with the square of the number of blocks: the list is
