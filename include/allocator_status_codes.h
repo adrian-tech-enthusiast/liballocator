@@ -25,7 +25,8 @@
 #define ALLOCATOR_STATUS_CODES_H
 
 /**
- * How a call ended. After every answer but the first one, nothing has changed.
+ * How a call ended. After every answer but the first one, nothing has changed, unless the function
+ * says otherwise.
  */
 enum allocator_status {
 

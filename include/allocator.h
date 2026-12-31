@@ -24,6 +24,7 @@
  * 3. allocator_size.h works out a size that has several parts.
  * 4. allocator_overlap.h tells whether arrays share a byte.
  * 5. allocator_list.h is a list that grows.
+ * 6. allocator_arrays.h makes and frees all arrays of an object.
  *
  * allocator_float.h, allocator_arena.h and allocator_pool.h are for a program that asks for them.
  *
@@ -39,6 +40,7 @@
 #define ALLOCATOR_H
 
 #include <stddef.h>
+#include "allocator_arrays.h"
 #include "allocator_list.h"
 #include "allocator_overlap.h"
 #include "allocator_size.h"

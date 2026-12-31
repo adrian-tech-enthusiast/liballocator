@@ -16,6 +16,7 @@ program can replace. It stands before the memory functions of C
   be too short. Two more functions work out a size that has several parts.
 - **An array that grows:** one call makes room for the next item, and doubles the array when it is
   full.
+- **An object with several arrays** names each one once: two calls make and free them all.
 - **Blocks that overlap** are found with one call, before a result is written over a value that is
   still needed: two blocks, or all arrays of a function at once.
 - **Every refusal has a reason:** a call that can fail gives an `enum allocator_status`, with a
@@ -85,7 +86,7 @@ version 3.3.1:
    ```bash
    VERSION=v3.3.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
-   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
+   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_arrays allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
@@ -256,6 +257,64 @@ It prints:
 - **Without memory, it gives `NULL`,** and the list is as it was. Its items are still there, and it
   still has to be freed.
 - **`allocator_list_clear()` takes all items out,** and keeps the memory for the next ones.
+
+### An object with several arrays
+
+A struct with several arrays names each one twice, where it is made and where it is freed. An array
+that is forgotten in one of the two is lost, or used without an address. With a list, each array
+stands in one place:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+
+#define ARRAY_COUNT 3
+
+struct network {
+  size_t rows;
+  size_t columns;
+  double *weights;
+  double *bias;
+  size_t *order;
+};
+
+// The one place that knows the arrays.
+static void list_arrays(struct network *network, struct allocator_array *arrays_out) {
+  size_t cells = allocator_size_multiply(network->rows, network->columns);
+  arrays_out[0] = (struct allocator_array){.doubles = &network->weights, .count = cells};
+  arrays_out[1] = (struct allocator_array){.doubles = &network->bias, .count = network->rows};
+  arrays_out[2] = (struct allocator_array){.sizes = &network->order, .count = network->rows};
+}
+
+int main(void) {
+  struct network network = {.rows = 2, .columns = 3};
+  struct allocator_array arrays[ARRAY_COUNT];
+  list_arrays(&network, arrays);
+  enum allocator_status status = allocator_create_arrays(arrays, ARRAY_COUNT);
+  if (status != ALLOCATOR_OK) {
+    const char *text = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", text);
+    return EXIT_FAILURE;
+  }
+  network.weights[5] = 0.5;
+  printf("%.1f and %.1f, %zu\n", network.weights[0], network.weights[5], network.order[1]);
+  allocator_free_arrays(arrays, ARRAY_COUNT);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+0.0 and 0.5, 0
+```
+
+- **All arrays are there, or none.** After a failure, each field is `NULL`, so the function that
+  destroys the object can be called in any case.
+- **The sizes are looked at first,** before the first block. A list with a mistake is refused, such
+  as the same field in two entries.
+- **Every value is 0** at the start.
 
 ### A function that writes into arrays of its caller
 
@@ -1021,11 +1080,12 @@ Each function is described in its header:
 
 | Header | What it has |
 |---|---|
-| [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next five |
+| [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next six |
 | [`allocator_status_codes.h`](include/allocator_status_codes.h) | `enum allocator_status`, which says why a call failed |
 | [`allocator_type.h`](include/allocator_type.h) | `struct allocator`, and what `NULL` and `SIZE_MAX` mean everywhere |
 | [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, and blocks that share a byte |
 | [`allocator_list.h`](include/allocator_list.h) | a list that grows with each item. Its struct stands in `allocator_list_type.h` |
+| [`allocator_arrays.h`](include/allocator_arrays.h) | all arrays of an object, from one list |
 | [`allocator_arena.h`](include/allocator_arena.h), [`allocator_pool.h`](include/allocator_pool.h) | the memory of a device without `malloc()` |
 | [`allocator_float.h`](include/allocator_float.h) | arrays of `float` |
 | [`allocator_analyzer.h`](include/allocator_analyzer.h) | takes the place of `allocator.h` for gcc's analyzer. The functions that it reads then stand in `allocator_analyzer_functions.h` |
@@ -1054,6 +1114,7 @@ These belong to `liballocator_test`:
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_list_start()`, `allocator_list_add()` | start a list, and give the place for one more item |
 | `allocator_list_clear()`, `allocator_list_free()` | take all items out of a list, and free its memory |
+| `allocator_create_arrays()`, `allocator_free_arrays()` | make and free all arrays of an object from one list |
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
 | `allocator_are_overlapping()` | tells whether two blocks share a byte |
 | `allocator_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
@@ -1111,7 +1172,7 @@ arena and the pool. `liballocator_test` has the other three, and calls the first
 
 | Part | Files in `src/` |
 |---|---|
-| **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `allocator_list.c` is the list that grows |
+| **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `allocator_list.c` is the list that grows, and `allocator_arrays.c` makes the arrays of an object |
 | **Helpers for a caller** | `status_codes.c` has a sentence for each status. The functions for sizes and overlaps stand in their headers, so a program can use them without the library |
 | **The counter** | `allocator_counter.c` counts the requests and refuses chosen ones, `allocator_counter_limits.c` measures the blocks and sets the limits, `allocator_counter_failures.c` chooses the requests that fail and runs a job once for each of them, `allocator_counter_ways.c` does that in both ways, and `allocator_counter_text.c` puts the reports into words |
 | **The strict allocator** | `allocator_strict.c` takes the requests, `allocator_strict_marks.c` fills the blocks and looks at them, and `allocator_strict_kept_blocks.c` keeps the freed ones |

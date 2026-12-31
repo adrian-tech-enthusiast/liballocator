@@ -21,6 +21,7 @@
 #include <test.h>
 #include "apart_unit_tests.h"
 #include "arena_unit_tests.h"
+#include "arrays_unit_tests.h"
 #include "block_table_unit_tests.h"
 #include "counter_text_unit_tests.h"
 #include "counter_unit_tests.h"
@@ -60,6 +61,7 @@ static const struct unit_test_group groups[] = {
   {"the lists of numbers", run_number_list_unit_tests},
   {"the pool", run_pool_unit_tests},
   {"the list that grows", run_list_unit_tests},
+  {"the arrays of an object", run_arrays_unit_tests},
   {"two blocks that overlap", run_overlap_unit_tests},
   {"lists of blocks that overlap", run_apart_unit_tests},
   {"arrays of one type, tables and texts", run_typed_unit_tests},
