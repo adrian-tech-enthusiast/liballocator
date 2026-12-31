@@ -21,6 +21,7 @@ The compiler reports each of these calls:
 | Version 3 | Version 4 |
 |---|---|
 | `allocator_blocks_overlap()`, `allocator_blocks_are_apart()` | `allocator_are_overlapping()`, `allocator_are_apart()` |
+| `larger = allocator_make_room(items, count, &capacity, sizeof(*items))` | a `struct allocator_list`: `allocator_list_start(&list, sizeof(struct item))` once, and `place = allocator_list_add(&list)` for each item |
 | `allocator_pool_start(pool, memory, size, block_size)` | `allocator_pool_start(pool, block_size, memory, size)` |
 | `allocator_strict_start(strict, source, kept_size)` | `allocator_strict_start(strict, kept_size, source)` |
 | `allocator_counter_fail_each(counter, job, context, most_rounds)`, and `allocator_counter_fail_from_each()` in the same way | `allocator_counter_fail_each(counter, most_rounds, job, context)` |

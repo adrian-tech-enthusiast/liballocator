@@ -25,7 +25,7 @@
 #include "counter_text_unit_tests.h"
 #include "counter_unit_tests.h"
 #include "every_allocator_unit_tests.h"
-#include "make_room_unit_tests.h"
+#include "list_unit_tests.h"
 #include "measure_unit_tests.h"
 #include "null_unit_tests.h"
 #include "number_list_unit_tests.h"
@@ -59,7 +59,7 @@ static const struct unit_test_group groups[] = {
   {"the stress allocator", run_stress_unit_tests},
   {"the lists of numbers", run_number_list_unit_tests},
   {"the pool", run_pool_unit_tests},
-  {"allocator_make_room()", run_make_room_unit_tests},
+  {"the list that grows", run_list_unit_tests},
   {"two blocks that overlap", run_overlap_unit_tests},
   {"lists of blocks that overlap", run_apart_unit_tests},
   {"arrays of one type, tables and texts", run_typed_unit_tests},

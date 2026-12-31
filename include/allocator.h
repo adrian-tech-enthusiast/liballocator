@@ -23,6 +23,7 @@
  * 2. allocator_type.h has struct allocator, for a program that brings its own.
  * 3. allocator_size.h works out a size that has several parts.
  * 4. allocator_overlap.h tells whether arrays share a byte.
+ * 5. allocator_list.h is a list that grows.
  *
  * allocator_float.h, allocator_arena.h and allocator_pool.h are for a program that asks for them.
  *
@@ -38,6 +39,7 @@
 #define ALLOCATOR_H
 
 #include <stddef.h>
+#include "allocator_list.h"
 #include "allocator_overlap.h"
 #include "allocator_size.h"
 #include "allocator_status_codes.h"
@@ -69,7 +71,7 @@
  */
 enum allocator_status allocator_set(const struct allocator *allocator);
 
-#ifndef ALLOCATOR_FOR_ANALYZER // For gcc's analyzer, these five stand in allocator_analyzer_functions.h.
+#ifndef ALLOCATOR_FOR_ANALYZER // For gcc's analyzer, these four stand in allocator_analyzer_functions.h.
 
 /**
  * Allocate a block for a number of items, such as structs. For double, size_t, int and char, the
@@ -113,7 +115,8 @@ void* allocator_allocate_zeroed(size_t count, size_t size);
 
 /**
  * Give a block another size. It may move, and then the old address is no longer valid. The bytes
- * that fit into both sizes stay the same.
+ * that fit into both sizes stay the same. For an array that gets one item after the other, take the
+ * list of allocator_list.h.
  *
  * @param void *block
  *   The block, or NULL to allocate a new one.
@@ -128,28 +131,6 @@ void* allocator_allocate_zeroed(size_t count, size_t size);
  *   one.
  */
 void* allocator_resize(void *block, size_t count, size_t size);
-
-/**
- * Make room for one more item in an array that grows. When the array is full, its
- * capacity doubles, so many items cost few new blocks. The first block has room for 16.
- *
- * @param void *block
- *   The array, which allocator_free() frees at the end. NULL while there is none.
- * @param size_t count
- *   The number of items in it.
- * @param size_t *capacity
- *   How many items it has room for: 0 while there is no array. It changes only when the
- *   array gets larger. NULL is refused.
- * @param size_t size
- *   The size of one item. 0 is refused.
- *
- * @return void*
- *   The array with room for one more item, at its old or at a new address. NULL when
- *   there is no memory, when there are more items than room, or when only one of the
- *   array and its capacity is there: both are then as they were, and the array still has
- *   to be freed. So keep its old address until the call has given a new one.
- */
-void* allocator_make_room(void *block, size_t count, size_t *capacity, size_t size);
 
 /**
  * Free a block. errno stays as it was, also when the allocator behind it changes it. So a program

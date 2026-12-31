@@ -15,12 +15,12 @@
 
 /**
  * @file allocator_analyzer_functions.h
- * @brief The functions of allocator.h that ask for a block or free one, in words that gcc's static
- *   analyzer knows.
+ * @brief The functions of allocator.h that ask for a block or free one, and those of the list, in
+ *   words that gcc's static analyzer knows.
  *
- * allocator.h includes this header in place of its own five functions when ALLOCATOR_FOR_ANALYZER
- * is set, and no program includes it itself: allocator_analyzer.h says how to use it. The functions
- * for one type call these five, so the analyzer sees through them too.
+ * With ALLOCATOR_FOR_ANALYZER, allocator.h and allocator_list.h include this header in place of
+ * their own functions. No program includes it itself: allocator_analyzer.h says how to use it. The
+ * functions for one type, for a text and for a table call these, so the analyzer sees through them.
  */
 
 #ifndef ALLOCATOR_ANALYZER_FUNCTIONS_H
@@ -28,6 +28,7 @@
 
 #include <stddef.h>
 #include <stdlib.h>
+#include "allocator_list_type.h"
 
 /**
  * Allocate a block, as allocator.h says.
@@ -82,34 +83,6 @@ static inline void* allocator_resize(void *block, size_t count, size_t size) {
 }
 
 /**
- * Make room for one more item in an array that grows, as allocator.h says.
- *
- * @param void *block
- *   The array, or NULL.
- * @param size_t count
- *   The number of items in it.
- * @param size_t *capacity
- *   How many items it has room for.
- * @param size_t size
- *   The size of one item.
- *
- * @return void*
- *   The array with room for one more item, or NULL.
- */
-static inline void* allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
-  if (count < *capacity) {
-    return block;
-  }
-  size_t new_capacity = (*capacity == 0) ? 16 : *capacity * 2;
-  void *new_block = allocator_resize(block, new_capacity, size);
-  if (new_block == NULL) {
-    return NULL;
-  }
-  *capacity = new_capacity;
-  return new_block;
-}
-
-/**
  * Free a block, as allocator.h says.
  *
  * @param void *block
@@ -117,6 +90,66 @@ static inline void* allocator_make_room(void *block, size_t count, size_t *capac
  */
 static inline void allocator_free(void *block) {
   free(block);
+}
+
+/**
+ * Start a list, as allocator_list.h says.
+ *
+ * @param struct allocator_list *list
+ *   The list.
+ * @param size_t item_size
+ *   The bytes of one item.
+ */
+static inline void allocator_list_start(struct allocator_list *list, size_t item_size) {
+  *list = (struct allocator_list){.items = NULL, .count = 0, .capacity = 0, .item_size = item_size};
+}
+
+/**
+ * Add one item at the end of a list, as allocator_list.h says.
+ *
+ * @param struct allocator_list *list
+ *   The list.
+ *
+ * @return void*
+ *   The place of the item, or NULL.
+ */
+static inline void* allocator_list_add(struct allocator_list *list) {
+  if (list->count == list->capacity) {
+    size_t new_capacity = (list->capacity == 0) ? 16 : list->capacity * 2;
+    void *new_items = allocator_resize(list->items, new_capacity, list->item_size);
+    if (new_items == NULL) {
+      return NULL;
+    }
+    list->items = new_items;
+    list->capacity = new_capacity;
+  }
+  char *bytes = list->items;
+  char *place = &bytes[list->count * list->item_size];
+  list->count++;
+  return place;
+}
+
+/**
+ * Take all items out of a list, as allocator_list.h says.
+ *
+ * @param struct allocator_list *list
+ *   The list.
+ */
+static inline void allocator_list_clear(struct allocator_list *list) {
+  list->count = 0;
+}
+
+/**
+ * Free the memory of a list, as allocator_list.h says.
+ *
+ * @param struct allocator_list *list
+ *   The list.
+ */
+static inline void allocator_list_free(struct allocator_list *list) {
+  allocator_free(list->items);
+  list->items = NULL;
+  list->count = 0;
+  list->capacity = 0;
 }
 
 #endif // ALLOCATOR_ANALYZER_FUNCTIONS_H

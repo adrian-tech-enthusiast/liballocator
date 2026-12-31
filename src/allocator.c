@@ -26,7 +26,6 @@
 #include <string.h>
 #include "../include/allocator.h"
 #include "../include/allocator_size.h"
-#include "capacity.h"
 #include "complete_allocator.h"
 #include "default_allocator.h"
 
@@ -127,47 +126,6 @@ void* allocator_resize(void *block, size_t count, size_t size) {
   }
   const struct allocator *allocator = current_allocator();
   return allocator->resize(block, byte_count, allocator->context);
-}
-
-/**
- * Tell whether an array can grow.
- *
- * @param const void *block
- *   The array, or NULL.
- * @param size_t count
- *   The number of items in it.
- * @param const size_t *capacity
- *   How many items it has room for, or NULL.
- *
- * @return bool
- *   True when the three belong together. An array whose capacity is lost
- *   would get smaller.
- */
-static bool is_growing_array(const void *block, size_t count, const size_t *capacity) {
-  if (capacity == NULL) {
-    return false;
-  }
-  if (block == NULL) {
-    return *capacity == 0 && count == 0;
-  }
-  return *capacity != 0 && count <= *capacity;
-}
-
-/** {@inheritdoc} */
-void* allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
-  if (size == 0 || !is_growing_array(block, count, capacity)) {
-    return NULL;
-  }
-  if (count < *capacity) {
-    return block;
-  }
-  size_t new_capacity = allocator_internal_next_capacity(*capacity);
-  void *new_block = allocator_resize(block, new_capacity, size);
-  if (new_block == NULL) {
-    return NULL;
-  }
-  *capacity = new_capacity;
-  return new_block;
 }
 
 /** {@inheritdoc} */
