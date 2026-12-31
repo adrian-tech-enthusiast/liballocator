@@ -24,19 +24,25 @@ The compiler reports each of these calls:
 | `larger = allocator_make_room(items, count, &capacity, sizeof(*items))` | a `struct allocator_list`: `allocator_list_start(&list, sizeof(struct item))` once, and `place = allocator_list_add(&list)` for each item |
 | `allocator_pool_start(pool, memory, size, block_size)` | `allocator_pool_start(pool, block_size, memory, size)` |
 | `allocator_strict_start(strict, source, kept_size)` | `allocator_strict_start(strict, kept_size, source)` |
+| `unit_test_run_groups(groups, count, allocator_counter_blocks_of_context, counter)`, after `allocator_counter_install(counter)` | `allocator_counter_run_groups(groups, count)`, which does both |
 | `allocator_counter_fail_each(counter, job, context, most_rounds)`, and `allocator_counter_fail_from_each()` in the same way | `allocator_counter_fail_each(counter, most_rounds, job, context)` |
 | `allocator_stress_run(stress, job, context, most_rounds)` | `allocator_stress_run(stress, most_rounds, job, context)` |
 | `allocator_stress_repeat(stress, job, context, round)` | `allocator_stress_repeat(stress, round, job, context)` |
 | `is_right = allocator_counter_fail_both_ways(counter, &job, text, sizeof(text))` | `result = allocator_counter_fail_both_ways(counter, &job)`, a struct with `is_right` and `text` |
 | `is_right = allocator_counter_describe(&report, request_count, text, sizeof(text))` | `result = allocator_counter_describe(request_count, &report)`, the same struct |
 
-The counter has three headers now. `allocator_counter.h` has what most tests need, and doesn't
-include the two others:
+**The counter, the strict and the stress allocator are a library of their own,** `liballocator_test`.
+A finished program doesn't need it. A test links it before the first one:
+`-lallocator_test -lallocator`.
+
+The counter has four headers now. `allocator_counter.h` has what most tests need, and doesn't
+include the others:
 
 | Header | What moved there |
 |---|---|
 | `allocator_counter_failures.h` | `allocator_counter_fail_once()`, `_from()`, `_none()`, `_each()` and `_from_each()`, `allocator_counter_describe()` |
 | `allocator_counter_limits.h` | `allocator_counter_start_measuring()`, `_bytes()`, `_peak()`, `_limit_total()` and `_limit_block()` |
+| `allocator_counter_groups.h` | nothing. It is new, and has `allocator_counter_run_groups()` |
 
 New calls make a block for one type, without a `sizeof`: `allocator_allocate_double()`, and the same
 for `size_t`, `int`, `char` and `float`, each also with `_zeroed` in its name. A table of `double` or

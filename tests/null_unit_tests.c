@@ -28,6 +28,7 @@
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
 #include "../include/allocator_counter_failures.h"
+#include "../include/allocator_counter_groups.h"
 #include "../include/allocator_counter_limits.h"
 #include "../include/allocator_pool.h"
 #include "../include/allocator_stress.h"
@@ -171,14 +172,14 @@ static int check_number(const struct unready_allocators *unready, size_t number,
  */
 static int test_counted_numbers(const struct unready_allocators *unready) {
   size_t block_count = allocator_counter_blocks(unready->counter);
-  size_t context_count = allocator_counter_blocks_of_context(unready->counter);
+  size_t context_count = allocator_counter_blocks_for_groups(unready->counter);
   size_t call_count = allocator_counter_calls(unready->counter);
   size_t byte_count = allocator_counter_bytes(unready->counter);
   size_t peak = allocator_counter_peak(unready->counter);
   size_t mistake_count = allocator_strict_check(unready->strict);
   size_t last_mistake_count = allocator_strict_finish(unready->strict);
   int failure_count = check_number(unready, block_count, "allocator_counter_blocks()");
-  failure_count += check_number(unready, context_count, "allocator_counter_blocks_of_context()");
+  failure_count += check_number(unready, context_count, "allocator_counter_blocks_for_groups()");
   failure_count += check_number(unready, call_count, "allocator_counter_calls()");
   failure_count += check_number(unready, byte_count, "allocator_counter_bytes()");
   failure_count += check_number(unready, peak, "allocator_counter_peak()");

@@ -29,6 +29,7 @@
 #include "allocator_strict_kept_blocks.h"
 #include "allocator_strict_marks.h"
 #include "block_table.h"
+#include "chosen_source.h"
 #include "complete_allocator.h"
 
 /**

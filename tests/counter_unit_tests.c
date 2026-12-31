@@ -27,6 +27,7 @@
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
 #include "../include/allocator_counter_failures.h"
+#include "../include/allocator_counter_groups.h"
 #include "../include/allocator_counter_limits.h"
 #include "../include/allocator_pool.h"
 #include "chosen_allocator.h"
@@ -976,15 +977,15 @@ static int run_group_with_block(void) {
  * @return int
  *   The number of tests that failed.
  */
-static int test_blocks_of_context(void) {
+static int test_blocks_for_groups(void) {
   struct allocator_counter counter;
   int failure_count = choose_new_counter(&counter);
   void *earlier_block = allocator_allocate(1, 1);
-  size_t block_count = allocator_counter_blocks_of_context(&counter);
+  size_t block_count = allocator_counter_blocks_for_groups(&counter);
   const struct unit_test_group group = {"a group that a counter watches", run_group_with_block};
-  int status = unit_test_run_groups(&group, 1, allocator_counter_blocks_of_context, &counter);
-  failure_count += unit_test_report("allocator_counter_blocks_of_context()", block_count == 1, "it gives the blocks in use");
-  failure_count += unit_test_report("allocator_counter_blocks_of_context()", status == EXIT_SUCCESS, "libtest takes it for its groups");
+  int status = unit_test_run_groups(&group, 1, allocator_counter_blocks_for_groups, &counter);
+  failure_count += unit_test_report("allocator_counter_blocks_for_groups()", block_count == 1, "it gives the blocks in use");
+  failure_count += unit_test_report("allocator_counter_blocks_for_groups()", status == EXIT_SUCCESS, "libtest takes it for its groups");
   allocator_free(earlier_block);
   choose_allocator(NULL);
   return failure_count;
@@ -996,7 +997,7 @@ int run_counter_unit_tests(void) {
   failure_count += test_own_functions();
   failure_count += test_failing_source();
   failure_count += test_counts();
-  failure_count += test_blocks_of_context();
+  failure_count += test_blocks_for_groups();
   failure_count += test_failures();
   failure_count += test_each_in_turn();
   failure_count += test_rounds(&run_ways[0]);
