@@ -184,19 +184,6 @@ struct allocator_counter* allocator_counter_of_program(void);
 size_t allocator_counter_blocks(const struct allocator_counter *counter);
 
 /**
- * Give the number of blocks in use, as allocator_counter_blocks() does, to a caller that
- * doesn't know this library and only hands a context on: a test runner such as
- * unit_test_run_groups() of libtest, which finds the test that leaves a block.
- *
- * @param const void *context
- *   The counter.
- *
- * @return size_t
- *   The number of blocks; SIZE_MAX for NULL.
- */
-size_t allocator_counter_blocks_of_context(const void *context);
-
-/**
  * Give the number of calls that asked for memory: for a new block or for another size, also when
  * they failed. A call that the library refuses for its size never arrives here.
  *

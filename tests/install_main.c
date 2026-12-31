@@ -56,7 +56,7 @@ int main(void) {
 
   // Another part of the program finds the same counter.
   const struct allocator_counter *found_counter = allocator_counter_of_program();
-  size_t found_count = allocator_counter_blocks_of_context(found_counter);
+  size_t found_count = allocator_counter_blocks(found_counter);
   printf("The counter of the program is %s one, and has %zu block.\n", (found_counter == counter) ? "the same" : "another", found_count);
   allocator_free(block);
   block_count = allocator_counter_blocks(counter);

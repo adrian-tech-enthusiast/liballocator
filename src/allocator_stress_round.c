@@ -28,6 +28,7 @@
 #include "allocator_stress_requests.h"
 #include "allocator_stress_round.h"
 #include "block_table.h"
+#include "chosen_source.h"
 #include "complete_allocator.h"
 
 /**

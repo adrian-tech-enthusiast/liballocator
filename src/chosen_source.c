@@ -14,28 +14,14 @@
 */
 
 /**
- * @file complete_allocator.c
- * @brief The choice of a source: the one that the caller names, or the default. Each allocator with
- *   another one behind it asks here when it starts.
+ * @file chosen_source.c
+ * @brief Which allocator stands behind another one.
  */
 
 #include <stdbool.h>
+#include "chosen_source.h"
 #include "complete_allocator.h"
 #include "default_allocator.h"
-
-/** {@inheritdoc} */
-bool allocator_internal_is_complete(const struct allocator *allocator) {
-  if (allocator == NULL) {
-    return false;
-  }
-  return allocator->allocate != NULL && allocator->resize != NULL && allocator->release != NULL;
-}
-
-/** {@inheritdoc} */
-struct allocator allocator_internal_without_functions(void) {
-  struct allocator functions = {.allocate = NULL, .resize = NULL, .release = NULL, .context = NULL};
-  return functions;
-}
 
 /**
  * Tell whether an allocator can stand behind another one, which hands its calls on. One

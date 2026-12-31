@@ -28,6 +28,7 @@
 #include "allocator_counter_measured.h"
 #include "allocator_counter_started.h"
 #include "block_table.h"
+#include "chosen_source.h"
 #include "complete_allocator.h"
 
 /**
@@ -250,11 +251,6 @@ size_t allocator_counter_blocks(const struct allocator_counter *counter) {
     return SIZE_MAX;
   }
   return atomic_load(&counter->block_count);
-}
-
-/** {@inheritdoc} */
-size_t allocator_counter_blocks_of_context(const void *context) {
-  return allocator_counter_blocks(context);
 }
 
 /** {@inheritdoc} */

@@ -14,22 +14,27 @@
 */
 
 /**
- * @file capacity.c
- * @brief The steps in which an array grows.
+ * @file chosen_source.h
+ * @brief Which allocator stands behind another one, for the library only.
  */
 
-#include "../include/allocator_size.h"
-#include "capacity.h"
+#ifndef CHOSEN_SOURCE_H
+#define CHOSEN_SOURCE_H
+
+#include "../include/allocator_type.h"
 
 /**
- * How many items the first block has room for.
+ * Give the source of an allocator that stands before another one.
+ *
+ * @param const struct allocator *source
+ *   What the program gave, or NULL for the allocator of a program that sets none.
+ * @param const struct allocator *front
+ *   The allocator that hands its calls on to the source.
+ *
+ * @return const struct allocator*
+ *   The source; NULL when it can't stand behind that one, when it lacks a function, or when
+ *   the program names none in a build without malloc().
  */
-#define FIRST_CAPACITY 16
+const struct allocator* allocator_internal_source_or_default(const struct allocator *source, const struct allocator *front);
 
-/** {@inheritdoc} */
-size_t allocator_internal_next_capacity(size_t capacity) {
-  if (capacity == 0) {
-    return FIRST_CAPACITY;
-  }
-  return allocator_size_multiply(capacity, 2);
-}
+#endif // CHOSEN_SOURCE_H

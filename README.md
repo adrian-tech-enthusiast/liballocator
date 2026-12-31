@@ -28,11 +28,13 @@ program can replace. It stands before the memory functions of C
   from one array of a fixed size.
 - **A pool** gives and frees blocks of one size in the same few steps, however many there are.
   Several pools behind each other serve several sizes.
-- **For tests:** a counter says how many blocks are left, makes a chosen call fail, or lets each one
-  fail in turn. A strict allocator brings mistakes to light that `malloc()` hides, and one call runs
-  a job under every way that memory can fail.
+- **For tests,** in a second library: a counter says how many blocks are left, makes a chosen call
+  fail, or lets each one fail in turn. A strict allocator brings mistakes to light that `malloc()`
+  hides, and one call runs a job under every way that memory can fail.
 - **The worst case is known before the start:** the counter measures the most bytes that a program
   has in use at the same time, and can set a limit for them.
+- **A finished program gets nothing that only tests need.** The counter, the strict and the stress
+  allocator are the library `liballocator_test`, from the same repository and release.
 - **Nothing is added to a block,** unless you choose the strict allocator. AddressSanitizer and
   Valgrind see it as it is, and find a leak, a block that is freed twice, or one byte too many.
 - **gcc's static analyzer sees through it,** with a small header for that check.
@@ -70,6 +72,7 @@ uses liballocator doesn't need it:
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
+A test program that includes `allocator_counter_groups.h` needs libtest too.
 
 ## Installation
 
@@ -82,19 +85,29 @@ version 3.3.1:
    ```bash
    VERSION=v3.3.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
-   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_limits allocator_strict allocator_stress allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
+   for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
    ```
 
-2. Tell the system where it is. The second command prints the path when it is found:
+2. For your tests, download the second library too:
+
+   ```bash
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator_test.so -o /usr/local/lib/liballocator_test.so
+   for header in allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_groups allocator_counter_limits allocator_strict allocator_stress; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
+   ```
+
+3. Tell the system where it is. The second command prints the path when it is found:
 
    ```bash
    sudo ldconfig
    ldconfig -p | grep liballocator.so
    ```
 
-To put the library into your program instead, link `liballocator.a` from the same release. To build
+To put the library into your program instead, link `liballocator.a` from the same release, and
+`liballocator_test.a` before it into a test. To build
 the library yourself, clone the repository, run `.github/build.sh`, and then
 `sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
@@ -398,7 +411,8 @@ free
 ### A test for "no memory left"
 
 `malloc()` almost never fails, so what a program does then is rarely tested. With the counter, a
-test makes each request fail in turn, and sees whether the program notices it and leaves no block:
+test makes each request fail in turn, and sees whether the program notices it and leaves no block.
+The counter stands in the second library, so link the test with `-lallocator_test -lallocator`:
 
 ```c
 #include <stdbool.h>
@@ -471,10 +485,10 @@ requests for memory that fail, alone and with all after them: 2
 - **A job that asks for nothing is wrong too:** its memory comes from elsewhere, and nothing was
   tested.
 - **In a program with several files,** each of them finds the same counter with
-  `allocator_counter_of_program()`. A test runner that knows nothing about this library takes
-  `allocator_counter_blocks_of_context()`, with the counter as its context, and finds the test that
-  leaves a block: `unit_test_run_groups()` of
-  [libtest](https://github.com/adrian-tech-enthusiast/libtest) does.
+  `allocator_counter_of_program()`.
+- **With [libtest](https://github.com/adrian-tech-enthusiast/libtest),** the `main()` of a test
+  program is one call of `allocator_counter_run_groups()`. It installs the counter, runs the groups
+  of tests, and finds the one that leaves a block.
 - **The job can look at more,** such as the message of the program or its files. It gives
   `ALLOCATOR_JOB_WRONG` when something isn't right.
 - **It always ends,** also when the job never succeeds, or asks for more memory each time.
@@ -898,130 +912,6 @@ Large blocks: 1 of 10.
   is freed twice: test your program with the strict allocator in front of the pool. That one keeps a
   table that grows, so for the test the last pool needs a larger allocator behind it.
 
-### `malloc()`, an arena or a pool?
-
-| | `malloc()` | Arena | Pool |
-|---|---|---|---|
-| **Take it when** | the system has it, and nothing speaks against it | there is a fixed amount of memory, for few blocks of any size | each call has to take the same time, and you know the sizes |
-| **Time of a call** | short, but nobody promises a limit | grows with the number of blocks | the same few steps, however many blocks |
-| **Lost memory** | a little for each block | 16 bytes before each block, and the gaps between blocks | the rest of each block that the request doesn't fill |
-| **It can fail although enough bytes are free** | rarely | yes, when they are in several places | yes, when the pool of that size is empty |
-| **Several threads** | yes | with your own lock | with your own lock |
-| **How full is it?** | the counter: `allocator_counter_peak()` | `allocator_arena_needed_size()`, `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | `allocator_pool_needed_blocks()` |
-
-When `allocator_arena_free_bytes()` gives much more than `allocator_arena_largest_block()`, the free
-bytes of the arena are in many places.
-
-### gcc's static analyzer
-
-`gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
-other functions. With `ALLOCATOR_FOR_ANALYZER`, `allocator.h` shows it what the functions for blocks
-do. That is for this check only, because such a program goes around the library:
-
-```bash
-gcc -fanalyzer -Wsystem-headers -DALLOCATOR_FOR_ANALYZER -c my_program.c
-```
-
-Without `-Wsystem-headers`, gcc is silent about a leak on a path that ends in `return NULL;`: `NULL`
-is a macro of a system header. With the library in `/usr/local`, a folder of the system for gcc, it
-would miss a block that is freed twice too.
-
-The shared checks of [c-library-ci](https://github.com/adrian-tech-enthusiast/c-library-ci), from
-version 1.8.0 on, do the same for a library that names liballocator in `.github/deps.txt`: they put
-`allocator_analyzer.h` in the place of `allocator.h`. They don't set `-Wsystem-headers`.
-
-### Compiling
-
-Save the example as `my_program.c`, and link it with the library:
-
-```bash
-gcc -o my_program my_program.c -lallocator
-```
-
-With `liballocator.a` in the same folder, the library becomes a part of your program:
-
-```bash
-gcc -o my_program my_program.c liballocator.a
-```
-
-## API
-
-Each function is described in its header:
-
-| Header | What it has |
-|---|---|
-| [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next five |
-| [`allocator_status_codes.h`](include/allocator_status_codes.h) | `enum allocator_status`, which says why a call failed |
-| [`allocator_type.h`](include/allocator_type.h) | `struct allocator`, and what `NULL` and `SIZE_MAX` mean everywhere |
-| [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, and blocks that share a byte |
-| [`allocator_list.h`](include/allocator_list.h) | a list that grows with each item. Its struct stands in `allocator_list_type.h` |
-| [`allocator_arena.h`](include/allocator_arena.h), [`allocator_pool.h`](include/allocator_pool.h) | the memory of a device without `malloc()` |
-| [`allocator_counter.h`](include/allocator_counter.h) | the counter, with what most tests need |
-| [`allocator_counter_failures.h`](include/allocator_counter_failures.h) | chosen calls that fail, for special cases |
-| [`allocator_counter_limits.h`](include/allocator_counter_limits.h) | the bytes in use, their peak, and two limits |
-| [`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h) | the strict and the stress allocator |
-| [`allocator_float.h`](include/allocator_float.h) | arrays of `float` |
-| [`allocator_analyzer.h`](include/allocator_analyzer.h) | takes the place of `allocator.h` for gcc's analyzer. The functions that it reads then stand in `allocator_analyzer_functions.h` |
-| [`allocator_job.h`](include/allocator_job.h) | the type of a job, for the counter and the stress allocator |
-
-| Function | What it does |
-|---|---|
-| `allocator_set()` | sets your own allocator, a `struct allocator` |
-| `allocator_status_text()` | gives the sentence for a status, for a message of the program |
-| `allocator_allocate()` | gives a block for a number of items |
-| `allocator_allocate_zeroed()` | does the same, with every byte 0 |
-| `allocator_allocate_double()`, `_size_t()`, `_int()`, `_char()` | give an array of one type. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double()` |
-| `allocator_allocate_double_table()`, `allocator_allocate_size_t_table()` | give a table of rows and columns, in one block. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double_table()` |
-| `allocator_allocate_text()` | gives room for a text of a length, and its closing zero byte |
-| `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
-| `allocator_resize()` | gives a block another size, and keeps what it holds |
-| `allocator_list_start()`, `allocator_list_add()` | start a list, and give the place for one more item |
-| `allocator_list_clear()`, `allocator_list_free()` | take all items out of a list, and free its memory |
-| `allocator_free()` | frees a block, and leaves `errno` as it was |
-| `allocator_are_overlapping()` | tells whether two blocks share a byte |
-| `allocator_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
-| `allocator_read_doubles()`, `allocator_written_doubles()` | describe an array of `double` for `allocator_are_apart()` |
-| `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
-| `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
-| `allocator_counter_of_program()` | gives the one counter of a program, the same in each of its files |
-| `allocator_counter_start()` | starts a counter in front of another allocator |
-| `allocator_counter_functions()` | gives the counter as an allocator |
-| `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
-| `allocator_counter_blocks_of_context()` | gives the blocks in use to a test runner, which only knows a context |
-| `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
-| `allocator_counter_fail_none()` | makes no call fail any more |
-| `allocator_counter_fail_each()` | runs a job again and again, and lets each of its requests fail in turn |
-| `allocator_counter_fail_from_each()` | does the same, and lets every later request of the round fail too |
-| `allocator_counter_describe()` | says whether the report of such a run is right, and puts it into words |
-| `allocator_counter_fail_both_ways()` | runs a job in both ways, and gives one answer and one text for the line of a test |
-| `allocator_counter_install_measuring()` | does what `allocator_counter_install()` does, with a counter that knows the size of each block |
-| `allocator_counter_start_measuring()` | starts such a counter in front of another allocator |
-| `allocator_counter_bytes()`, `allocator_counter_peak()` | give the bytes in use, and the most at any time |
-| `allocator_counter_limit_total()` | sets how many bytes may be in use |
-| `allocator_counter_limit_block()` | sets how large one block may be |
-| `allocator_strict_install()` | starts a strict allocator in front of `malloc()`, and sets it as the allocator of the program |
-| `allocator_strict_start()` | starts a strict allocator in front of another one |
-| `allocator_strict_set_report()` | sets the function that is told each mistake |
-| `allocator_strict_functions()` | gives the strict allocator as an allocator |
-| `allocator_strict_check()` | looks at every block now, and gives the number of mistakes |
-| `allocator_strict_finish()` | does the same at the end, and tells which blocks are left |
-| `allocator_stress_install()` | starts a stress allocator in front of `malloc()`, and sets it as the allocator of the program |
-| `allocator_stress_start()` | starts a stress allocator in front of another one |
-| `allocator_stress_set_seed()` | sets where the random rounds start |
-| `allocator_stress_functions()` | gives the stress allocator as an allocator |
-| `allocator_stress_run()` | runs a job under every way that memory can fail |
-| `allocator_stress_repeat()` | runs it in one round alone |
-| `allocator_arena_install()` | starts an arena in an array, and sets it as the allocator of the program |
-| `allocator_arena_start()` | only starts it, for an allocator in front of it |
-| `allocator_arena_functions()` | gives the arena as an allocator |
-| `allocator_arena_needed_size()` | tells how large the array has to be |
-| `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | tell how many bytes are free, and how large one new block can be |
-| `allocator_pool_install()` | starts a pool in an array, and sets it as the allocator of the program |
-| `allocator_pool_start()` | only starts it, for an allocator in front of it |
-| `allocator_pool_set_larger()` | sets the allocator for the requests that are too large for its blocks |
-| `allocator_pool_functions()` | gives the pool as an allocator |
-| `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` | tell how many blocks a pool has, and how many it needs |
-
 ### An allocator in front of another one
 
 The calls with `_install` put an allocator in front of `malloc()`, or into an array, and set it for
@@ -1072,21 +962,163 @@ It prints:
 Mistakes: 1.
 ```
 
+### `malloc()`, an arena or a pool?
+
+| | `malloc()` | Arena | Pool |
+|---|---|---|---|
+| **Take it when** | the system has it, and nothing speaks against it | there is a fixed amount of memory, for few blocks of any size | each call has to take the same time, and you know the sizes |
+| **Time of a call** | short, but nobody promises a limit | grows with the number of blocks | the same few steps, however many blocks |
+| **Lost memory** | a little for each block | 16 bytes before each block, and the gaps between blocks | the rest of each block that the request doesn't fill |
+| **It can fail although enough bytes are free** | rarely | yes, when they are in several places | yes, when the pool of that size is empty |
+| **Several threads** | yes | with your own lock | with your own lock |
+| **How full is it?** | the counter: `allocator_counter_peak()` | `allocator_arena_needed_size()`, `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | `allocator_pool_needed_blocks()` |
+
+When `allocator_arena_free_bytes()` gives much more than `allocator_arena_largest_block()`, the free
+bytes of the arena are in many places.
+
+### gcc's static analyzer
+
+`gcc -fanalyzer` knows `malloc()` and `free()` by their names, and says nothing about a leak behind
+other functions. With `ALLOCATOR_FOR_ANALYZER`, `allocator.h` shows it what the functions for blocks
+do. That is for this check only, because such a program goes around the library:
+
+```bash
+gcc -fanalyzer -Wsystem-headers -DALLOCATOR_FOR_ANALYZER -c my_program.c
+```
+
+Without `-Wsystem-headers`, gcc is silent about a leak on a path that ends in `return NULL;`: `NULL`
+is a macro of a system header. With the library in `/usr/local`, a folder of the system for gcc, it
+would miss a block that is freed twice too.
+
+The shared checks of [c-library-ci](https://github.com/adrian-tech-enthusiast/c-library-ci), from
+version 1.8.0 on, do the same for a library that names liballocator in `.github/deps.txt`: they put
+`allocator_analyzer.h` in the place of `allocator.h`. They don't set `-Wsystem-headers`.
+
+### Compiling
+
+Save the example as `my_program.c`, and link it with the library:
+
+```bash
+gcc -o my_program my_program.c -lallocator
+```
+
+With `liballocator.a` in the same folder, the library becomes a part of your program:
+
+```bash
+gcc -o my_program my_program.c liballocator.a
+```
+
+A test that includes the header of the counter, of the strict or of the stress allocator needs the
+second library too, which stands before the first one:
+
+```bash
+gcc -o my_program my_program.c -lallocator_test -lallocator
+```
+
+## API
+
+Each function is described in its header:
+
+| Header | What it has |
+|---|---|
+| [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next five |
+| [`allocator_status_codes.h`](include/allocator_status_codes.h) | `enum allocator_status`, which says why a call failed |
+| [`allocator_type.h`](include/allocator_type.h) | `struct allocator`, and what `NULL` and `SIZE_MAX` mean everywhere |
+| [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, and blocks that share a byte |
+| [`allocator_list.h`](include/allocator_list.h) | a list that grows with each item. Its struct stands in `allocator_list_type.h` |
+| [`allocator_arena.h`](include/allocator_arena.h), [`allocator_pool.h`](include/allocator_pool.h) | the memory of a device without `malloc()` |
+| [`allocator_float.h`](include/allocator_float.h) | arrays of `float` |
+| [`allocator_analyzer.h`](include/allocator_analyzer.h) | takes the place of `allocator.h` for gcc's analyzer. The functions that it reads then stand in `allocator_analyzer_functions.h` |
+
+These belong to `liballocator_test`:
+
+| Header | What it has |
+|---|---|
+| [`allocator_counter.h`](include/allocator_counter.h) | the counter, with what most tests need |
+| [`allocator_counter_failures.h`](include/allocator_counter_failures.h) | chosen calls that fail, for special cases |
+| [`allocator_counter_limits.h`](include/allocator_counter_limits.h) | the bytes in use, their peak, and two limits |
+| [`allocator_counter_groups.h`](include/allocator_counter_groups.h) | the `main()` of a test program, for libtest |
+| [`allocator_strict.h`](include/allocator_strict.h), [`allocator_stress.h`](include/allocator_stress.h) | the strict and the stress allocator |
+| [`allocator_job.h`](include/allocator_job.h) | the type of a job, for the counter and the stress allocator |
+
+| Function | What it does |
+|---|---|
+| `allocator_set()` | sets your own allocator, a `struct allocator` |
+| `allocator_status_text()` | gives the sentence for a status, for a message of the program |
+| `allocator_allocate()` | gives a block for a number of items |
+| `allocator_allocate_zeroed()` | does the same, with every byte 0 |
+| `allocator_allocate_double()`, `_size_t()`, `_int()`, `_char()` | give an array of one type. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double()` |
+| `allocator_allocate_double_table()`, `allocator_allocate_size_t_table()` | give a table of rows and columns, in one block. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double_table()` |
+| `allocator_allocate_text()` | gives room for a text of a length, and its closing zero byte |
+| `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
+| `allocator_resize()` | gives a block another size, and keeps what it holds |
+| `allocator_list_start()`, `allocator_list_add()` | start a list, and give the place for one more item |
+| `allocator_list_clear()`, `allocator_list_free()` | take all items out of a list, and free its memory |
+| `allocator_free()` | frees a block, and leaves `errno` as it was |
+| `allocator_are_overlapping()` | tells whether two blocks share a byte |
+| `allocator_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
+| `allocator_read_doubles()`, `allocator_written_doubles()` | describe an array of `double` for `allocator_are_apart()` |
+| `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
+| `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
+| `allocator_counter_of_program()` | gives the one counter of a program, the same in each of its files |
+| `allocator_counter_start()` | starts a counter in front of another allocator |
+| `allocator_counter_functions()` | gives the counter as an allocator |
+| `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
+| `allocator_counter_run_groups()` | installs the counter, runs the groups of a test program with libtest, and gives the exit code |
+| `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
+| `allocator_counter_fail_none()` | makes no call fail any more |
+| `allocator_counter_fail_each()` | runs a job again and again, and lets each of its requests fail in turn |
+| `allocator_counter_fail_from_each()` | does the same, and lets every later request of the round fail too |
+| `allocator_counter_describe()` | says whether the report of such a run is right, and puts it into words |
+| `allocator_counter_fail_both_ways()` | runs a job in both ways, and gives one answer and one text for the line of a test |
+| `allocator_counter_install_measuring()` | does what `allocator_counter_install()` does, with a counter that knows the size of each block |
+| `allocator_counter_start_measuring()` | starts such a counter in front of another allocator |
+| `allocator_counter_bytes()`, `allocator_counter_peak()` | give the bytes in use, and the most at any time |
+| `allocator_counter_limit_total()` | sets how many bytes may be in use |
+| `allocator_counter_limit_block()` | sets how large one block may be |
+| `allocator_strict_install()` | starts a strict allocator in front of `malloc()`, and sets it as the allocator of the program |
+| `allocator_strict_start()` | starts a strict allocator in front of another one |
+| `allocator_strict_set_report()` | sets the function that is told each mistake |
+| `allocator_strict_functions()` | gives the strict allocator as an allocator |
+| `allocator_strict_check()` | looks at every block now, and gives the number of mistakes |
+| `allocator_strict_finish()` | does the same at the end, and tells which blocks are left |
+| `allocator_stress_install()` | starts a stress allocator in front of `malloc()`, and sets it as the allocator of the program |
+| `allocator_stress_start()` | starts a stress allocator in front of another one |
+| `allocator_stress_set_seed()` | sets where the random rounds start |
+| `allocator_stress_functions()` | gives the stress allocator as an allocator |
+| `allocator_stress_run()` | runs a job under every way that memory can fail |
+| `allocator_stress_repeat()` | runs it in one round alone |
+| `allocator_arena_install()` | starts an arena in an array, and sets it as the allocator of the program |
+| `allocator_arena_start()` | only starts it, for an allocator in front of it |
+| `allocator_arena_functions()` | gives the arena as an allocator |
+| `allocator_arena_needed_size()` | tells how large the array has to be |
+| `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | tell how many bytes are free, and how large one new block can be |
+| `allocator_pool_install()` | starts a pool in an array, and sets it as the allocator of the program |
+| `allocator_pool_start()` | only starts it, for an allocator in front of it |
+| `allocator_pool_set_larger()` | sets the allocator for the requests that are too large for its blocks |
+| `allocator_pool_functions()` | gives the pool as an allocator |
+| `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` | tell how many blocks a pool has, and how many it needs |
+
 ## How it is built
 
 Every allocator is a `struct allocator`: three functions that allocate, resize and free, and a
 context that they get. Most of them have another one behind them, the source, and hand each request
-on to it. So a program can put them in front of each other, and `malloc()` stands at the end:
+on to it. So a program can put them in front of each other, and `malloc()` stands at the end.
+
+The files of `src/` make two libraries. `liballocator` has the calls of a program, its helpers, the
+arena and the pool. `liballocator_test` has the other three, and calls the first one. The setting
+`TEST_LIBRARY` in `.github/library.conf` lists its files:
 
 | Part | Files in `src/` |
 |---|---|
-| **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `default_allocator.c` is the one of a program that sets none: `malloc()`. `allocator_list.c` is the list that grows |
+| **The calls of a program** | `allocator.c` checks each size, and asks the one allocator that the program has set. `allocator_list.c` is the list that grows |
 | **Helpers for a caller** | `status_codes.c` has a sentence for each status. The functions for sizes and overlaps stand in their headers, so a program can use them without the library |
 | **The counter** | `allocator_counter.c` counts the requests and refuses chosen ones, `allocator_counter_limits.c` measures the blocks and sets the limits, `allocator_counter_failures.c` chooses the requests that fail and runs a job once for each of them, `allocator_counter_ways.c` does that in both ways, and `allocator_counter_text.c` puts the reports into words |
 | **The strict allocator** | `allocator_strict.c` takes the requests, `allocator_strict_marks.c` fills the blocks and looks at them, and `allocator_strict_kept_blocks.c` keeps the freed ones |
 | **The stress allocator** | `allocator_stress.c` knows which rounds there are, `allocator_stress_round.c` plays one, `allocator_stress_requests.c` decides which request fails, and `allocator_stress_report.c` says what a round has shown |
 | **An array of the program** | `allocator_arena.c` cuts blocks of any size out of it, and `allocator_pool.c` blocks of one size. They have no source. `alignment.c` finds the first place for a block |
-| **What several of them need** | `complete_allocator.c` chooses the source, `block_table.c` knows every block with its size, `number_list.c` keeps numbers, and `capacity.c` says how an array grows |
+| **What these three need** | `chosen_source.c` chooses the source, `block_table.c` knows every block with its size, and `number_list.c` keeps numbers |
+| **What both libraries need** | three headers with a few lines each, which both compile: `default_allocator.h` is the allocator of a program that sets none, `malloc()`. `complete_allocator.h` says whether an allocator can be used, and `capacity.h` how an array grows |
 
 A request goes this way in a test that has installed a counter:
 

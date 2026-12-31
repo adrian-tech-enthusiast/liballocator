@@ -15,13 +15,19 @@
 
 /**
  * @file capacity.h
- * @brief How an array grows, for the library only.
+ * @brief The steps in which an array grows, for the sources of both libraries.
  */
 
 #ifndef CAPACITY_H
 #define CAPACITY_H
 
 #include <stddef.h>
+#include "../include/allocator_size.h"
+
+/**
+ * How many items the first block has room for.
+ */
+#define FIRST_CAPACITY 16
 
 /**
  * Give the capacity that a full array gets next.
@@ -32,6 +38,11 @@
  * @return size_t
  *   Twice as many, or 16 for the first block; SIZE_MAX when that doesn't fit.
  */
-size_t allocator_internal_next_capacity(size_t capacity);
+static inline size_t allocator_internal_next_capacity(size_t capacity) {
+  if (capacity == 0) {
+    return FIRST_CAPACITY;
+  }
+  return allocator_size_multiply(capacity, 2);
+}
 
 #endif // CAPACITY_H
