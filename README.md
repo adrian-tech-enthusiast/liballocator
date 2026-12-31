@@ -246,55 +246,54 @@ a list, and asks once:
 /**
  * Add and subtract two arrays.
  *
- * @param const int *a
+ * @param const double *a
  *   The first array.
- * @param const int *b
+ * @param const double *b
  *   The second one.
- * @param int *sums
- *   Gets the sums. It can't share memory with another array.
- * @param int *differences
- *   Gets the differences. It can't share memory with another array either.
+ * @param double *sums_out
+ *   Receives the sums. It can't share memory with another array.
+ * @param double *differences_out
+ *   Receives the differences. It can't share memory with another array either.
  * @param size_t count
  *   The number of values of each array.
  *
  * @return bool
  *   True when it is done. False when a result would be written over another array.
  */
-static bool add_and_subtract(const int *a, const int *b, int *sums, int *differences, size_t count) {
-  size_t size = count * sizeof(int);
+static bool add_and_subtract(const double *a, const double *b, double *sums_out, double *differences_out, size_t count) {
   const struct allocator_block blocks[] = {
-    {.start = a, .size = size, .is_written = false},
-    {.start = b, .size = size, .is_written = false},
-    {.start = sums, .size = size, .is_written = true},
-    {.start = differences, .size = size, .is_written = true},
+    allocator_read_doubles(a, count),
+    allocator_read_doubles(b, count),
+    allocator_written_doubles(sums_out, count),
+    allocator_written_doubles(differences_out, count),
   };
   if (!allocator_are_apart(blocks, 4)) {
     return false;
   }
   for (size_t i = 0; i < count; i++) {
-    sums[i] = a[i] + b[i];
-    differences[i] = a[i] - b[i];
+    sums_out[i] = a[i] + b[i];
+    differences_out[i] = a[i] - b[i];
   }
   return true;
 }
 
 int main(void) {
-  int a[] = {10, 20, 30};
-  const int b[] = {1, 2, 3};
-  int sums[3];
-  int differences[3];
+  double a[] = {10.0, 20.0, 30.0};
+  const double b[] = {1.0, 2.0, 3.0};
+  double sums[3];
+  double differences[3];
   if (!add_and_subtract(a, b, sums, differences, 3)) {
     fprintf(stderr, "Error: the arrays share memory.\n");
     return EXIT_FAILURE;
   }
-  printf("sums: %d %d %d\n", sums[0], sums[1], sums[2]);
-  printf("differences: %d %d %d\n", differences[0], differences[1], differences[2]);
+  printf("sums: %g %g %g\n", sums[0], sums[1], sums[2]);
+  printf("differences: %g %g %g\n", differences[0], differences[1], differences[2]);
 
   // The sums can't go into a.
   if (add_and_subtract(a, b, a, differences, 3)) {
     return EXIT_FAILURE;
   }
-  printf("refused: a is still %d %d %d\n", a[0], a[1], a[2]);
+  printf("refused: a is still %g %g %g\n", a[0], a[1], a[2]);
   return EXIT_SUCCESS;
 }
 ```
@@ -307,8 +306,10 @@ differences: 9 18 27
 refused: a is still 10 20 30
 ```
 
-Two arrays that are only read may be the same one: `add_and_subtract(a, a, sums, differences, 3)`
-works.
+- **Two arrays that are only read may be the same one:** `add_and_subtract(a, a, sums, differences,
+  3)` works.
+- **The two functions take the number of values, and not of bytes.** For an array of another type,
+  the program fills the `struct allocator_block` itself, with its bytes.
 
 ### Your own allocator
 
@@ -979,6 +980,7 @@ Each function is described in its header:
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
 | `allocator_are_overlapping()` | tells whether two blocks share a byte |
 | `allocator_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
+| `allocator_read_doubles()`, `allocator_written_doubles()` | describe an array of `double` for `allocator_are_apart()` |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_of_program()` | gives the one counter of a program, the same in each of its files |
