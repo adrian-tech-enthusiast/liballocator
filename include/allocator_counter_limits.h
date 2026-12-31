@@ -44,6 +44,18 @@
 #define ALLOCATOR_NO_LIMIT SIZE_MAX
 
 /**
+ * Start a counter that measures in front of malloc(), and set it as the allocator of the program,
+ * as allocator_counter_install() does with one that only counts.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter.
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is set; the others as for allocator_counter_install().
+ */
+enum allocator_status allocator_counter_install_measuring(struct allocator_counter *counter);
+
+/**
  * Start a counter as allocator_counter_start() does, once too, and let it know the size of each
  * block. A block that it didn't give itself isn't measured.
  *

@@ -484,9 +484,9 @@ requests for memory that fail, alone and with all after them: 2
 
 ### How much memory does a program need at most?
 
-Start the counter with `allocator_counter_start_measuring()`, and run the largest job that you plan
-for. `allocator_counter_peak()` then gives the most bytes that were in use at the same time. With
-that number as the limit, the same job works, and a larger one is refused cleanly:
+Install the counter with `allocator_counter_install_measuring()`, and run the largest job that you
+plan for. `allocator_counter_peak()` then gives the most bytes that were in use at the same time.
+With that number as the limit, the same job works, and a larger one is refused cleanly:
 
 ```c
 #include <stdbool.h>
@@ -518,11 +518,7 @@ static bool copy_half(size_t length) {
 
 int main(void) {
   struct allocator_counter counter;
-  if (allocator_counter_start_measuring(&counter, NULL) != ALLOCATOR_OK) {
-    return EXIT_FAILURE;
-  }
-  struct allocator measuring = allocator_counter_functions(&counter);
-  if (allocator_set(&measuring) != ALLOCATOR_OK) {
+  if (allocator_counter_install_measuring(&counter) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
 
@@ -624,16 +620,12 @@ static void use_two_blocks(void) {
 }
 
 int main(void) {
-  // NULL: the blocks come from malloc(). A million bytes of freed blocks are kept back.
+  // The blocks come from malloc(). A million bytes of freed blocks are kept back.
   static struct allocator_strict strict;
-  if (allocator_strict_start(&strict, 1000000, NULL) != ALLOCATOR_OK) {
+  if (allocator_strict_install(&strict, 1000000) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
   allocator_strict_set_report(&strict, show_mistake, stdout);
-  struct allocator unkind = allocator_strict_functions(&strict);
-  if (allocator_set(&unkind) != ALLOCATOR_OK) {
-    return EXIT_FAILURE;
-  }
   use_two_blocks();
   size_t mistake_count = allocator_strict_finish(&strict);
   printf("Mistakes: %zu.\n", mistake_count);
@@ -709,11 +701,7 @@ static enum allocator_job_result join_texts(void *context) {
 
 int main(void) {
   struct allocator_stress stress;
-  if (allocator_stress_start(&stress, NULL) != ALLOCATOR_OK) {
-    return EXIT_FAILURE;
-  }
-  struct allocator functions = allocator_stress_functions(&stress);
-  if (allocator_set(&functions) != ALLOCATOR_OK) {
+  if (allocator_stress_install(&stress) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
 
@@ -792,11 +780,7 @@ int main(void) {
   // They have to stay as long as the program uses memory.
   static unsigned char memory[4096];
   static struct allocator_arena arena;
-  if (allocator_arena_start(&arena, memory, sizeof(memory)) != ALLOCATOR_OK) {
-    return EXIT_FAILURE;
-  }
-  struct allocator pieces = allocator_arena_functions(&arena);
-  if (allocator_set(&pieces) != ALLOCATOR_OK) {
+  if (allocator_arena_install(&arena, memory, sizeof(memory)) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
 
@@ -864,21 +848,17 @@ int main(void) {
   static _Alignas(max_align_t) unsigned char large_memory[10 * 512];
   static struct allocator_pool small_pool;
   static struct allocator_pool large_pool;
+  if (allocator_pool_install(&small_pool, 32, small_memory, sizeof(small_memory)) != ALLOCATOR_OK) {
+    return EXIT_FAILURE;
+  }
+
+  // The small pool hands on what is too large for it. The large one is only started: the program
+  // asks the small one.
   if (allocator_pool_start(&large_pool, 512, large_memory, sizeof(large_memory)) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
-
-  if (allocator_pool_start(&small_pool, 32, small_memory, sizeof(small_memory)) != ALLOCATOR_OK) {
-    return EXIT_FAILURE;
-  }
-
-  // The small pool hands on what is too large for it.
   struct allocator large_blocks = allocator_pool_functions(&large_pool);
   if (allocator_pool_set_larger(&small_pool, &large_blocks) != ALLOCATOR_OK) {
-    return EXIT_FAILURE;
-  }
-  struct allocator blocks = allocator_pool_functions(&small_pool);
-  if (allocator_set(&blocks) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
 
@@ -1014,28 +994,83 @@ Each function is described in its header:
 | `allocator_counter_fail_from_each()` | does the same, and lets every later request of the round fail too |
 | `allocator_counter_describe()` | says whether the report of such a run is right, and puts it into words |
 | `allocator_counter_fail_both_ways()` | runs a job in both ways, and gives one answer and one text for the line of a test |
-| `allocator_counter_start_measuring()` | starts a counter that knows the size of each block |
+| `allocator_counter_install_measuring()` | does what `allocator_counter_install()` does, with a counter that knows the size of each block |
+| `allocator_counter_start_measuring()` | starts such a counter in front of another allocator |
 | `allocator_counter_bytes()`, `allocator_counter_peak()` | give the bytes in use, and the most at any time |
 | `allocator_counter_limit_total()` | sets how many bytes may be in use |
 | `allocator_counter_limit_block()` | sets how large one block may be |
+| `allocator_strict_install()` | starts a strict allocator in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_strict_start()` | starts a strict allocator in front of another one |
 | `allocator_strict_set_report()` | sets the function that is told each mistake |
 | `allocator_strict_functions()` | gives the strict allocator as an allocator |
 | `allocator_strict_check()` | looks at every block now, and gives the number of mistakes |
 | `allocator_strict_finish()` | does the same at the end, and tells which blocks are left |
+| `allocator_stress_install()` | starts a stress allocator in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_stress_start()` | starts a stress allocator in front of another one |
 | `allocator_stress_set_seed()` | sets where the random rounds start |
 | `allocator_stress_functions()` | gives the stress allocator as an allocator |
 | `allocator_stress_run()` | runs a job under every way that memory can fail |
 | `allocator_stress_repeat()` | runs it in one round alone |
-| `allocator_arena_start()` | starts an arena in an array |
+| `allocator_arena_install()` | starts an arena in an array, and sets it as the allocator of the program |
+| `allocator_arena_start()` | only starts it, for an allocator in front of it |
 | `allocator_arena_functions()` | gives the arena as an allocator |
 | `allocator_arena_needed_size()` | tells how large the array has to be |
 | `allocator_arena_free_bytes()`, `allocator_arena_largest_block()` | tell how many bytes are free, and how large one new block can be |
-| `allocator_pool_start()` | starts a pool in an array |
+| `allocator_pool_install()` | starts a pool in an array, and sets it as the allocator of the program |
+| `allocator_pool_start()` | only starts it, for an allocator in front of it |
 | `allocator_pool_set_larger()` | sets the allocator for the requests that are too large for its blocks |
 | `allocator_pool_functions()` | gives the pool as an allocator |
 | `allocator_pool_capacity()`, `allocator_pool_needed_blocks()` | tell how many blocks a pool has, and how many it needs |
+
+### An allocator in front of another one
+
+The calls with `_install` put an allocator in front of `malloc()`, or into an array, and set it for
+the program. For anything else, such as a test on a device without `malloc()`, start each part with
+its `_start()`, and hand its functions to the next one:
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator.h>
+#include <allocator_arena.h>
+#include <allocator_strict.h>
+
+int main(void) {
+  static unsigned char memory[20000];
+  static struct allocator_arena arena;
+  static struct allocator_strict strict;
+  if (allocator_arena_start(&arena, memory, sizeof(memory)) != ALLOCATOR_OK) {
+    return EXIT_FAILURE;
+  }
+
+  // The strict allocator takes its blocks from the arena.
+  struct allocator pieces = allocator_arena_functions(&arena);
+  if (allocator_strict_start(&strict, 1000, &pieces) != ALLOCATOR_OK) {
+    return EXIT_FAILURE;
+  }
+
+  // Only the one in front is set.
+  struct allocator front = allocator_strict_functions(&strict);
+  if (allocator_set(&front) != ALLOCATOR_OK) {
+    return EXIT_FAILURE;
+  }
+  int *numbers = allocator_allocate_int(4);
+  if (numbers == NULL) {
+    return EXIT_FAILURE;
+  }
+  numbers[4] = 1; // The mistake: there are 4 numbers.
+  allocator_free(numbers);
+  size_t mistake_count = allocator_strict_finish(&strict);
+  printf("Mistakes: %zu.\n", mistake_count);
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+Mistakes: 1.
+```
 
 ## How it is built
 

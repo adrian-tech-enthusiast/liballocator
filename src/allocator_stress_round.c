@@ -23,6 +23,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include "../include/allocator.h"
 #include "../include/allocator_stress.h"
 #include "allocator_stress_requests.h"
 #include "allocator_stress_round.h"
@@ -386,6 +387,22 @@ enum allocator_status allocator_stress_start(struct allocator_stress *stress, co
   enum allocator_status status = allocator_strict_start(&stress->strict, KEPT_SIZE, chosen_source);
   allocator_strict_set_report(&stress->strict, remember_finding, stress);
   return status;
+}
+
+/** {@inheritdoc} */
+enum allocator_status allocator_stress_install(struct allocator_stress *stress) {
+  const struct allocator *source = choose_stress_source(stress, NULL);
+  if (source == NULL) {
+    return ALLOCATOR_BAD_ARGUMENT;
+  }
+
+  // The choice comes first: a stress allocator that is in use already keeps its table then.
+  struct allocator functions = allocator_stress_functions(stress);
+  enum allocator_status status = allocator_set(&functions);
+  if (status != ALLOCATOR_OK) {
+    return status;
+  }
+  return allocator_stress_start(stress, source);
 }
 
 /** {@inheritdoc} */

@@ -22,6 +22,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <num.h>
+#include "../include/allocator.h"
 #include "../include/allocator_pool.h"
 #include "alignment.h"
 #include "complete_allocator.h"
@@ -247,25 +248,60 @@ static size_t pool_count_blocks(const void *memory, size_t size, size_t block_un
   return units / block_units;
 }
 
-/** {@inheritdoc} */
-enum allocator_status allocator_pool_start(struct allocator_pool *pool, size_t block_size, void *memory, size_t size) {
+/**
+ * Tell whether a pool can start, without a change to anything.
+ *
+ * @param const struct allocator_pool *pool
+ *   The pool, or NULL.
+ * @param size_t block_size
+ *   The largest request that it should give, in bytes.
+ * @param const void *memory
+ *   The array, or NULL.
+ * @param size_t size
+ *   Its size in bytes.
+ *
+ * @return bool
+ *   True when both are there, the blocks have bytes, and the array has room for one of them.
+ */
+static bool pool_can_start(const struct allocator_pool *pool, size_t block_size, const void *memory, size_t size) {
   if (pool == NULL || memory == NULL || block_size == 0) {
-    return ALLOCATOR_BAD_ARGUMENT;
+    return false;
   }
   size_t block_units = pool_block_units(block_size);
   size_t block_count = pool_count_blocks(memory, size, block_units);
-  if (block_count == 0) {
+  return block_count > 0;
+}
+
+/** {@inheritdoc} */
+enum allocator_status allocator_pool_start(struct allocator_pool *pool, size_t block_size, void *memory, size_t size) {
+  if (!pool_can_start(pool, block_size, memory, size)) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
+  size_t block_units = pool_block_units(block_size);
   unsigned char *bytes = memory;
   pool->memory = bytes + allocator_internal_skipped_size(memory);
   pool->largest_request = block_size;
   pool->block_size = block_units * ALLOCATOR_ALIGNMENT;
-  pool->block_count = block_count;
+  pool->block_count = pool_count_blocks(memory, size, block_units);
   pool->given_count = 0;
   pool->free_block = NULL;
   pool->larger = allocator_internal_without_functions();
   return ALLOCATOR_OK;
+}
+
+/** {@inheritdoc} */
+enum allocator_status allocator_pool_install(struct allocator_pool *pool, size_t block_size, void *memory, size_t size) {
+  if (!pool_can_start(pool, block_size, memory, size)) {
+    return ALLOCATOR_BAD_ARGUMENT;
+  }
+
+  // The choice comes first: a pool that is in use already keeps its blocks then.
+  struct allocator functions = allocator_pool_functions(pool);
+  enum allocator_status status = allocator_set(&functions);
+  if (status != ALLOCATOR_OK) {
+    return status;
+  }
+  return allocator_pool_start(pool, block_size, memory, size);
 }
 
 /**

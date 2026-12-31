@@ -228,6 +228,15 @@ enum allocator_status allocator_counter_start_measuring(struct allocator_counter
 }
 
 /** {@inheritdoc} */
+enum allocator_status allocator_counter_install_measuring(struct allocator_counter *counter) {
+  enum allocator_status status = allocator_counter_install(counter);
+  if (status == ALLOCATOR_OK) {
+    counter->is_measuring = true;
+  }
+  return status;
+}
+
+/** {@inheritdoc} */
 size_t allocator_counter_bytes(const struct allocator_counter *counter) {
   if (counter == NULL || !counter->is_measuring) {
     return SIZE_MAX;
