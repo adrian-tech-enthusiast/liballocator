@@ -277,6 +277,64 @@ static int test_float(void) {
   return failure_count + check_refused(no_values, too_many, "allocator_allocate_zeroed_float()");
 }
 
+/**
+ * Allocate tables of double. In the ones that are refused, a number is 0, or the product goes
+ * round: to two values, which would fit.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_double_table(void) {
+  static struct typed_setup setup;
+  bool is_started = start_setup(&setup);
+  if (!is_started) {
+    return unit_test_report("tables of double", 0, "their memory is ready");
+  }
+  double *values = allocator_allocate_double_table(3, 4);
+  int failure_count = check_array(&setup, values, 12 * sizeof(double), OLD_BYTE, "allocator_allocate_double_table()");
+  double *zeros = allocator_allocate_zeroed_double_table(3, 4);
+  failure_count += check_array(&setup, zeros, 12 * sizeof(double), 0, "allocator_allocate_zeroed_double_table()");
+  const double *no_rows = allocator_allocate_double_table(0, 4);
+  const double *no_columns = allocator_allocate_double_table(3, 0);
+  const double *too_many = allocator_allocate_double_table(SIZE_MAX / 2 + 2, 2);
+  failure_count += check_refused(no_rows, too_many, "allocator_allocate_double_table()");
+  failure_count += unit_test_report("allocator_allocate_double_table()", no_columns == NULL, "no columns are refused");
+  no_rows = allocator_allocate_zeroed_double_table(0, 4);
+  no_columns = allocator_allocate_zeroed_double_table(3, 0);
+  too_many = allocator_allocate_zeroed_double_table(SIZE_MAX / 2 + 2, 2);
+  failure_count += check_refused(no_rows, too_many, "allocator_allocate_zeroed_double_table()");
+  return failure_count + unit_test_report("allocator_allocate_zeroed_double_table()", no_columns == NULL, "no columns are refused");
+}
+
+/**
+ * Allocate tables of size_t. In the ones that are refused, a number is 0, or the product goes
+ * round: to two values, which would fit.
+ *
+ * @return int
+ *   The number of tests that failed.
+ */
+static int test_size_t_table(void) {
+  static struct typed_setup setup;
+  bool is_started = start_setup(&setup);
+  if (!is_started) {
+    return unit_test_report("tables of size_t", 0, "their memory is ready");
+  }
+  size_t *values = allocator_allocate_size_t_table(3, 4);
+  int failure_count = check_array(&setup, values, 12 * sizeof(size_t), OLD_BYTE, "allocator_allocate_size_t_table()");
+  size_t *zeros = allocator_allocate_zeroed_size_t_table(3, 4);
+  failure_count += check_array(&setup, zeros, 12 * sizeof(size_t), 0, "allocator_allocate_zeroed_size_t_table()");
+  const size_t *no_rows = allocator_allocate_size_t_table(0, 4);
+  const size_t *no_columns = allocator_allocate_size_t_table(3, 0);
+  const size_t *too_many = allocator_allocate_size_t_table(SIZE_MAX / 2 + 2, 2);
+  failure_count += check_refused(no_rows, too_many, "allocator_allocate_size_t_table()");
+  failure_count += unit_test_report("allocator_allocate_size_t_table()", no_columns == NULL, "no columns are refused");
+  no_rows = allocator_allocate_zeroed_size_t_table(0, 4);
+  no_columns = allocator_allocate_zeroed_size_t_table(3, 0);
+  too_many = allocator_allocate_zeroed_size_t_table(SIZE_MAX / 2 + 2, 2);
+  failure_count += check_refused(no_rows, too_many, "allocator_allocate_zeroed_size_t_table()");
+  return failure_count + unit_test_report("allocator_allocate_zeroed_size_t_table()", no_columns == NULL, "no columns are refused");
+}
+
 /** {@inheritdoc} */
 int run_typed_unit_tests(void) {
   int failure_count = test_double();
@@ -284,6 +342,8 @@ int run_typed_unit_tests(void) {
   failure_count += test_int();
   failure_count += test_char();
   failure_count += test_float();
+  failure_count += test_double_table();
+  failure_count += test_size_t_table();
   choose_allocator(NULL);
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }
