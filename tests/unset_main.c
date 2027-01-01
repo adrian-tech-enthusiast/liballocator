@@ -90,14 +90,14 @@ static void set_allocator_too_late(void) {
  *   EXIT_SUCCESS when there is a block of each size; otherwise EXIT_FAILURE.
  */
 static int use_default_allocator(void) {
-  int *numbers = allocator_allocate(2, sizeof(int));
+  int *numbers = allocator_allocate(2, sizeof(*numbers));
   if (numbers == NULL) {
     return EXIT_FAILURE;
   }
   numbers[0] = 1;
   numbers[1] = 2;
   set_allocator_too_late();
-  int *more_numbers = allocator_resize(numbers, 3, sizeof(int));
+  int *more_numbers = allocator_resize(numbers, 3, sizeof(*numbers));
   if (more_numbers == NULL) {
     allocator_free(numbers);
     return EXIT_FAILURE;

@@ -27,6 +27,7 @@
 #include "../include/allocator_stress.h"
 #include "allocator_stress_requests.h"
 #include "allocator_stress_round.h"
+#include "allocator_strict_end.h"
 #include "block_table.h"
 #include "chosen_source.h"
 #include "complete_allocator.h"
@@ -349,9 +350,8 @@ static void begin_round(struct allocator_stress *stress, const struct allocator_
 static void end_round(struct allocator_stress *stress) {
   stress->is_running = false;
 
-  // Its return is a count; what the round is judged by is the finding it reports, in
-  // stress->finding.
-  (void)allocator_strict_finish(&stress->strict);
+  // The strict allocator reports what it finds to stress->finding.
+  allocator_internal_strict_end(&stress->strict);
   look_for_left_block(stress);
 }
 
