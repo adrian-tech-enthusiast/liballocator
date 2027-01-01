@@ -256,7 +256,9 @@ It prints:
 
 - **`allocator_list_add()` gives the place of the new item,** and the program writes it there. Don't
   keep the address: the next call can move all items.
-- **Without memory, it gives `NULL`,** and the list is as it was. Its items are still there, and it
+- **`allocator_list_add_many()` adds several items with one call,** and gives the place of the first
+  one. It is for items that are there already, such as the bytes of a text.
+- **Without memory, both give `NULL`,** and the list is as it was. Its items are still there, and it
   still has to be freed.
 - **`allocator_list_clear()` takes all items out,** and keeps the memory for the next ones.
 
@@ -1115,6 +1117,7 @@ These belong to `liballocator_test`:
 | `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_list_start()`, `allocator_list_add()` | start a list, and give the place for one more item |
+| `allocator_list_add_many()` | gives the place for several items at once |
 | `allocator_list_clear()`, `allocator_list_free()` | take all items out of a list, and free its memory |
 | `allocator_create_arrays()`, `allocator_free_arrays()` | make and free all arrays of an object from one list |
 | `allocator_free()` | frees a block, and leaves `errno` as it was |

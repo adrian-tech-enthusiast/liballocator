@@ -130,6 +130,32 @@ static inline void* allocator_list_add(struct allocator_list *list) {
 }
 
 /**
+ * Add several items at the end of a list, as allocator_list.h says.
+ *
+ * @param struct allocator_list *list
+ *   The list.
+ * @param size_t count
+ *   How many items to add, at least 1.
+ *
+ * @return void*
+ *   The place of the first new item, or NULL.
+ */
+static inline void* allocator_list_add_many(struct allocator_list *list, size_t count) {
+  if (count > list->capacity - list->count) {
+    void *new_items = allocator_resize(list->items, list->count + count, list->item_size);
+    if (new_items == NULL) {
+      return NULL;
+    }
+    list->items = new_items;
+    list->capacity = list->count + count;
+  }
+  char *bytes = list->items;
+  char *place = &bytes[list->count * list->item_size];
+  list->count += count;
+  return place;
+}
+
+/**
  * Take all items out of a list, as allocator_list.h says.
  *
  * @param struct allocator_list *list

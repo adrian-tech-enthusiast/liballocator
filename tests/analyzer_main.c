@@ -25,7 +25,7 @@
 #include "../include/allocator_analyzer.h"
 
 /**
- * Add an item that is larger than any memory to a list.
+ * Add an item that is larger than any memory to a list, with both calls.
  *
  * @return int
  *   EXIT_SUCCESS when it is refused; otherwise EXIT_FAILURE.
@@ -37,6 +37,12 @@ static int test_huge_list(void) {
   const void *place = allocator_list_add(&list);
   if (place != NULL) {
     printf("There is an item at %p.\n", place); // Without a use, gcc leaves the request out.
+    allocator_list_free(&list);
+    return EXIT_FAILURE;
+  }
+  const void *first_place = allocator_list_add_many(&list, 2);
+  if (first_place != NULL) {
+    printf("There are two items at %p.\n", first_place);
     allocator_list_free(&list);
     return EXIT_FAILURE;
   }
@@ -66,6 +72,18 @@ static int test_list(void) {
   printf("%d %zu %zu\n", numbers[0], list.count, list.capacity);
   allocator_list_clear(&list);
   printf("%zu %zu\n", list.count, list.capacity);
+
+  // The list grows for the first 33 items, and has room for the next ones.
+  for (int round = 0; round < 2; round++) {
+    allocator_list_clear(&list);
+    int *places = allocator_list_add_many(&list, 33);
+    if (places == NULL) {
+      allocator_list_free(&list);
+      return EXIT_FAILURE;
+    }
+    places[32] = 6 + round;
+    printf("%d %zu %zu\n", places[32], list.count, list.capacity);
+  }
   allocator_list_free(&list);
   printf("%zu %zu\n", list.count, list.capacity);
   return EXIT_SUCCESS;

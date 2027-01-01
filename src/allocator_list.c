@@ -19,7 +19,9 @@
  */
 
 #include <stdbool.h>
+#include <num_size.h>
 #include "../include/allocator.h"
+#include "../include/allocator_size.h"
 #include "capacity.h"
 
 /** {@inheritdoc} */
@@ -31,19 +33,23 @@ void allocator_list_start(struct allocator_list *list, size_t item_size) {
 }
 
 /**
- * Make room for one more item in a list.
+ * Make room for more items in a list.
  *
  * @param struct allocator_list *list
  *   The list.
+ * @param size_t count
+ *   How many more items it gets.
  *
  * @return bool
  *   True when there is room. False without memory, and the list is as it was.
  */
-static bool list_make_room(struct allocator_list *list) {
-  if (list->count < list->capacity) {
+static bool list_make_room(struct allocator_list *list, size_t count) {
+  size_t needed_capacity = allocator_size_add(list->count, count);
+  if (needed_capacity <= list->capacity) {
     return true;
   }
-  size_t new_capacity = allocator_internal_next_capacity(list->capacity);
+  size_t next_capacity = allocator_internal_next_capacity(list->capacity);
+  size_t new_capacity = num_larger_size(next_capacity, needed_capacity);
   void *new_items = allocator_resize(list->items, new_capacity, list->item_size);
   if (new_items == NULL) {
     return false;
@@ -55,16 +61,21 @@ static bool list_make_room(struct allocator_list *list) {
 
 /** {@inheritdoc} */
 void* allocator_list_add(struct allocator_list *list) {
-  if (list == NULL) {
+  return allocator_list_add_many(list, 1);
+}
+
+/** {@inheritdoc} */
+void* allocator_list_add_many(struct allocator_list *list, size_t count) {
+  if (list == NULL || count == 0) {
     return NULL;
   }
-  bool has_room = list_make_room(list);
+  bool has_room = list_make_room(list, count);
   if (!has_room) {
     return NULL;
   }
   unsigned char *bytes = list->items;
   void *place = bytes + list->count * list->item_size;
-  list->count++;
+  list->count += count;
   return place;
 }
 
