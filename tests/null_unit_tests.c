@@ -22,7 +22,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/allocator_arena.h"
@@ -94,11 +93,11 @@ struct unready_allocators {
  * @param bool is_passed
  *   True when the answer is right.
  *
- * @return int
+ * @return size_t
  *   0 when it is; otherwise 1.
  */
-static int report_unready(const struct unready_allocators *unready, const char *name, bool is_passed) {
-  return unit_test_report(name, is_passed, unready->name);
+static size_t report_unready(const struct unready_allocators *unready, const char *name, bool is_passed) {
+  return unit_test_report(name, unready->name, is_passed);
 }
 
 /**
@@ -111,10 +110,10 @@ static int report_unready(const struct unready_allocators *unready, const char *
  * @param const char *name
  *   Which call gave them.
  *
- * @return int
+ * @return size_t
  *   0 when there is no function, and the counter doesn't start; otherwise 1.
  */
-static int check_functions(const struct unready_allocators *unready, struct allocator functions, const char *name) {
+static size_t check_functions(const struct unready_allocators *unready, struct allocator functions, const char *name) {
   struct allocator_counter counter;
   bool is_empty = functions.allocate == NULL && functions.resize == NULL && functions.release == NULL;
   enum allocator_status start_status = allocator_counter_start(&counter, &functions);
@@ -127,16 +126,16 @@ static int check_functions(const struct unready_allocators *unready, struct allo
  * @param const struct unready_allocators *unready
  *   The allocators.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_functions(const struct unready_allocators *unready) {
+static size_t test_functions(const struct unready_allocators *unready) {
   struct allocator counter = allocator_counter_functions(unready->counter);
   struct allocator strict = allocator_strict_functions(unready->strict);
   struct allocator stress = allocator_stress_functions(unready->stress);
   struct allocator arena = allocator_arena_functions(unready->arena);
   struct allocator pool = allocator_pool_functions(unready->pool);
-  int failure_count = check_functions(unready, counter, "allocator_counter_functions()");
+  size_t failure_count = check_functions(unready, counter, "allocator_counter_functions()");
   failure_count += check_functions(unready, strict, "allocator_strict_functions()");
   failure_count += check_functions(unready, stress, "allocator_stress_functions()");
   failure_count += check_functions(unready, arena, "allocator_arena_functions()");
@@ -154,10 +153,10 @@ static int test_functions(const struct unready_allocators *unready) {
  * @param const char *name
  *   Its name.
  *
- * @return int
+ * @return size_t
  *   0 when it is SIZE_MAX; otherwise 1.
  */
-static int check_number(const struct unready_allocators *unready, size_t number, const char *name) {
+static size_t check_number(const struct unready_allocators *unready, size_t number, const char *name) {
   return report_unready(unready, name, number == SIZE_MAX);
 }
 
@@ -167,10 +166,10 @@ static int check_number(const struct unready_allocators *unready, size_t number,
  * @param const struct unready_allocators *unready
  *   The allocators.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_counted_numbers(const struct unready_allocators *unready) {
+static size_t test_counted_numbers(const struct unready_allocators *unready) {
   size_t block_count = allocator_counter_blocks(unready->counter);
   size_t context_count = allocator_counter_blocks_for_groups(unready->counter);
   size_t call_count = allocator_counter_calls(unready->counter);
@@ -178,7 +177,7 @@ static int test_counted_numbers(const struct unready_allocators *unready) {
   size_t peak = allocator_counter_peak(unready->counter);
   size_t mistake_count = allocator_strict_check(unready->strict);
   size_t last_mistake_count = allocator_strict_finish(unready->strict);
-  int failure_count = check_number(unready, block_count, "allocator_counter_blocks()");
+  size_t failure_count = check_number(unready, block_count, "allocator_counter_blocks()");
   failure_count += check_number(unready, context_count, "allocator_counter_blocks_for_groups()");
   failure_count += check_number(unready, call_count, "allocator_counter_calls()");
   failure_count += check_number(unready, byte_count, "allocator_counter_bytes()");
@@ -194,16 +193,16 @@ static int test_counted_numbers(const struct unready_allocators *unready) {
  * @param const struct unready_allocators *unready
  *   The allocators.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_numbers_of_arrays(const struct unready_allocators *unready) {
+static size_t test_numbers_of_arrays(const struct unready_allocators *unready) {
   size_t needed_size = allocator_arena_needed_size(unready->arena);
   size_t free_size = allocator_arena_free_bytes(unready->arena);
   size_t largest_size = allocator_arena_largest_block(unready->arena);
   size_t capacity = allocator_pool_capacity(unready->pool);
   size_t needed_count = allocator_pool_needed_blocks(unready->pool);
-  int failure_count = check_number(unready, needed_size, "allocator_arena_needed_size()");
+  size_t failure_count = check_number(unready, needed_size, "allocator_arena_needed_size()");
   failure_count += check_number(unready, free_size, "allocator_arena_free_bytes()");
   failure_count += check_number(unready, largest_size, "allocator_arena_largest_block()");
   failure_count += check_number(unready, capacity, "allocator_pool_capacity()");
@@ -231,10 +230,10 @@ static void tell_nobody(const struct allocator_finding *finding, void *context) 
  * @param const struct unready_allocators *unready
  *   The allocators.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_changes(const struct unready_allocators *unready) {
+static size_t test_changes(const struct unready_allocators *unready) {
   enum allocator_status limit_status = allocator_counter_limit_total(unready->counter, 1);
   const struct allocator *plain = plain_allocator();
   enum allocator_status larger_status = allocator_pool_set_larger(unready->pool, plain);
@@ -244,7 +243,7 @@ static int test_changes(const struct unready_allocators *unready) {
   allocator_counter_fail_none(unready->counter);
   allocator_strict_set_report(unready->strict, tell_nobody, NULL);
   allocator_stress_set_seed(unready->stress, 1);
-  int failure_count = report_unready(unready, "allocator_counter_limit_total()", limit_status == ALLOCATOR_BAD_ARGUMENT);
+  size_t failure_count = report_unready(unready, "allocator_counter_limit_total()", limit_status == ALLOCATOR_BAD_ARGUMENT);
   failure_count += report_unready(unready, "allocator_counter_limit_block()", block_status == ALLOCATOR_BAD_ARGUMENT);
   failure_count += report_unready(unready, "allocator_pool_set_larger()", larger_status == ALLOCATOR_BAD_ARGUMENT);
   return failure_count;
@@ -272,10 +271,10 @@ static enum allocator_job_result count_call(void *context) {
  * @param const struct unready_allocators *unready
  *   The allocators.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_runs(const struct unready_allocators *unready) {
+static size_t test_runs(const struct unready_allocators *unready) {
   size_t call_count = 0;
   const struct allocator_counter_job job = {.run = count_call, .context = &call_count};
   const struct allocator_round round = {.kind = ALLOCATOR_ROUND_ONE, .first = 1};
@@ -286,7 +285,7 @@ static int test_runs(const struct unready_allocators *unready) {
   struct allocator_stress_report repeated = allocator_stress_repeat(unready->stress, &round, count_call, &call_count);
   const char *text = (unready->counter == NULL) ? "there is no counter" : "the counter wasn't started";
   bool is_text_right = (strcmp(both_ways.text, text) == 0);
-  int failure_count = report_unready(unready, "allocator_counter_fail_each()", alone.wrong_count == 1);
+  size_t failure_count = report_unready(unready, "allocator_counter_fail_each()", alone.wrong_count == 1);
   failure_count += report_unready(unready, "allocator_counter_fail_from_each()", all_after.wrong_count == 1);
   failure_count += report_unready(unready, "allocator_counter_fail_both_ways()", !both_ways.is_right && is_text_right);
   failure_count += report_unready(unready, "allocator_stress_run()", run.problem == ALLOCATOR_STRESS_NOT_RUN);
@@ -301,11 +300,11 @@ static int test_runs(const struct unready_allocators *unready) {
  * @param const struct unready_allocators *unready
  *   The allocators.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_unready(const struct unready_allocators *unready) {
-  int failure_count = test_functions(unready);
+static size_t test_unready(const struct unready_allocators *unready) {
+  size_t failure_count = test_functions(unready);
   failure_count += test_counted_numbers(unready);
   failure_count += test_numbers_of_arrays(unready);
   failure_count += test_changes(unready);
@@ -316,21 +315,21 @@ static int test_unready(const struct unready_allocators *unready) {
 /**
  * Ask allocators that nobody started, and look at their bytes afterwards.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_unstarted(void) {
+static size_t test_unstarted(void) {
   static struct allocator_counter counter;
   static struct allocator_strict strict;
   static struct allocator_stress stress;
   static struct allocator_arena arena;
   static struct allocator_pool pool;
   const struct unready_allocators unstarted = {.name = "nobody started it", .counter = &counter, .strict = &strict, .stress = &stress, .arena = &arena, .pool = &pool};
-  int failure_count = test_unready(&unstarted);
+  size_t failure_count = test_unready(&unstarted);
   bool is_counter_same = atomic_load(&counter.first_failure) == 0 && atomic_load(&counter.last_failure) == 0 && atomic_load(&counter.block_limit) == 0;
-  failure_count += unit_test_report("a counter that nobody started", is_counter_same, "it is as it was");
-  failure_count += unit_test_report("a strict allocator that nobody started", strict.report == NULL, "it is as it was");
-  failure_count += unit_test_report("a stress allocator that nobody started", stress.seed == 0, "it is as it was");
+  failure_count += unit_test_report("a counter that nobody started", "it is as it was", is_counter_same);
+  failure_count += unit_test_report("a strict allocator that nobody started", "it is as it was", strict.report == NULL);
+  failure_count += unit_test_report("a stress allocator that nobody started", "it is as it was", stress.seed == 0);
   return failure_count;
 }
 
@@ -338,21 +337,21 @@ static int test_unstarted(void) {
  * Install each allocator without one. In this program an allocator is set already, so a status
  * that says so would mean that the arguments aren't looked at first.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_installs(void) {
+static size_t test_installs(void) {
   unsigned char memory[1000];
   enum allocator_status measuring_status = allocator_counter_install_measuring(NULL);
   enum allocator_status strict_status = allocator_strict_install(NULL, 0);
   enum allocator_status stress_status = allocator_stress_install(NULL);
   enum allocator_status arena_status = allocator_arena_install(NULL, memory, sizeof(memory));
   enum allocator_status pool_status = allocator_pool_install(NULL, 1, memory, sizeof(memory));
-  int failure_count = unit_test_report("allocator_counter_install_measuring()", measuring_status == ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
-  failure_count += unit_test_report("allocator_strict_install()", strict_status == ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
-  failure_count += unit_test_report("allocator_stress_install()", stress_status == ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
-  failure_count += unit_test_report("allocator_arena_install()", arena_status == ALLOCATOR_BAD_ARGUMENT, "NULL in place of the arena is refused");
-  failure_count += unit_test_report("allocator_pool_install()", pool_status == ALLOCATOR_BAD_ARGUMENT, "NULL in place of the pool is refused");
+  size_t failure_count = unit_test_report("allocator_counter_install_measuring()", "NULL is refused", measuring_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_strict_install()", "NULL is refused", strict_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_stress_install()", "NULL is refused", stress_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_arena_install()", "NULL in place of the arena is refused", arena_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_pool_install()", "NULL in place of the pool is refused", pool_status == ALLOCATOR_BAD_ARGUMENT);
   return failure_count;
 }
 
@@ -360,10 +359,10 @@ static int test_installs(void) {
  * Install an arena and a pool in an array that can't hold a block. The status says what is
  * wrong with the call, and not that it comes too late.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_installs_in_arrays(void) {
+static size_t test_installs_in_arrays(void) {
   _Alignas(max_align_t) unsigned char memory[1000];
   struct allocator_arena arena;
   struct allocator_pool pool;
@@ -372,20 +371,20 @@ static int test_installs_in_arrays(void) {
   enum allocator_status pool_status = allocator_pool_install(&pool, 1, NULL, sizeof(memory));
   enum allocator_status short_pool_status = allocator_pool_install(&pool, 100, memory, 99);
   enum allocator_status empty_status = allocator_pool_install(&pool, 0, memory, sizeof(memory));
-  int failure_count = unit_test_report("allocator_arena_install()", arena_status == ALLOCATOR_BAD_ARGUMENT, "NULL in place of the array is refused");
-  failure_count += unit_test_report("allocator_arena_install()", short_arena_status == ALLOCATOR_BAD_ARGUMENT, "an array of 8 bytes is refused");
-  failure_count += unit_test_report("allocator_pool_install()", pool_status == ALLOCATOR_BAD_ARGUMENT, "NULL in place of the array is refused");
-  failure_count += unit_test_report("allocator_pool_install()", short_pool_status == ALLOCATOR_BAD_ARGUMENT, "99 bytes for a block of 100 are refused");
-  failure_count += unit_test_report("allocator_pool_install()", empty_status == ALLOCATOR_BAD_ARGUMENT, "blocks without a byte are refused");
+  size_t failure_count = unit_test_report("allocator_arena_install()", "NULL in place of the array is refused", arena_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_arena_install()", "an array of 8 bytes is refused", short_arena_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_pool_install()", "NULL in place of the array is refused", pool_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_pool_install()", "99 bytes for a block of 100 are refused", short_pool_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_pool_install()", "blocks without a byte are refused", empty_status == ALLOCATOR_BAD_ARGUMENT);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_null_unit_tests(void) {
+size_t run_null_unit_tests(void) {
   const struct unready_allocators nobody = {.name = "NULL is refused", .counter = NULL, .strict = NULL, .stress = NULL, .arena = NULL, .pool = NULL};
-  int failure_count = test_unready(&nobody);
+  size_t failure_count = test_unready(&nobody);
   failure_count += test_unstarted();
   failure_count += test_installs();
   failure_count += test_installs_in_arrays();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

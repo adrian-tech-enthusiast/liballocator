@@ -266,7 +266,7 @@ struct allocator_counter_job {
  *
  *   const struct allocator_counter_job job = {.run = decode_list, .request_count = 3};
  *   struct allocator_counter_result result = allocator_counter_fail_both_ways(counter, &job);
- *   failure_count += unit_test_report("json_decode()", result.is_right, result.text);
+ *   failure_count += unit_test_report("json_decode()", result.text, result.is_right);
  *
  * When all is right, the text is "requests for memory that fail, alone and with all after them: 3".
  * Otherwise it tells about both ways, because a mistake often shows in one of them only: "requests

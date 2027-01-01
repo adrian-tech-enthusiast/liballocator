@@ -22,9 +22,9 @@
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
+#include <test_threads.h>
 #include "../include/allocator_arena.h"
 #include "../include/allocator_counter.h"
 #include "../include/allocator_counter_failures.h"
@@ -464,10 +464,10 @@ static struct hand_result run_hand_steps(struct allocator_counter *counter) {
 /**
  * Compare the bytes and the peak with those by hand.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_by_hand(void) {
+static size_t test_by_hand(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_counter counter;
 
@@ -475,19 +475,19 @@ static int test_by_hand(void) {
   memset(&counter, 0x5A, sizeof(counter));
   enum allocator_status status = allocator_counter_start_measuring(&counter, plain);
   if (status != ALLOCATOR_OK) {
-    return unit_test_report("the bytes and their peak", 0, "the counter starts");
+    return unit_test_report("the bytes and their peak", "the counter starts", false);
   }
   struct hand_result result = run_hand_steps(&counter);
-  return unit_test_report("the bytes and their peak", result.failed_count == 0 && result.wrong_count == 0, "as worked out by hand");
+  return unit_test_report("the bytes and their peak", "as worked out by hand", result.failed_count == 0 && result.wrong_count == 0);
 }
 
 /**
  * Run the steps by hand again, with the limit at their peak, and one byte below it.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_limit_at_peak(void) {
+static size_t test_limit_at_peak(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_counter counter;
   struct allocator_counter lower_counter;
@@ -496,15 +496,15 @@ static int test_limit_at_peak(void) {
   is_started = is_started && allocator_counter_start_measuring(&lower_counter, plain) == ALLOCATOR_OK;
   is_started = is_started && allocator_counter_limit_total(&lower_counter, 349) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("the limit at the peak", 0, "both counters start");
+    return unit_test_report("the limit at the peak", "both counters start", false);
   }
   struct hand_result result = run_hand_steps(&counter);
-  int failure_count = unit_test_report("the limit at the peak", result.failed_count == 0 && result.wrong_count == 0, "every request is given");
+  size_t failure_count = unit_test_report("the limit at the peak", "every request is given", result.failed_count == 0 && result.wrong_count == 0);
 
   // The block of 200 bytes doesn't get its 300. So 300 is the peak, and later there is room.
   result = run_hand_steps(&lower_counter);
-  failure_count += unit_test_report("the limit one byte below the peak", result.failed_count == 2 && result.peak <= 349, "the two requests at the peak fail");
-  failure_count += unit_test_report("the limit one byte below the peak", result.left_count == 0, "nothing is left");
+  failure_count += unit_test_report("the limit one byte below the peak", "the two requests at the peak fail", result.failed_count == 2 && result.peak <= 349);
+  failure_count += unit_test_report("the limit one byte below the peak", "nothing is left", result.left_count == 0);
   return failure_count;
 }
 
@@ -520,18 +520,18 @@ static int test_limit_at_peak(void) {
  * @param const struct measured_step *expected
  *   The step.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int play_measured_step(struct block_player *player, struct allocator_counter *counter, struct allocator_counter *source, const struct measured_step *expected) {
+static size_t play_measured_step(struct block_player *player, struct allocator_counter *counter, struct allocator_counter *source, const struct measured_step *expected) {
   enum allocator_status limit_status = allocator_counter_limit_total(counter, expected->limit);
   allocator_counter_fail_once(source, expected->failing_request);
-  int failure_count = play_block_step(player, &expected->step);
+  size_t failure_count = play_block_step(player, &expected->step);
   size_t bytes = allocator_counter_bytes(counter);
   size_t peak = allocator_counter_peak(counter);
-  failure_count += unit_test_report("allocator_counter_limit_total()", limit_status == ALLOCATOR_OK, expected->step.name);
-  failure_count += unit_test_report("allocator_counter_bytes()", bytes == expected->bytes, expected->step.name);
-  failure_count += unit_test_report("allocator_counter_peak()", peak == expected->peak, expected->step.name);
+  failure_count += unit_test_report("allocator_counter_limit_total()", expected->step.name, limit_status == ALLOCATOR_OK);
+  failure_count += unit_test_report("allocator_counter_bytes()", expected->step.name, bytes == expected->bytes);
+  failure_count += unit_test_report("allocator_counter_peak()", expected->step.name, peak == expected->peak);
   return failure_count;
 }
 
@@ -541,10 +541,10 @@ static int play_measured_step(struct block_player *player, struct allocator_coun
  * @param const struct measured_script *script
  *   The script.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_script(const struct measured_script *script) {
+static size_t test_script(const struct measured_script *script) {
   const struct allocator *plain = plain_allocator();
   struct allocator_counter source;
   struct allocator_counter counter;
@@ -552,18 +552,18 @@ static int test_script(const struct measured_script *script) {
   struct allocator source_functions = allocator_counter_functions(&source);
   is_started = is_started && allocator_counter_start_measuring(&counter, &source_functions) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report(script->subject, 0, "both counters start");
+    return unit_test_report(script->subject, "both counters start", false);
   }
   struct allocator functions = allocator_counter_functions(&counter);
   struct block_player player = create_block_player(script->subject, functions, NULL, 0);
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < script->step_count; i++) {
     failure_count += play_measured_step(&player, &counter, &source, &script->steps[i]);
   }
   size_t call_count = allocator_counter_calls(&counter);
   size_t left_count = allocator_counter_blocks(&source);
-  failure_count += unit_test_report(script->subject, call_count == script->call_count, "a request that is refused counts too");
-  failure_count += unit_test_report(script->subject, left_count == 0, "nothing is left at the source, not even the table");
+  failure_count += unit_test_report(script->subject, "a request that is refused counts too", call_count == script->call_count);
+  failure_count += unit_test_report(script->subject, "nothing is left at the source, not even the table", left_count == 0);
   return failure_count;
 }
 
@@ -575,19 +575,19 @@ static int test_script(const struct measured_script *script) {
  * @param struct allocator_counter *counter
  *   The counter, which was just started.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_block_limit(const char *subject, struct allocator_counter *counter) {
+static size_t test_block_limit(const char *subject, struct allocator_counter *counter) {
   struct allocator functions = allocator_counter_functions(counter);
   struct block_player player = create_block_player(subject, functions, NULL, 0);
   enum allocator_status limit_status = allocator_counter_limit_block(counter, 50);
-  int failure_count = unit_test_report("allocator_counter_limit_block()", limit_status == ALLOCATOR_OK, subject);
+  size_t failure_count = unit_test_report("allocator_counter_limit_block()", subject, limit_status == ALLOCATOR_OK);
   enum allocator_status zero_status = allocator_counter_limit_block(counter, 0);
-  failure_count += unit_test_report("allocator_counter_limit_block() with 0 is refused, and the limit stays", zero_status == ALLOCATOR_BAD_ARGUMENT, subject);
+  failure_count += unit_test_report("allocator_counter_limit_block() with 0 is refused, and the limit stays", subject, zero_status == ALLOCATOR_BAD_ARGUMENT);
   failure_count += play_block_steps(&player, block_limit_steps, sizeof(block_limit_steps) / sizeof(block_limit_steps[0]));
   limit_status = allocator_counter_limit_block(counter, ALLOCATOR_NO_LIMIT);
-  failure_count += unit_test_report("allocator_counter_limit_block() without a limit", limit_status == ALLOCATOR_OK, subject);
+  failure_count += unit_test_report("allocator_counter_limit_block() without a limit", subject, limit_status == ALLOCATOR_OK);
   failure_count += play_block_steps(&player, no_block_limit_steps, sizeof(no_block_limit_steps) / sizeof(no_block_limit_steps[0]));
   return failure_count;
 }
@@ -595,20 +595,20 @@ static int test_block_limit(const char *subject, struct allocator_counter *count
 /**
  * Set a limit for one block in both kinds of counters.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_block_limits(void) {
+static size_t test_block_limits(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_counter counter;
   enum allocator_status status = allocator_counter_start(&counter, plain);
   if (status != ALLOCATOR_OK) {
-    return unit_test_report("a counter that doesn't measure", 0, "it starts");
+    return unit_test_report("a counter that doesn't measure", "it starts", false);
   }
-  int failure_count = test_block_limit("a counter that doesn't measure", &counter);
+  size_t failure_count = test_block_limit("a counter that doesn't measure", &counter);
   status = allocator_counter_start_measuring(&counter, plain);
   if (status != ALLOCATOR_OK) {
-    return failure_count + unit_test_report("a counter that measures", 0, "it starts");
+    return failure_count + unit_test_report("a counter that measures", "it starts", false);
   }
   return failure_count + test_block_limit("a counter that measures", &counter);
 }
@@ -617,10 +617,10 @@ static int test_block_limits(void) {
  * Set a limit of 0 for all bytes: it is refused, and the limit from before stays. Then take the
  * limit away.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_total_limits(void) {
+static size_t test_total_limits(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_counter counter;
   bool is_started = (allocator_counter_start_measuring(&counter, plain) == ALLOCATOR_OK);
@@ -631,9 +631,9 @@ static int test_total_limits(void) {
   void *block = functions.allocate(50, functions.context);
   enum allocator_status no_status = allocator_counter_limit_total(&counter, ALLOCATOR_NO_LIMIT);
   void *second_block = functions.allocate(51, functions.context);
-  int failure_count = unit_test_report("allocator_counter_limit_total()", is_started && zero_status == ALLOCATOR_BAD_ARGUMENT, "a limit of 0 is refused");
-  failure_count += unit_test_report("allocator_counter_limit_total()", refused_block == NULL && block != NULL, "after that, the limit from before stays");
-  failure_count += unit_test_report("allocator_counter_limit_total()", no_status == ALLOCATOR_OK && second_block != NULL, "ALLOCATOR_NO_LIMIT takes the limit away");
+  size_t failure_count = unit_test_report("allocator_counter_limit_total()", "a limit of 0 is refused", is_started && zero_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_counter_limit_total()", "after that, the limit from before stays", refused_block == NULL && block != NULL);
+  failure_count += unit_test_report("allocator_counter_limit_total()", "ALLOCATOR_NO_LIMIT takes the limit away", no_status == ALLOCATOR_OK && second_block != NULL);
   void *blocks[] = {refused_block, block, second_block};
   for (size_t i = 0; i < sizeof(blocks) / sizeof(blocks[0]); i++) {
     if (blocks[i] != NULL) {
@@ -646,10 +646,10 @@ static int test_total_limits(void) {
 /**
  * Ask a counter for bytes that doesn't measure.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_without_measuring(void) {
+static size_t test_without_measuring(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_counter counter;
   enum allocator_status refused_status = allocator_counter_start_measuring(NULL, plain);
@@ -659,9 +659,9 @@ static int test_without_measuring(void) {
   void *block = functions.allocate(50, functions.context);
   size_t bytes = allocator_counter_bytes(&counter);
   size_t peak = allocator_counter_peak(&counter);
-  int failure_count = unit_test_report("allocator_counter_start_measuring()", refused_status == ALLOCATOR_BAD_ARGUMENT, "no counter is refused");
-  failure_count += unit_test_report("a counter that doesn't measure", start_status == ALLOCATOR_OK && limit_status == ALLOCATOR_BAD_ARGUMENT && block != NULL, "it has no limit for the total");
-  failure_count += unit_test_report("a counter that doesn't measure", bytes == SIZE_MAX && peak == SIZE_MAX, "it knows no bytes");
+  size_t failure_count = unit_test_report("allocator_counter_start_measuring()", "no counter is refused", refused_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("a counter that doesn't measure", "it has no limit for the total", start_status == ALLOCATOR_OK && limit_status == ALLOCATOR_BAD_ARGUMENT && block != NULL);
+  failure_count += unit_test_report("a counter that doesn't measure", "it knows no bytes", bytes == SIZE_MAX && peak == SIZE_MAX);
   if (block != NULL) {
     functions.release(block, functions.context);
   }
@@ -691,31 +691,31 @@ static void* use_unknown_address(const struct allocator *functions) {
  * @param struct allocator_counter *counter
  *   A counter that measures, without a block.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_unknown_address(struct allocator_counter *counter) {
+static size_t check_unknown_address(struct allocator_counter *counter) {
   struct allocator functions = allocator_counter_functions(counter);
   void *block = functions.allocate(10, functions.context);
   if (block == NULL) {
-    return unit_test_report("an address that is no block", 0, "there is a block beside it");
+    return unit_test_report("an address that is no block", "there is a block beside it", false);
   }
   const void *resized = use_unknown_address(&functions);
   size_t bytes = allocator_counter_bytes(counter);
   functions.release(block, functions.context);
   size_t last_bytes = allocator_counter_bytes(counter);
-  int failure_count = unit_test_report("an address that is no block", resized == NULL, "the caller gets NULL for a new size");
-  failure_count += unit_test_report("an address that is no block", bytes == 10 && last_bytes == 0, "only the block beside it is measured, until it is freed");
+  size_t failure_count = unit_test_report("an address that is no block", "the caller gets NULL for a new size", resized == NULL);
+  failure_count += unit_test_report("an address that is no block", "only the block beside it is measured, until it is freed", bytes == 10 && last_bytes == 0);
   return failure_count;
 }
 
 /**
  * Put a counter before a strict allocator, and give it an address that is no block.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_unknown_block(void) {
+static size_t test_unknown_block(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_strict strict;
   struct allocator_counter counter;
@@ -723,11 +723,11 @@ static int test_unknown_block(void) {
   struct allocator strict_functions = allocator_strict_functions(&strict);
   is_started = is_started && allocator_counter_start_measuring(&counter, &strict_functions) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("an address that is no block", 0, "both of them start");
+    return unit_test_report("an address that is no block", "both of them start", false);
   }
-  int failure_count = check_unknown_address(&counter);
+  size_t failure_count = check_unknown_address(&counter);
   size_t mistake_count = allocator_strict_finish(&strict);
-  failure_count += unit_test_report("an address that is no block", mistake_count == 2, "the source gets it each time, and tells it");
+  failure_count += unit_test_report("an address that is no block", "the source gets it each time, and tells it", mistake_count == 2);
   return failure_count;
 }
 
@@ -754,26 +754,26 @@ static bool start_busy_counter(struct busy_counter *measured, const struct alloc
  * Let another thread ask for a block while the source works on a request. Only one of the
  * two is within the limit.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_two_requests(void) {
+static size_t test_two_requests(void) {
   const struct allocator *plain = plain_allocator();
   struct busy_counter measured;
   bool is_started = start_busy_counter(&measured, plain);
   is_started = is_started && allocator_counter_limit_total(&measured.counter, 100) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("two threads at the limit", 0, "the counter starts");
+    return unit_test_report("two threads at the limit", "the counter starts", false);
   }
   struct block_player player = create_block_player("two threads at the limit", measured.functions, NULL, 0);
-  int failure_count = 0;
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(crowded_steps) / sizeof(crowded_steps[0]); i++) {
     measured.busy.asked_count = 1;
     measured.busy.asked_size = crowded_steps[i].asked_size;
     failure_count += play_block_step(&player, &crowded_steps[i].step);
     size_t bytes = allocator_counter_bytes(&measured.counter);
     size_t other_count = free_busy_blocks(&measured.busy);
-    failure_count += unit_test_report("the bytes of two threads", bytes == crowded_steps[i].bytes && other_count == 0, crowded_steps[i].step.name);
+    failure_count += unit_test_report("the bytes of two threads", crowded_steps[i].step.name, bytes == crowded_steps[i].bytes && other_count == 0);
   }
   return failure_count;
 }
@@ -809,14 +809,14 @@ static void* start_busy_arena(struct busy_arena *crowded) {
  * @param const char *name
  *   What is tested.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_old_address(bool is_giving_back, size_t other_bytes, const char *name) {
+static size_t test_old_address(bool is_giving_back, size_t other_bytes, const char *name) {
   struct busy_arena crowded;
   void *block = start_busy_arena(&crowded);
   if (block == NULL) {
-    return unit_test_report("an old address: there is a block", 0, name);
+    return unit_test_report("an old address: there is a block", name, false);
   }
   uintptr_t old_address = (uintptr_t)block;
   struct busy_counter *measured = &crowded.measured;
@@ -825,12 +825,12 @@ static int test_old_address(bool is_giving_back, size_t other_bytes, const char 
   measured->busy.is_giving_back = is_giving_back;
   const void *resized = measured->functions.resize(block, 70, measured->functions.context);
   size_t bytes = allocator_counter_bytes(&measured->counter);
-  int failure_count = unit_test_report("an old address: another thread gets it", measured->busy.last_address == old_address, name);
-  failure_count += unit_test_report("an old address: the sizes aren't mixed up", resized != NULL && bytes == 70 + other_bytes, name);
+  size_t failure_count = unit_test_report("an old address: another thread gets it", name, measured->busy.last_address == old_address);
+  failure_count += unit_test_report("an old address: the sizes aren't mixed up", name, resized != NULL && bytes == 70 + other_bytes);
   size_t other_count = free_busy_blocks(&measured->busy);
   bytes = allocator_counter_bytes(&measured->counter);
-  failure_count += unit_test_report("an old address: the other thread has its block", other_count == (other_bytes > 0), name);
-  failure_count += unit_test_report("an old address: the block has its new size", bytes == 70, name);
+  failure_count += unit_test_report("an old address: the other thread has its block", name, other_count == (other_bytes > 0));
+  failure_count += unit_test_report("an old address: the block has its new size", name, bytes == 70);
   return failure_count;
 }
 
@@ -838,14 +838,14 @@ static int test_old_address(bool is_giving_back, size_t other_bytes, const char 
  * Let another thread get the address of a block right after its free, twice, and give
  * it back each time.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_freed_address(void) {
+static size_t test_freed_address(void) {
   struct busy_arena crowded;
   void *block = start_busy_arena(&crowded);
   if (block == NULL) {
-    return unit_test_report("a freed address", 0, "there is a block");
+    return unit_test_report("a freed address", "there is a block", false);
   }
   uintptr_t freed_address = (uintptr_t)block;
   struct busy_counter *measured = &crowded.measured;
@@ -856,10 +856,10 @@ static int test_freed_address(void) {
   measured->functions.release(block, measured->functions.context);
   size_t bytes = allocator_counter_bytes(&measured->counter);
   size_t peak = allocator_counter_peak(&measured->counter);
-  int failure_count = unit_test_report("a freed address", measured->busy.last_address == freed_address, "another thread gets it");
+  size_t failure_count = unit_test_report("a freed address", "another thread gets it", measured->busy.last_address == freed_address);
 
   // The 40 count until the free is done, and each time the 50 come and go.
-  failure_count += unit_test_report("a freed address", peak == 90 && bytes == 0, "the sizes aren't mixed up");
+  failure_count += unit_test_report("a freed address", "the sizes aren't mixed up", peak == 90 && bytes == 0);
   return failure_count;
 }
 
@@ -872,10 +872,10 @@ static int test_freed_address(void) {
  * @param void *block
  *   A block of 10 bytes, the only one of the counter.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_full_table(struct busy_counter *measured, void *block) {
+static size_t check_full_table(struct busy_counter *measured, void *block) {
   measured->busy.asked_count = BUSY_BLOCK_COUNT;
   measured->busy.asked_size = 1;
   measured->busy.is_refusing = true;
@@ -883,18 +883,18 @@ static int check_full_table(struct busy_counter *measured, void *block) {
   size_t bytes = allocator_counter_bytes(&measured->counter);
   size_t other_count = free_busy_blocks(&measured->busy);
   bool is_full = other_count > 0 && other_count < BUSY_BLOCK_COUNT;
-  int failure_count = unit_test_report("a full table", resized == NULL && is_full, "another thread gets no more places");
-  failure_count += unit_test_report("a full table", bytes == 10 + other_count, "the old block is still measured");
+  size_t failure_count = unit_test_report("a full table", "another thread gets no more places", resized == NULL && is_full);
+  failure_count += unit_test_report("a full table", "the old block is still measured", bytes == 10 + other_count);
   return failure_count;
 }
 
 /**
  * Fill the table of a counter, and look at what is left.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_full_table(void) {
+static size_t test_full_table(void) {
   const struct allocator *plain = plain_allocator();
   struct allocator_counter small_source;
   struct busy_counter measured;
@@ -902,20 +902,20 @@ static int test_full_table(void) {
   struct allocator small_functions = allocator_counter_functions(&small_source);
   is_started = is_started && start_busy_counter(&measured, &small_functions);
   if (!is_started) {
-    return unit_test_report("a full table", 0, "both of them start");
+    return unit_test_report("a full table", "both of them start", false);
   }
   void *block = measured.functions.allocate(10, measured.functions.context);
   if (block == NULL) {
-    return unit_test_report("a full table", 0, "there is a block");
+    return unit_test_report("a full table", "there is a block", false);
   }
 
   // The first table is there, and a larger one takes more than 100 bytes.
   enum allocator_status limit_status = allocator_counter_limit_block(&small_source, 100);
-  int failure_count = check_full_table(&measured, block);
+  size_t failure_count = check_full_table(&measured, block);
   measured.functions.release(block, measured.functions.context);
   size_t bytes = allocator_counter_bytes(&measured.counter);
   size_t left_count = allocator_counter_blocks(&small_source);
-  failure_count += unit_test_report("a full table", limit_status == ALLOCATOR_OK && bytes == 0 && left_count == 0, "nothing is left");
+  failure_count += unit_test_report("a full table", "nothing is left", limit_status == ALLOCATOR_OK && bytes == 0 && left_count == 0);
   return failure_count;
 }
 
@@ -925,10 +925,10 @@ static int test_full_table(void) {
  * @param void *argument
  *   The struct shared_limit.
  *
- * @return int
+ * @return size_t
  *   0.
  */
-static int use_shared_limit(void *argument) {
+static size_t use_shared_limit(void *argument) {
   struct shared_limit *shared = argument;
   for (size_t i = 0; i < THREAD_STEPS; i++) {
     void *block = shared->functions.allocate(THREAD_BLOCK_SIZE, shared->functions.context);
@@ -966,14 +966,14 @@ static bool start_shared_limit(struct shared_limit *shared) {
 /**
  * Let eight threads want more than the limit.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_threads(void) {
+static size_t test_threads(void) {
   struct shared_limit shared;
   bool is_started = start_shared_limit(&shared);
   if (!is_started) {
-    return unit_test_report("eight threads and a limit", 0, "the counter starts");
+    return unit_test_report("eight threads and a limit", "the counter starts", false);
   }
   void *arguments[THREAD_COUNT];
   for (size_t i = 0; i < THREAD_COUNT; i++) {
@@ -983,32 +983,32 @@ static int test_threads(void) {
   size_t passed_count = atomic_load(&shared.passed_count);
   size_t bytes = allocator_counter_bytes(&shared.counter);
   size_t peak = allocator_counter_peak(&shared.counter);
-  int failure_count = unit_test_report("eight threads and a limit", failed_count == 0, "all of them start and end");
-  failure_count += unit_test_report("eight threads and a limit", passed_count == 0 && peak <= THREAD_LIMIT, "the limit is never passed");
-  failure_count += unit_test_report("eight threads and a limit", bytes == 0 && peak > 0, "nothing is left");
+  size_t failure_count = unit_test_report("eight threads and a limit", "all of them start and end", failed_count == 0);
+  failure_count += unit_test_report("eight threads and a limit", "the limit is never passed", passed_count == 0 && peak <= THREAD_LIMIT);
+  failure_count += unit_test_report("eight threads and a limit", "nothing is left", bytes == 0 && peak > 0);
   return failure_count;
 }
 
 /**
  * Start a counter that measures as the other tests of this group do.
  *
- * @return int
+ * @return size_t
  *   0 when it starts; otherwise 1, and none of them can run.
  */
-static int test_right_start(void) {
+static size_t test_right_start(void) {
   struct allocator_counter counter;
   const struct allocator *plain = plain_allocator();
   enum allocator_status status = allocator_counter_start_measuring(&counter, plain);
-  return unit_test_report("allocator_counter_start_measuring()", status == ALLOCATOR_OK, "a right start");
+  return unit_test_report("allocator_counter_start_measuring()", "a right start", status == ALLOCATOR_OK);
 }
 
 /** {@inheritdoc} */
-int run_measure_unit_tests(void) {
-  int start_failures = test_right_start();
+size_t run_measure_unit_tests(void) {
+  size_t start_failures = test_right_start();
   if (start_failures > 0) {
-    return EXIT_FAILURE;
+    return start_failures;
   }
-  int failure_count = test_by_hand();
+  size_t failure_count = test_by_hand();
   failure_count += test_limit_at_peak();
   failure_count += test_script(&scripts[0]);
   failure_count += test_script(&scripts[1]);
@@ -1022,5 +1022,5 @@ int run_measure_unit_tests(void) {
   failure_count += test_freed_address();
   failure_count += test_full_table();
   failure_count += test_threads();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

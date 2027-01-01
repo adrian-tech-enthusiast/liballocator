@@ -21,7 +21,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/allocator.h"
@@ -139,10 +138,10 @@ static bool is_zeroed_network(const struct test_network *network) {
  * @param const struct allocator_counter *counter
  *   The counter, which is chosen and measures nothing.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_arrays(const struct allocator_counter *counter) {
+static size_t test_arrays(const struct allocator_counter *counter) {
   struct test_network network;
   struct allocator_array arrays[ARRAY_COUNT];
   list_arrays(&network, arrays);
@@ -153,8 +152,8 @@ static int test_arrays(const struct allocator_counter *counter) {
   enum allocator_status status = allocator_create_arrays(arrays, ARRAY_COUNT);
   size_t block_count = allocator_counter_blocks(counter) - blocks_before;
   bool is_zeroed = is_zeroed_network(&network);
-  int failure_count = unit_test_report("allocator_create_arrays()", status == ALLOCATOR_OK && is_zeroed, "every array is there, and every value is 0");
-  failure_count += unit_test_report("allocator_create_arrays()", block_count == ARRAY_COUNT, "each array is a block of its own");
+  size_t failure_count = unit_test_report("allocator_create_arrays()", "every array is there, and every value is 0", status == ALLOCATOR_OK && is_zeroed);
+  failure_count += unit_test_report("allocator_create_arrays()", "each array is a block of its own", block_count == ARRAY_COUNT);
   if (is_zeroed) {
     memset(network.weights, 1, WEIGHT_COUNT * sizeof(double));
     memset(network.bias, 2, BIAS_COUNT * sizeof(double));
@@ -164,13 +163,13 @@ static int test_arrays(const struct allocator_counter *counter) {
   allocator_free_arrays(arrays, ARRAY_COUNT);
   bool is_empty = is_empty_network(&network);
   block_count = allocator_counter_blocks(counter) - blocks_before;
-  failure_count += unit_test_report("allocator_free_arrays()", is_empty && block_count == 0, "every array is freed, and every field is NULL");
+  failure_count += unit_test_report("allocator_free_arrays()", "every array is freed, and every field is NULL", is_empty && block_count == 0);
 
   // An object that is destroyed twice, or was never filled, has only NULL.
   allocator_free_arrays(arrays, ARRAY_COUNT);
   allocator_free_arrays(NULL, ARRAY_COUNT);
   block_count = allocator_counter_blocks(counter) - blocks_before;
-  failure_count += unit_test_report("allocator_free_arrays()", block_count == 0, "a second call frees nothing, and no list neither");
+  failure_count += unit_test_report("allocator_free_arrays()", "a second call frees nothing, and no list neither", block_count == 0);
   return failure_count;
 }
 
@@ -204,13 +203,13 @@ static enum allocator_job_result make_network(void *context) {
  * @param struct allocator_counter *counter
  *   The counter, which is chosen.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_no_memory(struct allocator_counter *counter) {
+static size_t test_no_memory(struct allocator_counter *counter) {
   const struct allocator_counter_job job = {.run = make_network, .context = NULL, .request_count = ARRAY_COUNT};
   struct allocator_counter_result result = allocator_counter_fail_both_ways(counter, &job);
-  return unit_test_report("allocator_create_arrays() without memory: no array is left, and every field is NULL", result.is_right, result.text);
+  return unit_test_report("allocator_create_arrays() without memory: no array is left, and every field is NULL", result.text, result.is_right);
 }
 
 /**
@@ -285,11 +284,11 @@ static bool are_fields_empty(const struct allocator_array *arrays, size_t count)
  * @param const struct allocator_counter *counter
  *   The counter, which is chosen.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_wrong_lists(const struct allocator_counter *counter) {
-  int failure_count = 0;
+static size_t test_wrong_lists(const struct allocator_counter *counter) {
+  size_t failure_count = 0;
   size_t calls_before = allocator_counter_calls(counter);
   for (size_t i = 0; i < sizeof(refused_lists) / sizeof(refused_lists[0]); i++) {
     const struct refused_arrays *test = &refused_lists[i];
@@ -300,29 +299,29 @@ static int test_wrong_lists(const struct allocator_counter *counter) {
     memset(&late_field, 0x5a, sizeof(late_field));
     enum allocator_status status = allocator_create_arrays(arrays, array_count);
     bool is_empty = are_fields_empty(arrays, array_count);
-    failure_count += unit_test_report("allocator_create_arrays() refuses, and every field is NULL", status == test->status && is_empty, test->name);
+    failure_count += unit_test_report("allocator_create_arrays() refuses, and every field is NULL", test->name, status == test->status && is_empty);
     allocator_free_arrays(arrays, array_count);
   }
   size_t call_count = allocator_counter_calls(counter) - calls_before;
-  failure_count += unit_test_report("allocator_create_arrays() refuses", call_count == 0, "nobody is asked for memory");
+  failure_count += unit_test_report("allocator_create_arrays() refuses", "nobody is asked for memory", call_count == 0);
   return failure_count;
 }
 
 /**
  * Ask for the arrays of no list, and of a list without an entry.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_empty_lists(void) {
+static size_t test_empty_lists(void) {
   double value = 1.0;
   double *field = &value;
   const struct allocator_array array = {.doubles = &field, .count = 1};
   enum allocator_status null_status = allocator_create_arrays(NULL, 1);
   enum allocator_status empty_status = allocator_create_arrays(&array, 0);
   allocator_free_arrays(&array, 0);
-  int failure_count = unit_test_report("allocator_create_arrays() refuses", null_status == ALLOCATOR_BAD_ARGUMENT, "no list");
-  failure_count += unit_test_report("allocator_create_arrays() refuses", empty_status == ALLOCATOR_BAD_ARGUMENT && field == &value, "a list without an entry, and the field stays");
+  size_t failure_count = unit_test_report("allocator_create_arrays() refuses", "no list", null_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_create_arrays() refuses", "a list without an entry, and the field stays", empty_status == ALLOCATOR_BAD_ARGUMENT && field == &value);
   return failure_count;
 }
 
@@ -330,10 +329,10 @@ static int test_empty_lists(void) {
  * Free arrays that the program made by hand, with a list that names each field twice. Only the
  * strict allocator says that a block is freed a second time.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_fields_listed_twice(void) {
+static size_t test_fields_listed_twice(void) {
   struct allocator_strict strict;
   const struct allocator *plain = plain_allocator();
   bool is_started = (allocator_strict_start(&strict, 1000, plain) == ALLOCATOR_OK);
@@ -351,24 +350,24 @@ static int test_fields_listed_twice(void) {
   size_t mistake_count = allocator_strict_finish(&strict);
   choose_allocator(NULL);
   bool is_empty = is_empty_network(&network);
-  int failure_count = unit_test_report("the strict allocator behind the arrays", is_started && is_filled, "it starts, and gives two blocks");
-  return failure_count + unit_test_report("allocator_free_arrays()", mistake_count == 0 && is_empty, "a field that stands in two entries is freed once");
+  size_t failure_count = unit_test_report("the strict allocator behind the arrays", "it starts, and gives two blocks", is_started && is_filled);
+  return failure_count + unit_test_report("allocator_free_arrays()", "a field that stands in two entries is freed once", mistake_count == 0 && is_empty);
 }
 
 /** {@inheritdoc} */
-int run_arrays_unit_tests(void) {
+size_t run_arrays_unit_tests(void) {
   struct allocator_counter counter;
   struct allocator functions;
   bool is_started = start_plain_counter(&counter, &functions);
   choose_allocator(&functions);
-  int failure_count = unit_test_report("the counter behind the arrays", is_started, "it starts");
+  size_t failure_count = unit_test_report("the counter behind the arrays", "it starts", is_started);
   failure_count += test_arrays(&counter);
   failure_count += test_no_memory(&counter);
   failure_count += test_wrong_lists(&counter);
   failure_count += test_empty_lists();
   size_t block_count = allocator_counter_blocks(&counter);
-  failure_count += unit_test_report("the arrays of an object", block_count == 0, "nothing is left");
+  failure_count += unit_test_report("the arrays of an object", "nothing is left", block_count == 0);
   choose_allocator(NULL);
   failure_count += test_fields_listed_twice();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

@@ -110,22 +110,22 @@ static const struct failure_case failure_cases[] = {
  * @param const char *name
  *   What is checked.
  *
- * @return int
+ * @return size_t
  *   0 when both are right; otherwise 1.
  */
-static int check_counts(const struct allocator_counter *counter, size_t block_count, size_t call_count, const char *name) {
+static size_t check_counts(const struct allocator_counter *counter, size_t block_count, size_t call_count, const char *name) {
   size_t blocks = allocator_counter_blocks(counter);
   size_t calls = allocator_counter_calls(counter);
-  return unit_test_report("the counts", blocks == block_count && calls == call_count, name);
+  return unit_test_report("the counts", name, blocks == block_count && calls == call_count);
 }
 
 /**
  * Start counters that are refused: each one lacks one thing.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_start(void) {
+static size_t test_start(void) {
   struct allocator_counter counter;
   const struct allocator *plain = plain_allocator();
   struct allocator without_allocate = *plain;
@@ -138,10 +138,10 @@ static int test_start(void) {
   enum allocator_status allocate_status = allocator_counter_start(&counter, &without_allocate);
   enum allocator_status resize_status = allocator_counter_start(&counter, &without_resize);
   enum allocator_status free_status = allocator_counter_start(&counter, &without_release);
-  int failure_count = unit_test_report("allocator_counter_start()", counter_status == ALLOCATOR_BAD_ARGUMENT, "no counter is refused");
-  failure_count += unit_test_report("allocator_counter_start()", allocate_status == ALLOCATOR_BAD_ARGUMENT, "a source that can't allocate is refused");
-  failure_count += unit_test_report("allocator_counter_start()", resize_status == ALLOCATOR_BAD_ARGUMENT, "a source that can't resize is refused");
-  failure_count += unit_test_report("allocator_counter_start()", free_status == ALLOCATOR_BAD_ARGUMENT, "a source that can't free is refused");
+  size_t failure_count = unit_test_report("allocator_counter_start()", "no counter is refused", counter_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_counter_start()", "a source that can't allocate is refused", allocate_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_counter_start()", "a source that can't resize is refused", resize_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_counter_start()", "a source that can't free is refused", free_status == ALLOCATOR_BAD_ARGUMENT);
   return failure_count;
 }
 
@@ -150,10 +150,10 @@ static int test_start(void) {
  * other functions with the same context: a program may have the counter as the first field
  * of a struct of its own.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_own_functions(void) {
+static size_t test_own_functions(void) {
   struct allocator_counter counter;
   const struct allocator *plain = plain_allocator();
   enum allocator_status first_status = allocator_counter_start(&counter, plain);
@@ -163,9 +163,9 @@ static int test_own_functions(void) {
   enum allocator_status own_status = allocator_counter_start(&counter, &own_functions);
   enum allocator_status measuring_status = allocator_counter_start_measuring(&counter, &own_functions);
   enum allocator_status other_status = allocator_counter_start(&counter, &other_functions);
-  int failure_count = unit_test_report("allocator_counter_start()", first_status == ALLOCATOR_OK && own_status == ALLOCATOR_BAD_ARGUMENT, "the counter itself is refused as its source");
-  failure_count += unit_test_report("allocator_counter_start_measuring()", measuring_status == ALLOCATOR_BAD_ARGUMENT, "the counter itself is refused as its source");
-  failure_count += unit_test_report("allocator_counter_start()", other_status == ALLOCATOR_OK, "other functions with the counter as their context are taken");
+  size_t failure_count = unit_test_report("allocator_counter_start()", "the counter itself is refused as its source", first_status == ALLOCATOR_OK && own_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_counter_start_measuring()", "the counter itself is refused as its source", measuring_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_counter_start()", "other functions with the counter as their context are taken", other_status == ALLOCATOR_OK);
   return failure_count;
 }
 
@@ -175,15 +175,15 @@ static int test_own_functions(void) {
  * @param struct allocator_counter *counter
  *   The counter.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int choose_new_counter(struct allocator_counter *counter) {
+static size_t choose_new_counter(struct allocator_counter *counter) {
   struct allocator functions;
   bool is_started = start_plain_counter(counter, &functions);
   choose_allocator(&functions);
   if (!is_started) {
-    return unit_test_report("allocator_counter_start()", 0, "a whole source is taken");
+    return unit_test_report("allocator_counter_start()", "a whole source is taken", false);
   }
   return 0;
 }
@@ -191,12 +191,12 @@ static int choose_new_counter(struct allocator_counter *counter) {
 /**
  * Count blocks and calls.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_counts(void) {
+static size_t test_counts(void) {
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   failure_count += check_counts(&counter, 0, 0, "nothing at the start");
   void *first = allocator_allocate(1, 1);
   void *second = allocator_allocate(1, 1);
@@ -232,18 +232,18 @@ static void try_five_blocks(char results_out[TRY_COUNT + 1]) {
 /**
  * Make each call of the table fail.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_failures(void) {
+static size_t test_failures(void) {
   struct allocator_counter counter;
   char results[TRY_COUNT + 1];
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   for (size_t i = 0; i < sizeof(failure_cases) / sizeof(failure_cases[0]); i++) {
     failure_cases[i].fail(&counter, failure_cases[i].call_number);
     try_five_blocks(results);
     int difference = strcmp(results, failure_cases[i].expected);
-    failure_count += unit_test_report("which calls fail", difference == 0, failure_cases[i].name);
+    failure_count += unit_test_report("which calls fail", failure_cases[i].name, difference == 0);
   }
 
   // The last way to end it.
@@ -251,7 +251,7 @@ static int test_failures(void) {
   allocator_counter_fail_none(&counter);
   try_five_blocks(results);
   int difference = strcmp(results, "bbbbb");
-  failure_count += unit_test_report("allocator_counter_fail_none()", difference == 0, "no call fails any more");
+  failure_count += unit_test_report("allocator_counter_fail_none()", "no call fails any more", difference == 0);
   choose_allocator(NULL);
   return failure_count;
 }
@@ -259,24 +259,24 @@ static int test_failures(void) {
 /**
  * Let a new size fail.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_failing_resize(void) {
+static size_t test_failing_resize(void) {
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   char *text = allocator_allocate(4, 1);
   if (text == NULL) {
     choose_allocator(NULL);
-    return failure_count + unit_test_report("a new size that fails", 0, "a block to resize");
+    return failure_count + unit_test_report("a new size that fails", "a block to resize", false);
   }
   memcpy(text, "abc", 4);
   allocator_counter_fail_once(&counter, 1);
   char *resized = allocator_resize(text, 1000, 1);
   char *last_text = (resized != NULL) ? resized : text;
   int difference = strcmp(last_text, "abc");
-  failure_count += unit_test_report("a new size that fails", resized == NULL, "the caller gets NULL");
-  failure_count += unit_test_report("a new size that fails", difference == 0, "the old block is as it was");
+  failure_count += unit_test_report("a new size that fails", "the caller gets NULL", resized == NULL);
+  failure_count += unit_test_report("a new size that fails", "the old block is as it was", difference == 0);
   failure_count += check_counts(&counter, 1, 2, "the call counts, and the block is still in use");
   allocator_free(last_text);
   choose_allocator(NULL);
@@ -306,13 +306,13 @@ static bool use_three_blocks(void) {
 /**
  * Let each of three allocations fail in turn.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_each_in_turn(void) {
+static size_t test_each_in_turn(void) {
   static const char *names[] = {"the first of three calls", "the second one", "the third one"};
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   for (size_t i = 0; i < 3; i++) {
     allocator_counter_fail_once(&counter, i + 1);
     bool is_done_once = use_three_blocks();
@@ -320,12 +320,12 @@ static int test_each_in_turn(void) {
     bool is_done_from = use_three_blocks();
     size_t block_count = allocator_counter_blocks(&counter);
     bool is_right = !is_done_once && !is_done_from && block_count == 0;
-    failure_count += unit_test_report("a failure is reported, and no block is left", is_right, names[i]);
+    failure_count += unit_test_report("a failure is reported, and no block is left", names[i], is_right);
   }
   allocator_counter_fail_once(&counter, 4);
   bool is_done = use_three_blocks();
   choose_allocator(NULL);
-  failure_count += unit_test_report("no failure", is_done, "the fourth of three calls");
+  failure_count += unit_test_report("no failure", "the fourth of three calls", is_done);
   return failure_count;
 }
 
@@ -338,15 +338,15 @@ static int test_each_in_turn(void) {
  * @param const struct allocator_counter *source
  *   Its source.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_working_source(struct allocator_counter *counter, const struct allocator_counter *source) {
+static size_t test_working_source(struct allocator_counter *counter, const struct allocator_counter *source) {
   struct allocator functions = allocator_counter_functions(counter);
   choose_allocator(&functions);
   void *block = allocator_allocate(1, 1);
   void *resized = allocator_resize(block, 2, 1);
-  int failure_count = check_counts(source, 1, 3, "the source has the block, after a new size too");
+  size_t failure_count = check_counts(source, 1, 3, "the source has the block, after a new size too");
   allocator_free(resized);
   choose_allocator(NULL);
   failure_count += check_counts(source, 0, 3, "the source gets the block back");
@@ -357,22 +357,22 @@ static int test_working_source(struct allocator_counter *counter, const struct a
 /**
  * Put a counter on another one, which has no memory at first, and then has.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_failing_source(void) {
+static size_t test_failing_source(void) {
   struct allocator_counter source;
   struct allocator_counter counter;
   struct allocator source_functions;
   bool is_source_started = start_plain_counter(&source, &source_functions);
   enum allocator_status counter_status = allocator_counter_start(&counter, &source_functions);
   if (!is_source_started || counter_status != ALLOCATOR_OK) {
-    return unit_test_report("a source without memory", 0, "both counters start");
+    return unit_test_report("a source without memory", "both counters start", false);
   }
   struct allocator functions = allocator_counter_functions(&counter);
   allocator_counter_fail_once(&source, 1);
   const void *missing = functions.allocate(1, functions.context);
-  int failure_count = unit_test_report("a source without memory", missing == NULL, "the caller gets NULL");
+  size_t failure_count = unit_test_report("a source without memory", "the caller gets NULL", missing == NULL);
   failure_count += check_counts(&counter, 0, 1, "a block that isn't there doesn't count");
   failure_count += check_counts(&source, 0, 1, "the source was asked");
   return failure_count + test_working_source(&counter, &source);
@@ -686,10 +686,10 @@ static bool is_same_report(const struct allocator_counter_report *report, const 
  * @param const struct round_case *test
  *   The job and its reports.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_round_case(struct allocator_counter *counter, const struct run_way *way, const struct round_case *test) {
+static size_t test_round_case(struct allocator_counter *counter, const struct run_way *way, const struct round_case *test) {
   struct round_job job = test->job;
   const struct allocator_counter_report *expected = way->is_failing_on ? &test->expected_from : &test->expected;
 
@@ -698,9 +698,9 @@ static int test_round_case(struct allocator_counter *counter, const struct run_w
   struct allocator_counter_report report = way->run(counter, test->most_rounds, play_round_job, &job);
   void *block = allocator_allocate(1, 1);
   bool is_right = is_same_report(&report, expected);
-  int failure_count = unit_test_report(way->name, is_right, test->name);
-  failure_count += unit_test_report(way->rounds_name, job.run_count == test->run_count, test->name);
-  failure_count += unit_test_report(way->afterwards_name, block != NULL, test->name);
+  size_t failure_count = unit_test_report(way->name, test->name, is_right);
+  failure_count += unit_test_report(way->rounds_name, test->name, job.run_count == test->run_count);
+  failure_count += unit_test_report(way->afterwards_name, test->name, block != NULL);
   allocator_free(block);
   free_round_blocks(&job);
   return failure_count;
@@ -712,12 +712,12 @@ static int test_round_case(struct allocator_counter *counter, const struct run_w
  * @param const struct run_way *way
  *   The way to do it.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_rounds(const struct run_way *way) {
+static size_t test_rounds(const struct run_way *way) {
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   for (size_t i = 0; i < sizeof(round_cases) / sizeof(round_cases[0]); i++) {
     failure_count += test_round_case(&counter, way, &round_cases[i]);
   }
@@ -725,8 +725,8 @@ static int test_rounds(const struct run_way *way) {
   struct allocator_counter_report without_counter = way->run(NULL, 100, play_round_job, &job);
   struct allocator_counter_report without_job = way->run(&counter, 100, NULL, &job);
   choose_allocator(NULL);
-  failure_count += unit_test_report(way->name, without_counter.wrong_count == 1 && job.run_count == 0, "no counter is wrong");
-  failure_count += unit_test_report(way->name, without_job.wrong_count == 1, "no job is wrong");
+  failure_count += unit_test_report(way->name, "no counter is wrong", without_counter.wrong_count == 1 && job.run_count == 0);
+  failure_count += unit_test_report(way->name, "no job is wrong", without_job.wrong_count == 1);
   return failure_count;
 }
 
@@ -802,18 +802,18 @@ static const struct ways_case ways_cases[] = {
 /**
  * Run each job in both ways, and read its text.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_both_ways(void) {
+static size_t test_both_ways(void) {
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   for (size_t i = 0; i < sizeof(ways_cases) / sizeof(ways_cases[0]); i++) {
     const struct ways_case *test = &ways_cases[i];
     struct round_job round_job = test->job;
     const struct allocator_counter_job job = {.run = play_round_job, .context = &round_job, .request_count = test->request_count, .most_rounds = test->most_rounds};
     struct allocator_counter_result result = allocator_counter_fail_both_ways(&counter, &job);
-    failure_count += unit_test_report("allocator_counter_fail_both_ways()", result.is_right == test->is_right, test->name);
+    failure_count += unit_test_report("allocator_counter_fail_both_ways()", test->name, result.is_right == test->is_right);
     failure_count += unit_test_text(test->name, result.text, test->text);
   }
 
@@ -823,7 +823,7 @@ static int test_both_ways(void) {
   char expected[ALLOCATOR_COUNTER_TEXT_SIZE];
   (void)snprintf(expected, sizeof(expected), "requests for memory that fail alone: 1 instead of %zu. With all after them: 1 instead of %zu", SIZE_MAX, SIZE_MAX); // It fits.
   struct allocator_counter_result result = allocator_counter_fail_both_ways(&counter, &job);
-  failure_count += unit_test_report("allocator_counter_fail_both_ways()", !result.is_right, "the largest number");
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", "the largest number", !result.is_right);
   failure_count += unit_test_text("both ways: the largest number", result.text, expected);
   choose_allocator(NULL);
   return failure_count;
@@ -832,25 +832,25 @@ static int test_both_ways(void) {
 /**
  * Leave out what a run in both ways needs. The text says what is missing, and nothing runs.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_missing_parts(void) {
+static size_t test_missing_parts(void) {
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   struct round_job round_job = {.block_count = 1};
   const struct allocator_counter_job job = {.run = play_round_job, .context = &round_job, .request_count = 1};
   const struct allocator_counter_job without_function = {.context = &round_job, .request_count = 1};
   struct allocator_counter_result result = allocator_counter_fail_both_ways(NULL, &job);
-  failure_count += unit_test_report("allocator_counter_fail_both_ways()", !result.is_right, "no counter is wrong");
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", "no counter is wrong", !result.is_right);
   failure_count += unit_test_text("both ways without a counter", result.text, "there is no counter");
   result = allocator_counter_fail_both_ways(&counter, NULL);
-  failure_count += unit_test_report("allocator_counter_fail_both_ways()", !result.is_right, "no job is wrong");
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", "no job is wrong", !result.is_right);
   failure_count += unit_test_text("both ways without a job", result.text, "there is no job");
   result = allocator_counter_fail_both_ways(&counter, &without_function);
-  failure_count += unit_test_report("allocator_counter_fail_both_ways()", !result.is_right, "a job without its function is wrong");
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", "a job without its function is wrong", !result.is_right);
   failure_count += unit_test_text("both ways without the function of the job", result.text, "the job has no function");
-  failure_count += unit_test_report("allocator_counter_fail_both_ways()", round_job.run_count == 0, "nothing runs when something is missing");
+  failure_count += unit_test_report("allocator_counter_fail_both_ways()", "nothing runs when something is missing", round_job.run_count == 0);
   choose_allocator(NULL);
   return failure_count;
 }
@@ -883,19 +883,19 @@ static enum allocator_job_result keep_first_block(void *context) {
 /**
  * Run the job above. Its block is still there in the round after, and that one is right.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_kept_block(void) {
+static size_t test_kept_block(void) {
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   void *kept_block = NULL;
   const struct allocator_counter_report expected = {2, 1, 2};
   struct allocator_counter_report report = allocator_counter_fail_each(&counter, 100, keep_first_block, &kept_block);
   bool is_right = is_same_report(&report, &expected);
   allocator_free(kept_block);
   choose_allocator(NULL);
-  return failure_count + unit_test_report("allocator_counter_fail_each()", is_right, "a block that is kept makes one round wrong, and not the next one");
+  return failure_count + unit_test_report("allocator_counter_fail_each()", "a block that is kept makes one round wrong, and not the next one", is_right);
 }
 
 /**
@@ -933,10 +933,10 @@ static enum allocator_job_result free_block_twice(void *context) {
  * @param const char *name
  *   The name of the test.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_freed_twice(size_t block_count, const char *name) {
+static size_t test_freed_twice(size_t block_count, const char *name) {
   _Alignas(16) unsigned char memory[POOL_BLOCK_COUNT * POOL_BLOCK_SIZE];
   struct allocator_pool pool;
   bool is_started = (allocator_pool_start(&pool, POOL_BLOCK_SIZE, memory, sizeof(memory)) == ALLOCATOR_OK);
@@ -944,7 +944,7 @@ static int test_freed_twice(size_t block_count, const char *name) {
   struct allocator_counter counter;
   is_started = is_started && allocator_counter_start(&counter, &pool_functions) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("allocator_counter_fail_each()", 0, name);
+    return unit_test_report("allocator_counter_fail_each()", name, false);
   }
   struct allocator functions = allocator_counter_functions(&counter);
   size_t given_count = 0;
@@ -955,45 +955,48 @@ static int test_freed_twice(size_t block_count, const char *name) {
   const struct allocator_counter_report expected = {1, 1, 2};
   struct allocator_counter_report report = allocator_counter_fail_each(&counter, 100, free_block_twice, &functions);
   bool is_right = given_count == block_count && is_same_report(&report, &expected);
-  return unit_test_report("allocator_counter_fail_each()", is_right, name);
+  return unit_test_report("allocator_counter_fail_each()", name, is_right);
 }
 
 /**
  * Free the block of a test in a group of libtest.
  *
- * @return int
- *   EXIT_SUCCESS when there was a block; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   0 when there was a block; otherwise 1.
  */
-static int run_group_with_block(void) {
+static size_t run_group_with_block(void) {
   void *block = allocator_allocate(1, 1);
   bool is_there = (block != NULL);
   allocator_free(block);
-  return is_there ? EXIT_SUCCESS : EXIT_FAILURE;
+  return is_there ? 0 : 1;
 }
 
 /**
  * Give the counter to libtest, which asks it for the blocks before and after each group.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_blocks_for_groups(void) {
+static size_t test_blocks_for_groups(void) {
   struct allocator_counter counter;
-  int failure_count = choose_new_counter(&counter);
+  size_t failure_count = choose_new_counter(&counter);
   void *earlier_block = allocator_allocate(1, 1);
   size_t block_count = allocator_counter_blocks_for_groups(&counter);
-  const struct unit_test_group group = {"a group that a counter watches", run_group_with_block};
-  int status = unit_test_run_groups(&group, 1, allocator_counter_blocks_for_groups, &counter);
-  failure_count += unit_test_report("allocator_counter_blocks_for_groups()", block_count == 1, "it gives the blocks in use");
-  failure_count += unit_test_report("allocator_counter_blocks_for_groups()", status == EXIT_SUCCESS, "libtest takes it for its groups");
+  const struct unit_test_group group = {"a group that a counter watches", run_group_with_block, NULL};
+  int status = unit_test_run_counted_groups(&group, 1, allocator_counter_blocks_for_groups, &counter);
+  failure_count += unit_test_report("allocator_counter_blocks_for_groups()", "it gives the blocks in use", block_count == 1);
+
+  // All lines of a run count as one failure for the group around it, and a check of the exit code
+  // would be a second one.
+  failure_count += (status == EXIT_SUCCESS) ? 0 : 1;
   allocator_free(earlier_block);
   choose_allocator(NULL);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_counter_unit_tests(void) {
-  int failure_count = test_start();
+size_t run_counter_unit_tests(void) {
+  size_t failure_count = test_start();
   failure_count += test_own_functions();
   failure_count += test_failing_source();
   failure_count += test_counts();
@@ -1008,5 +1011,5 @@ int run_counter_unit_tests(void) {
   failure_count += test_freed_twice(0, "it notices a block that is freed twice");
   failure_count += test_freed_twice(5, "it notices that when other blocks are in use too");
   failure_count += test_failing_resize();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

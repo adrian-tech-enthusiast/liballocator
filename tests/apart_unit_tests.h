@@ -21,12 +21,14 @@
 #ifndef APART_UNIT_TESTS_H
 #define APART_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test allocator_are_apart().
  *
- * @return int
- *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_apart_unit_tests(void);
+size_t run_apart_unit_tests(void);
 
 #endif // APART_UNIT_TESTS_H

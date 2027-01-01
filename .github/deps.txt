@@ -6,4 +6,4 @@
 libnum next public
 liballocator v3.2.2 public tests
 libprng v3.1.0 public tests
-libtest v3.4.0 public tests
+libtest next public tests

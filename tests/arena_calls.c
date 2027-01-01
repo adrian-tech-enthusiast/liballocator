@@ -18,6 +18,7 @@
  * @brief Random calls in arenas that are just as large as they need.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 #include "../include/allocator.h"
 #include "../include/allocator_arena.h"

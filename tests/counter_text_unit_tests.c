@@ -22,7 +22,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/allocator_counter_failures.h"
 #include "../src/allocator_counter_text.h"
@@ -84,15 +83,15 @@ static const struct text_case text_cases[] = {
 /**
  * Put each report into words.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_texts(void) {
-  int failure_count = 0;
+static size_t test_texts(void) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(text_cases) / sizeof(text_cases[0]); i++) {
     const struct text_case *test = &text_cases[i];
     struct allocator_counter_result result = allocator_counter_describe(test->request_count, &test->report);
-    failure_count += unit_test_report("the answer of allocator_counter_describe()", result.is_right == test->is_right, test->name);
+    failure_count += unit_test_report("the answer of allocator_counter_describe()", test->name, result.is_right == test->is_right);
     failure_count += unit_test_text(test->name, result.text, test->text);
   }
   return failure_count;
@@ -101,41 +100,41 @@ static int test_texts(void) {
 /**
  * Put the largest numbers into words, which have to fit.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_longest_text(void) {
+static size_t test_longest_text(void) {
   size_t largest = SIZE_MAX;
   const struct allocator_counter_report report = {largest, largest, largest};
   char expected[2 * ALLOCATOR_COUNTER_TEXT_SIZE];
   (void)snprintf(expected, sizeof(expected), "requests for memory that fail in turn: %zu instead of %zu; wrong rounds: %zu, the first is round %zu", largest, largest - 1, largest, largest);
   struct allocator_counter_result result = allocator_counter_describe(largest - 1, &report);
-  int failure_count = unit_test_report("the answer of allocator_counter_describe()", !result.is_right, "the largest numbers");
+  size_t failure_count = unit_test_report("the answer of allocator_counter_describe()", "the largest numbers", !result.is_right);
   failure_count += unit_test_text("the longest text isn't cut", result.text, expected);
 
   const struct counter_ways ways = {.alone = report, .with_all_after = report, .request_count = largest - 1};
   (void)snprintf(expected, sizeof(expected), "requests for memory that fail alone: %zu instead of %zu; wrong rounds: %zu, the first is round %zu. With all after them: %zu instead of %zu; wrong rounds: %zu, the first is round %zu", largest, largest - 1, largest, largest, largest, largest - 1, largest, largest);
   result = allocator_internal_counter_describe_ways(&ways);
-  failure_count += unit_test_report("the answer of allocator_internal_counter_describe_ways()", !result.is_right, "the largest numbers in both ways");
+  failure_count += unit_test_report("the answer of allocator_internal_counter_describe_ways()", "the largest numbers in both ways", !result.is_right);
   return failure_count + unit_test_text("the longest text of both ways isn't cut", result.text, expected);
 }
 
 /**
  * Leave the report out. The text says so, and the answer is no.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_missing_report(void) {
+static size_t test_missing_report(void) {
   struct allocator_counter_result result = allocator_counter_describe(3, NULL);
-  int failure_count = unit_test_report("the answer of allocator_counter_describe()", !result.is_right, "no report");
+  size_t failure_count = unit_test_report("the answer of allocator_counter_describe()", "no report", !result.is_right);
   return failure_count + unit_test_text("the words without a report", result.text, "there is no report");
 }
 
 /** {@inheritdoc} */
-int run_counter_text_unit_tests(void) {
-  int failure_count = test_texts();
+size_t run_counter_text_unit_tests(void) {
+  size_t failure_count = test_texts();
   failure_count += test_longest_text();
   failure_count += test_missing_report();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

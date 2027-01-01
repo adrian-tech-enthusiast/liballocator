@@ -21,7 +21,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_counter.h"
@@ -117,10 +116,10 @@ static size_t count_wrong_items(const struct allocator_list *list) {
  * @param const struct allocator_counter *counter
  *   The counter, which is chosen.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_growth(const struct allocator_counter *counter) {
+static size_t test_growth(const struct allocator_counter *counter) {
   struct allocator_list list;
   size_t calls_before = allocator_counter_calls(counter);
   allocator_list_start(&list, sizeof(struct list_item));
@@ -129,9 +128,9 @@ static int test_growth(const struct allocator_counter *counter) {
   size_t wrong_count = add_items(&list, ITEM_COUNT);
   size_t call_count = allocator_counter_calls(counter) - calls_before;
   wrong_count += count_wrong_items(&list);
-  int failure_count = unit_test_report("a list that starts", is_empty && is_quiet, "it is empty, and asks for no memory");
-  failure_count += unit_test_report("a list that grows", list.count == ITEM_COUNT && wrong_count == 0, "each item is where it was put");
-  failure_count += unit_test_report("a list that grows", list.capacity == LAST_CAPACITY && call_count == REQUEST_COUNT, "it doubles from 16 to 1024, with one request each time");
+  size_t failure_count = unit_test_report("a list that starts", "it is empty, and asks for no memory", is_empty && is_quiet);
+  failure_count += unit_test_report("a list that grows", "each item is where it was put", list.count == ITEM_COUNT && wrong_count == 0);
+  failure_count += unit_test_report("a list that grows", "it doubles from 16 to 1024, with one request each time", list.capacity == LAST_CAPACITY && call_count == REQUEST_COUNT);
   allocator_list_free(&list);
   return failure_count;
 }
@@ -168,10 +167,10 @@ static size_t refuse_growth_once(struct allocator_counter *counter, struct alloc
  * @param struct allocator_counter *counter
  *   The counter, which is chosen.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_no_memory(struct allocator_counter *counter) {
+static size_t test_no_memory(struct allocator_counter *counter) {
   struct allocator_list list;
   allocator_list_start(&list, sizeof(struct list_item));
   size_t wrong_count = 0;
@@ -179,7 +178,7 @@ static int test_no_memory(struct allocator_counter *counter) {
     wrong_count += refuse_growth_once(counter, &list);
   }
   wrong_count += count_wrong_items(&list);
-  int failure_count = unit_test_report("a list that grows", wrong_count == 0 && list.count == ITEM_COUNT, "without memory, it stays as it was, and can grow later");
+  size_t failure_count = unit_test_report("a list that grows", "without memory, it stays as it was, and can grow later", wrong_count == 0 && list.count == ITEM_COUNT);
   allocator_list_free(&list);
   return failure_count;
 }
@@ -190,10 +189,10 @@ static int test_no_memory(struct allocator_counter *counter) {
  * @param const struct allocator_counter *counter
  *   The counter, which is chosen.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_second_use(const struct allocator_counter *counter) {
+static size_t test_second_use(const struct allocator_counter *counter) {
   struct allocator_list list;
   allocator_list_start(&list, sizeof(struct list_item));
   size_t wrong_count = add_items(&list, 20);
@@ -204,8 +203,8 @@ static int test_second_use(const struct allocator_counter *counter) {
   wrong_count += add_items(&list, 32);
   wrong_count += count_wrong_items(&list);
   bool is_kept = list.count == 32 && allocator_counter_calls(counter) == calls_before;
-  int failure_count = unit_test_report("allocator_list_clear()", is_cleared, "no item is left, and the memory stays");
-  failure_count += unit_test_report("allocator_list_clear()", is_kept && wrong_count == 0, "the next items need no new memory");
+  size_t failure_count = unit_test_report("allocator_list_clear()", "no item is left, and the memory stays", is_cleared);
+  failure_count += unit_test_report("allocator_list_clear()", "the next items need no new memory", is_kept && wrong_count == 0);
 
   size_t blocks_before = allocator_counter_blocks(counter);
   allocator_list_free(&list);
@@ -213,8 +212,8 @@ static int test_second_use(const struct allocator_counter *counter) {
   is_freed = is_freed && allocator_counter_blocks(counter) == blocks_before - 1;
   wrong_count = add_items(&list, 3);
   wrong_count += count_wrong_items(&list);
-  failure_count += unit_test_report("allocator_list_free()", is_freed, "the memory is freed, and the list is empty");
-  failure_count += unit_test_report("allocator_list_free()", list.count == 3 && wrong_count == 0, "it can take new items of the same size");
+  failure_count += unit_test_report("allocator_list_free()", "the memory is freed, and the list is empty", is_freed);
+  failure_count += unit_test_report("allocator_list_free()", "it can take new items of the same size", list.count == 3 && wrong_count == 0);
   allocator_list_free(&list);
   return failure_count;
 }
@@ -261,12 +260,12 @@ static const struct refused_list refused_lists[] = {
  * @param const struct allocator_counter *counter
  *   The counter, which is chosen.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_refusals(const struct allocator_counter *counter) {
+static size_t test_refusals(const struct allocator_counter *counter) {
   int number = 0;
-  int failure_count = 0;
+  size_t failure_count = 0;
   size_t calls_before = allocator_counter_calls(counter);
   for (size_t i = 0; i < sizeof(refused_lists) / sizeof(refused_lists[0]); i++) {
     const struct refused_list *test = &refused_lists[i];
@@ -274,31 +273,31 @@ static int test_refusals(const struct allocator_counter *counter) {
     struct allocator_list list = {.items = items, .count = test->count, .capacity = test->count, .item_size = test->item_size};
     const void *place = allocator_list_add(&list);
     bool is_same = list.items == items && list.count == test->count && list.capacity == test->count;
-    failure_count += unit_test_report("allocator_list_add() refuses, and the list stays", place == NULL && is_same, test->name);
+    failure_count += unit_test_report("allocator_list_add() refuses, and the list stays", test->name, place == NULL && is_same);
   }
   const void *place = allocator_list_add(NULL);
   allocator_list_start(NULL, 4);
   allocator_list_clear(NULL);
   allocator_list_free(NULL);
   size_t call_count = allocator_counter_calls(counter) - calls_before;
-  failure_count += unit_test_report("allocator_list_add() refuses", place == NULL, "no list");
-  failure_count += unit_test_report("allocator_list_add() refuses", call_count == 0, "nobody is asked for memory");
+  failure_count += unit_test_report("allocator_list_add() refuses", "no list", place == NULL);
+  failure_count += unit_test_report("allocator_list_add() refuses", "nobody is asked for memory", call_count == 0);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_list_unit_tests(void) {
+size_t run_list_unit_tests(void) {
   struct allocator_counter counter;
   struct allocator functions;
   bool is_started = start_plain_counter(&counter, &functions);
   choose_allocator(&functions);
-  int failure_count = unit_test_report("the counter behind a list", is_started, "it starts");
+  size_t failure_count = unit_test_report("the counter behind a list", "it starts", is_started);
   failure_count += test_growth(&counter);
   failure_count += test_no_memory(&counter);
   failure_count += test_second_use(&counter);
   failure_count += test_refusals(&counter);
   size_t block_count = allocator_counter_blocks(&counter);
-  failure_count += unit_test_report("a list that grows", block_count == 0, "nothing is left");
+  failure_count += unit_test_report("a list that grows", "nothing is left", block_count == 0);
   choose_allocator(NULL);
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

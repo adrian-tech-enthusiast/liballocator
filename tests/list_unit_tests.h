@@ -21,12 +21,14 @@
 #ifndef LIST_UNIT_TESTS_H
 #define LIST_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Let lists grow, empty them, and add items to lists that can't take one.
  *
- * @return int
- *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_list_unit_tests(void);
+size_t run_list_unit_tests(void);
 
 #endif // LIST_UNIT_TESTS_H

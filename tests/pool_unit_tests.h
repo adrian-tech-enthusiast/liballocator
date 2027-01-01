@@ -21,12 +21,14 @@
 #ifndef POOL_UNIT_TESTS_H
 #define POOL_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the pool: its start, its blocks, other sizes, and pools behind each other.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_pool_unit_tests(void);
+size_t run_pool_unit_tests(void);
 
 #endif // POOL_UNIT_TESTS_H

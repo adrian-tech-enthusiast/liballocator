@@ -21,12 +21,14 @@
 #ifndef TYPED_UNIT_TESTS_H
 #define TYPED_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run these tests.
  *
- * @return int
- *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_typed_unit_tests(void);
+size_t run_typed_unit_tests(void);
 
 #endif // TYPED_UNIT_TESTS_H

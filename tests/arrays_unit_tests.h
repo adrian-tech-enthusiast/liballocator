@@ -21,12 +21,14 @@
 #ifndef ARRAYS_UNIT_TESTS_H
 #define ARRAYS_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Make and free the arrays of an object, also without memory and with lists that are wrong.
  *
- * @return int
- *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_arrays_unit_tests(void);
+size_t run_arrays_unit_tests(void);
 
 #endif // ARRAYS_UNIT_TESTS_H

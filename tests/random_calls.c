@@ -18,6 +18,7 @@
  * @brief Random calls to the chosen allocator.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 #include <prng.h>
 #include "../include/allocator.h"

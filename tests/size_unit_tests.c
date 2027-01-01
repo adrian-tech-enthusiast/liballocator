@@ -21,7 +21,6 @@
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/allocator_size.h"
 #include "size_unit_tests.h"
@@ -105,11 +104,11 @@ static const struct number_case number_cases[] = {
 /**
  * Compare the results at the edges, each pair in both orders.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_edges(void) {
-  int failure_count = 0;
+static size_t test_edges(void) {
+  size_t failure_count = 0;
   size_t case_count = sizeof(number_cases) / sizeof(number_cases[0]);
   for (size_t i = 0; i < case_count; i++) {
     const struct number_case *test = &number_cases[i];
@@ -117,8 +116,8 @@ static int test_edges(void) {
     size_t other_product = allocator_size_multiply(test->second, test->first);
     size_t sum = allocator_size_add(test->first, test->second);
     size_t other_sum = allocator_size_add(test->second, test->first);
-    failure_count += unit_test_report("allocator_size_multiply()", product == test->product && other_product == test->product, test->name);
-    failure_count += unit_test_report("allocator_size_add()", sum == test->sum && other_sum == test->sum, test->name);
+    failure_count += unit_test_report("allocator_size_multiply()", test->name, product == test->product && other_product == test->product);
+    failure_count += unit_test_report("allocator_size_add()", test->name, sum == test->sum && other_sum == test->sum);
   }
   return failure_count;
 }
@@ -199,10 +198,10 @@ static void write_numbers_near_powers(size_t numbers_out[NUMBER_COUNT]) {
  * Compare all pairs of numbers around the powers of 2 with the results that come
  * from their halves.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_powers(void) {
+static size_t test_powers(void) {
   size_t numbers[NUMBER_COUNT];
   write_numbers_near_powers(numbers);
   size_t wrong_products = 0;
@@ -217,14 +216,14 @@ static int test_powers(void) {
     wrong_products += (product == expected_product) ? 0 : 1;
     wrong_sums += (sum == expected_sum) ? 0 : 1;
   }
-  int failure_count = unit_test_report("allocator_size_multiply()", wrong_products == 0, "all pairs around the powers of 2");
-  failure_count += unit_test_report("allocator_size_add()", wrong_sums == 0, "all pairs around the powers of 2");
+  size_t failure_count = unit_test_report("allocator_size_multiply()", "all pairs around the powers of 2", wrong_products == 0);
+  failure_count += unit_test_report("allocator_size_add()", "all pairs around the powers of 2", wrong_sums == 0);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_size_unit_tests(void) {
-  int failure_count = test_edges();
+size_t run_size_unit_tests(void) {
+  size_t failure_count = test_edges();
   failure_count += test_powers();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }
