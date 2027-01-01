@@ -21,12 +21,14 @@
 #ifndef STRICT_MISTAKES_UNIT_TESTS_H
 #define STRICT_MISTAKES_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Make every mistake that the strict allocator knows, first with a kind one.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_strict_mistakes_unit_tests(void);
+size_t run_strict_mistakes_unit_tests(void);
 
 #endif // STRICT_MISTAKES_UNIT_TESTS_H

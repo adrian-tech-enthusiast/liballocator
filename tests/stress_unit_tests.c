@@ -20,7 +20,6 @@
 
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <prng.h>
 #include <test.h>
@@ -523,16 +522,16 @@ static void write_expected_log(char text_out[LOG_SIZE], const struct right_job *
  * @param const struct right_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_right_report(const struct allocator_stress_report *report, const struct right_job *job) {
+static size_t check_right_report(const struct allocator_stress_report *report, const struct right_job *job) {
   bool has_no_problem = report->problem == ALLOCATOR_STRESS_NO_PROBLEM && report->problem_count == 0;
   bool is_measured = report->request_count == job->request_count && report->peak == job->peak;
   bool is_counted = report->round_count == job->round_count && report->left_out_count == job->left_out_count;
-  int failure_count = unit_test_report("a right job has no problem", has_no_problem && report->done_count == 0, job->name);
-  failure_count += unit_test_report("the requests and the peak", is_measured, job->name);
-  failure_count += unit_test_report("the number of rounds", is_counted, job->name);
+  size_t failure_count = unit_test_report("a right job has no problem", job->name, has_no_problem && report->done_count == 0);
+  failure_count += unit_test_report("the requests and the peak", job->name, is_measured);
+  failure_count += unit_test_report("the number of rounds", job->name, is_counted);
   return failure_count;
 }
 
@@ -545,17 +544,17 @@ static int check_right_report(const struct allocator_stress_report *report, cons
  * @param const char *name
  *   The job of the run.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int check_later_block(struct stress_setup *setup, const char *name) {
+static size_t check_later_block(struct stress_setup *setup, const char *name) {
   const struct allocator *functions = &setup->context.functions;
   enum allocator_status limit_status = allocator_counter_limit_block(&setup->counter, 100);
   void *block = functions->allocate(100, functions->context);
   if (block != NULL) {
     functions->release(block, functions->context);
   }
-  return unit_test_report("the next block comes from the source", limit_status == ALLOCATOR_OK && block != NULL, name);
+  return unit_test_report("the next block comes from the source", name, limit_status == ALLOCATOR_OK && block != NULL);
 }
 
 /**
@@ -565,26 +564,26 @@ static int check_later_block(struct stress_setup *setup, const char *name) {
  * @param const struct right_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_right_job(const struct right_job *job) {
+static size_t test_right_job(const struct right_job *job) {
   static struct stress_setup setup;
   static char expected_log[LOG_SIZE];
   void *earlier_block = start_with_block(&setup, 5000);
   if (earlier_block == NULL) {
-    return unit_test_report("a right job starts", 0, job->name);
+    return unit_test_report("a right job starts", job->name, false);
   }
   allocator_stress_set_seed(&setup.stress, SEED);
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, job->most_rounds, job->job, &setup.context);
-  int failure_count = check_right_report(&report, job);
+  size_t failure_count = check_right_report(&report, job);
   write_expected_log(expected_log, job);
   int difference = strcmp(setup.context.log, expected_log);
-  failure_count += unit_test_report("each round is as worked out by hand", difference == 0 && setup.context.run_count == job->round_count, job->name);
+  failure_count += unit_test_report("each round is as worked out by hand", job->name, difference == 0 && setup.context.run_count == job->round_count);
   failure_count += check_later_block(&setup, job->name);
   setup.context.functions.release(earlier_block, setup.context.functions.context);
   size_t left_count = allocator_counter_blocks(&setup.counter);
-  failure_count += unit_test_report("the source has every block back", left_count == 0, job->name);
+  failure_count += unit_test_report("the source has every block back", job->name, left_count == 0);
   return failure_count;
 }
 
@@ -637,24 +636,24 @@ static bool is_right_report(const struct allocator_stress_report *report, const 
  * @param const struct wrong_job *job
  *   The job.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_wrong_job(const struct wrong_job *job) {
+static size_t test_wrong_job(const struct wrong_job *job) {
   static struct stress_setup setup;
   bool is_started = start_arena_setup(&setup);
   if (!is_started) {
-    return unit_test_report("a wrong job starts", 0, job->name);
+    return unit_test_report("a wrong job starts", job->name, false);
   }
   allocator_stress_set_seed(&setup.stress, SEED);
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, MOST_ROUNDS, job->job, &setup.context);
   bool is_right = is_right_report(&report, job);
-  int failure_count = unit_test_report("the report names the problem", is_right, job->name);
-  failure_count += unit_test_report("the rounds with a problem are counted", report.problem_count >= 1, job->name);
+  size_t failure_count = unit_test_report("the report names the problem", job->name, is_right);
+  failure_count += unit_test_report("the rounds with a problem are counted", job->name, report.problem_count >= 1);
   report = allocator_stress_repeat(&setup.stress, &report.round, job->job, &setup.context);
   is_right = is_right_report(&report, job);
-  failure_count += unit_test_report("its round alone shows it again", is_right, job->name);
-  failure_count += unit_test_report("one round alone counts as one", report.problem_count == 1 && report.round_count == 1, job->name);
+  failure_count += unit_test_report("its round alone shows it again", job->name, is_right);
+  failure_count += unit_test_report("one round alone counts as one", job->name, report.problem_count == 1 && report.round_count == 1);
   return failure_count;
 }
 
@@ -680,23 +679,23 @@ static size_t count_second_ways(const char *log) {
 /**
  * Run a job that does with less memory when a request fails.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_second_way(void) {
+static size_t test_second_way(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
   if (!is_started) {
-    return unit_test_report("a job with a second way", 0, "it starts");
+    return unit_test_report("a job with a second way", "it starts", false);
   }
   allocator_stress_set_seed(&setup.stress, SEED);
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, MOST_ROUNDS, use_second_way, &setup.context);
   size_t done_count = count_second_ways(setup.context.log);
-  int failure_count = unit_test_report("a job with a second way", report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.round_count == 212, "it is no problem");
-  failure_count += unit_test_report("a job with a second way", report.done_count == done_count && done_count > 6, "the report counts how often it was used");
+  size_t failure_count = unit_test_report("a job with a second way", "it is no problem", report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.round_count == 212);
+  failure_count += unit_test_report("a job with a second way", "the report counts how often it was used", report.done_count == done_count && done_count > 6);
   const struct allocator_round one_failure = {ALLOCATOR_ROUND_ONE, 1, 0, false};
   report = allocator_stress_repeat(&setup.stress, &one_failure, use_second_way, &setup.context);
-  failure_count += unit_test_report("a job with a second way", report.done_count == 1 && report.request_count == 2 && report.peak == 10, "one round alone counts it too");
+  failure_count += unit_test_report("a job with a second way", "one round alone counts it too", report.done_count == 1 && report.request_count == 2 && report.peak == 10);
   return failure_count;
 }
 
@@ -706,14 +705,14 @@ static int test_second_way(void) {
  * @param const struct change *change
  *   When it changes, and the round that shows it.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_less_later(const struct change *change) {
+static size_t test_less_later(const struct change *change) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
   if (!is_started) {
-    return unit_test_report("a job that asks for less later", 0, "it starts");
+    return unit_test_report("a job that asks for less later", "it starts", false);
   }
   allocator_stress_set_seed(&setup.stress, SEED);
   setup.context.full_run_count = change->full_run_count;
@@ -721,49 +720,49 @@ static int test_less_later(const struct change *change) {
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, MOST_ROUNDS, ask_less_later, &setup.context);
   const struct allocator_round expected = {change->kind, change->first, change->second, false};
   bool is_right = is_right_round(&report.round, &expected);
-  return unit_test_report("a job that asks for less later", report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && is_right, change->name);
+  return unit_test_report("a job that asks for less later", change->name, report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && is_right);
 }
 
 /**
  * Repeat one round alone, in which the request that has to fail never comes. Nobody knows
  * then what the job did before.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_less_in_one_round(void) {
+static size_t test_less_in_one_round(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
   setup.context.later_block_count = 2;
   const struct allocator_round third_request = {ALLOCATOR_ROUND_ONE, 3, 0, false};
   struct allocator_stress_report report = allocator_stress_repeat(&setup.stress, &third_request, ask_less_later, &setup.context);
   bool is_right = report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.request_number == 0;
-  return unit_test_report("a job that asks for less later", is_started && is_right, "one round alone is no problem");
+  return unit_test_report("a job that asks for less later", "one round alone is no problem", is_started && is_right);
 }
 
 /**
  * Run a job that asks for more from its 100th run on.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_more_later(void) {
+static size_t test_more_later(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
   allocator_stress_set_seed(&setup.stress, SEED);
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, MOST_ROUNDS, ask_more_later, &setup.context);
   bool is_right = report.problem == ALLOCATOR_STRESS_NOT_THE_SAME && report.round.kind == ALLOCATOR_ROUND_NONE && report.round.is_strict;
-  return unit_test_report("a job that asks for more later", is_started && is_right, "the other peak is told");
+  return unit_test_report("a job that asks for more later", "the other peak is told", is_started && is_right);
 }
 
 /**
  * Run jobs that don't do the same each time.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_not_the_same(void) {
-  int failure_count = test_less_in_one_round();
+static size_t test_not_the_same(void) {
+  size_t failure_count = test_less_in_one_round();
   failure_count += test_more_later();
   for (size_t i = 0; i < sizeof(changes) / sizeof(changes[0]); i++) {
     failure_count += test_less_later(&changes[i]);
@@ -774,29 +773,29 @@ static int test_not_the_same(void) {
 /**
  * Use a source that never gives a block of more than 5,000 bytes.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_small_source(void) {
+static size_t test_small_source(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
   is_started = is_started && allocator_counter_limit_block(&setup.counter, 5000) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("a request that the source never grants", 0, "the job starts");
+    return unit_test_report("a request that the source never grants", "the job starts", false);
   }
   allocator_stress_set_seed(&setup.stress, SEED);
   setup.context.wanted_size = 5001;
   struct allocator_stress_report report = allocator_stress_run(&setup.stress, MOST_ROUNDS, use_second_way, &setup.context);
   bool is_right = report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.request_count == 2 && report.round_count == 218;
-  int failure_count = unit_test_report("a request that the source never grants", is_right, "the job takes its second way in each round");
+  size_t failure_count = unit_test_report("a request that the source never grants", "the job takes its second way in each round", is_right);
   size_t done_count = count_second_ways(setup.context.log);
-  failure_count += unit_test_report("a request that the source never grants", report.done_count == done_count, "the report counts each round that did its work, the first one too");
+  failure_count += unit_test_report("a request that the source never grants", "the report counts each round that did its work, the first one too", report.done_count == done_count);
 
   prepare_job(&setup.context, &setup.stress);
   setup.context.wanted_size = 5000;
   report = allocator_stress_run(&setup.stress, MOST_ROUNDS, use_second_way, &setup.context);
   is_right = report.problem == ALLOCATOR_STRESS_NOT_RUN && report.round.is_strict && report.request_number == 1;
-  failure_count += unit_test_report("a request that the source never grants", is_right, "there is no room for the guards of the strict allocator");
+  failure_count += unit_test_report("a request that the source never grants", "there is no room for the guards of the strict allocator", is_right);
   return failure_count;
 }
 
@@ -856,26 +855,26 @@ static void add_failing_run(struct stress_setup *setup, size_t call_number, stru
  * Make each request of the stress allocator to its own source fail, one after the
  * other.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_failing_source(void) {
+static size_t test_failing_source(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
   if (!is_started) {
-    return unit_test_report("a source without memory", 0, "the job starts");
+    return unit_test_report("a source without memory", "the job starts", false);
   }
   allocator_stress_set_seed(&setup.stress, SEED);
   struct failing_runs runs = {.refused_count = 0, .wrong_count = 0, .refused_round_count = 0};
   for (size_t i = 1; i <= 1000; i++) {
     add_failing_run(&setup, i, &runs);
   }
-  int failure_count = unit_test_report("a source without memory", runs.wrong_count == 0, "a right job has no other problem, and nothing is left");
-  failure_count += unit_test_report("a source without memory", runs.refused_count == 10, "the runs that can't go on say so");
+  size_t failure_count = unit_test_report("a source without memory", "a right job has no other problem, and nothing is left", runs.wrong_count == 0);
+  failure_count += unit_test_report("a source without memory", "the runs that can't go on say so", runs.refused_count == 10);
 
   // The lists of a run find no memory in five requests of the first round, in one of the
   // second round, and in four of the 111th: the first one with the strict allocator.
-  failure_count += unit_test_report("a source without memory", runs.refused_round_count == 5 + 2 + 4 * 111, "they stop in the round where it is missing");
+  failure_count += unit_test_report("a source without memory", "they stop in the round where it is missing", runs.refused_round_count == 5 + 2 + 4 * 111);
   return failure_count;
 }
 
@@ -889,12 +888,12 @@ static int test_failing_source(void) {
  * @param const char *name
  *   What was wrong.
  *
- * @return int
+ * @return size_t
  *   0 when it does; otherwise 1.
  */
-static int check_not_run(const struct allocator_stress_report *report, const char *function, const char *name) {
+static size_t check_not_run(const struct allocator_stress_report *report, const char *function, const char *name) {
   bool is_told = report->problem == ALLOCATOR_STRESS_NOT_RUN && report->problem_count == 1;
-  return unit_test_report(function, is_told, name);
+  return unit_test_report(function, name, is_told);
 }
 
 /**
@@ -977,18 +976,18 @@ static const struct wrong_round wrong_rounds[] = {
 /**
  * Repeat each round that can't be played.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_wrong_rounds(void) {
+static size_t test_wrong_rounds(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
-  int failure_count = unit_test_report("allocator_stress_start()", is_started, "for the rounds that can't be played");
+  size_t failure_count = unit_test_report("allocator_stress_start()", "for the rounds that can't be played", is_started);
   for (size_t i = 0; i < sizeof(wrong_rounds) / sizeof(wrong_rounds[0]); i++) {
     struct allocator_stress_report report = allocator_stress_repeat(&setup.stress, &wrong_rounds[i].round, use_two_blocks, &setup.context);
     failure_count += check_not_run(&report, "allocator_stress_repeat()", wrong_rounds[i].name);
   }
-  failure_count += unit_test_report("allocator_stress_repeat()", setup.context.run_count == 0, "the job never runs then");
+  failure_count += unit_test_report("allocator_stress_repeat()", "the job never runs then", setup.context.run_count == 0);
   return failure_count;
 }
 
@@ -1014,10 +1013,10 @@ static int log_ten_blocks(struct stress_setup *setup, char log_out[LOG_SIZE]) {
  * Run a job with the start number of the library, with the same one set, and with
  * another one.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_seed(void) {
+static size_t test_seed(void) {
   static struct stress_setup setup;
   static char first_log[LOG_SIZE];
   static char same_log[LOG_SIZE];
@@ -1030,19 +1029,19 @@ static int test_seed(void) {
   problem_count += log_ten_blocks(&setup, other_log);
   int same_difference = strcmp(same_log, first_log);
   int other_difference = strcmp(other_log, first_log);
-  int failure_count = unit_test_report("allocator_stress_set_seed()", is_started && problem_count == 0, "the job has no problem with any start number");
-  failure_count += unit_test_report("allocator_stress_set_seed()", same_difference == 0, "without it, the random rounds start from 1");
-  failure_count += unit_test_report("allocator_stress_set_seed()", other_difference != 0, "another number gives other rounds");
+  size_t failure_count = unit_test_report("allocator_stress_set_seed()", "the job has no problem with any start number", is_started && problem_count == 0);
+  failure_count += unit_test_report("allocator_stress_set_seed()", "without it, the random rounds start from 1", same_difference == 0);
+  failure_count += unit_test_report("allocator_stress_set_seed()", "another number gives other rounds", other_difference != 0);
   return failure_count;
 }
 
 /**
  * Start a stress allocator, and then again with sources that are refused, and with a right one.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_start(void) {
+static size_t test_start(void) {
   struct allocator_stress stress;
   const struct allocator *plain = plain_allocator();
   struct allocator without_release = *plain;
@@ -1053,39 +1052,39 @@ static int test_start(void) {
   enum allocator_status source_status = allocator_stress_start(&stress, &without_release);
   enum allocator_status own_status = allocator_stress_start(&stress, &own_functions);
   enum allocator_status right_status = allocator_stress_start(&stress, plain);
-  int failure_count = unit_test_report("allocator_stress_start()", no_stress_status == ALLOCATOR_BAD_ARGUMENT, "no stress allocator is refused");
-  failure_count += unit_test_report("allocator_stress_start()", source_status == ALLOCATOR_BAD_ARGUMENT, "a source that can't free is refused");
-  failure_count += unit_test_report("allocator_stress_start()", first_status == ALLOCATOR_OK && own_status == ALLOCATOR_BAD_ARGUMENT, "the stress allocator itself is refused as its source");
-  failure_count += unit_test_report("allocator_stress_start()", right_status == ALLOCATOR_OK, "it starts after three refusals");
+  size_t failure_count = unit_test_report("allocator_stress_start()", "no stress allocator is refused", no_stress_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_stress_start()", "a source that can't free is refused", source_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_stress_start()", "the stress allocator itself is refused as its source", first_status == ALLOCATOR_OK && own_status == ALLOCATOR_BAD_ARGUMENT);
+  failure_count += unit_test_report("allocator_stress_start()", "it starts after three refusals", right_status == ALLOCATOR_OK);
   return failure_count;
 }
 
 /**
  * Make each run that is refused.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_refused_runs(void) {
+static size_t test_refused_runs(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
-  int failure_count = unit_test_report("allocator_stress_start()", is_started, "for the runs that are refused");
+  size_t failure_count = unit_test_report("allocator_stress_start()", "for the runs that are refused", is_started);
   for (size_t i = 0; i < sizeof(refused_runs) / sizeof(refused_runs[0]); i++) {
     struct allocator_stress *stress = (refused_runs[i].has_stress) ? &setup.stress : NULL;
     struct allocator_stress_report report = allocator_stress_run(stress, refused_runs[i].most_rounds, refused_runs[i].job, &setup.context);
     failure_count += check_not_run(&report, "allocator_stress_run()", refused_runs[i].name);
   }
-  failure_count += unit_test_report("allocator_stress_run()", setup.context.run_count == 0, "the job never ran");
+  failure_count += unit_test_report("allocator_stress_run()", "the job never ran", setup.context.run_count == 0);
   return failure_count;
 }
 
 /**
  * Repeat a right round without what it needs.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_refused_repeats(void) {
+static size_t test_refused_repeats(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
   const struct allocator_round usual = {ALLOCATOR_ROUND_NONE, 0, 0, false};
@@ -1093,11 +1092,11 @@ static int test_refused_repeats(void) {
   struct allocator_stress_report no_job = allocator_stress_repeat(&setup.stress, &usual, NULL, &setup.context);
   struct allocator_stress_report no_round = allocator_stress_repeat(&setup.stress, NULL, use_two_blocks, &setup.context);
   struct allocator_stress_report no_request = allocator_stress_repeat(&setup.stress, &usual, use_no_memory, &setup.context);
-  int failure_count = check_not_run(&no_stress, "allocator_stress_repeat()", "no stress allocator");
+  size_t failure_count = check_not_run(&no_stress, "allocator_stress_repeat()", "no stress allocator");
   failure_count += check_not_run(&no_job, "allocator_stress_repeat()", "no job");
   failure_count += check_not_run(&no_round, "allocator_stress_repeat()", "no round");
   failure_count += check_not_run(&no_request, "allocator_stress_repeat()", "a job that asks for nothing");
-  failure_count += unit_test_report("allocator_stress_repeat()", is_started && setup.context.run_count == 0, "the job never ran");
+  failure_count += unit_test_report("allocator_stress_repeat()", "the job never ran", is_started && setup.context.run_count == 0);
   return failure_count;
 }
 
@@ -1115,17 +1114,17 @@ static const struct wrong_job strict_rounds[] = {
 /**
  * Play these rounds.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_strict_rounds(void) {
+static size_t test_strict_rounds(void) {
   static struct stress_setup setup;
   bool is_started = start_arena_setup(&setup);
-  int failure_count = unit_test_report("allocator_stress_start()", is_started, "for rounds with the strict allocator");
+  size_t failure_count = unit_test_report("allocator_stress_start()", "for rounds with the strict allocator", is_started);
   for (size_t i = 0; i < sizeof(strict_rounds) / sizeof(strict_rounds[0]); i++) {
     struct allocator_stress_report report = allocator_stress_repeat(&setup.stress, &strict_rounds[i].round, strict_rounds[i].job, &setup.context);
     bool is_right = is_right_report(&report, &strict_rounds[i]);
-    failure_count += unit_test_report("a round with the strict allocator", is_right, strict_rounds[i].name);
+    failure_count += unit_test_report("a round with the strict allocator", strict_rounds[i].name, is_right);
   }
   return failure_count;
 }
@@ -1170,17 +1169,17 @@ static const struct limit_round limit_rounds[] = {
 /**
  * Play rounds with a limit that the job reaches to the byte.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_exact_limits(void) {
+static size_t test_exact_limits(void) {
   static struct stress_setup setup;
   bool is_started = start_plain_setup(&setup);
-  int failure_count = unit_test_report("allocator_stress_start()", is_started, "for rounds with a limit");
+  size_t failure_count = unit_test_report("allocator_stress_start()", "for rounds with a limit", is_started);
   for (size_t i = 0; i < sizeof(limit_rounds) / sizeof(limit_rounds[0]); i++) {
     struct allocator_stress_report report = allocator_stress_repeat(&setup.stress, &limit_rounds[i].round, use_two_blocks, &setup.context);
     bool is_right = report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.request_number == limit_rounds[i].request_number;
-    failure_count += unit_test_report("a limit", is_right, limit_rounds[i].name);
+    failure_count += unit_test_report("a limit", limit_rounds[i].name, is_right);
   }
   return failure_count;
 }
@@ -1188,31 +1187,31 @@ static int test_exact_limits(void) {
 /**
  * Let a job change a block that was there before the run.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_earlier_block(void) {
+static size_t test_earlier_block(void) {
   static struct stress_setup setup;
   struct job_context *context = &setup.context;
   void *earlier_block = start_with_block(&setup, 50);
   context->earlier_block = earlier_block;
   if (earlier_block == NULL) {
-    return unit_test_report("a block from before the run", 0, "it is there");
+    return unit_test_report("a block from before the run", "it is there", false);
   }
   const struct allocator_round usual = {ALLOCATOR_ROUND_NONE, 0, 0, false};
   struct allocator_stress_report report = allocator_stress_repeat(&setup.stress, &usual, resize_earlier_block, context);
   bool is_right = report.problem == ALLOCATOR_STRESS_NO_PROBLEM && report.request_count == 1 && report.peak == 50;
   context->functions.release(context->earlier_block, context->functions.context);
-  return unit_test_report("a block from before the run", is_right, "the job doesn't have to free it, and only its new bytes count");
+  return unit_test_report("a block from before the run", "the job doesn't have to free it, and only its new bytes count", is_right);
 }
 
 /**
  * Hand a stress allocator an address outside of a run that it never gave.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_unknown_block(void) {
+static size_t test_unknown_block(void) {
   struct allocator_strict strict;
   struct allocator_stress stress;
   const struct allocator *plain = plain_allocator();
@@ -1220,24 +1219,24 @@ static int test_unknown_block(void) {
   struct allocator strict_functions = allocator_strict_functions(&strict);
   is_started = is_started && allocator_stress_start(&stress, &strict_functions) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("an address that is no block", 0, "both of them start");
+    return unit_test_report("an address that is no block", "both of them start", false);
   }
   struct allocator functions = allocator_stress_functions(&stress);
   int number = 0;
   const void *resized = functions.resize(&number, 100, functions.context);
   functions.release(&number, functions.context);
   size_t mistake_count = allocator_strict_finish(&strict);
-  return unit_test_report("an address that is no block", resized == NULL && mistake_count == 2, "outside of a run, the source gets it");
+  return unit_test_report("an address that is no block", "outside of a run, the source gets it", resized == NULL && mistake_count == 2);
 }
 
 /**
  * Run every right job and every wrong one.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_jobs(void) {
-  int failure_count = 0;
+static size_t test_jobs(void) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(right_jobs) / sizeof(right_jobs[0]); i++) {
     failure_count += test_right_job(&right_jobs[i]);
   }
@@ -1250,23 +1249,23 @@ static int test_jobs(void) {
 /**
  * Start a stress allocator as the other tests of this group do.
  *
- * @return int
+ * @return size_t
  *   0 when it starts; otherwise 1, and none of them can run.
  */
-static int test_right_start(void) {
+static size_t test_right_start(void) {
   struct allocator_stress stress;
   const struct allocator *plain = plain_allocator();
   enum allocator_status status = allocator_stress_start(&stress, plain);
-  return unit_test_report("allocator_stress_start()", status == ALLOCATOR_OK, "a right start");
+  return unit_test_report("allocator_stress_start()", "a right start", status == ALLOCATOR_OK);
 }
 
 /** {@inheritdoc} */
-int run_stress_unit_tests(void) {
-  int start_failures = test_right_start();
+size_t run_stress_unit_tests(void) {
+  size_t start_failures = test_right_start();
   if (start_failures > 0) {
-    return EXIT_FAILURE;
+    return start_failures;
   }
-  int failure_count = test_jobs();
+  size_t failure_count = test_jobs();
   failure_count += test_second_way();
   failure_count += test_not_the_same();
   failure_count += test_small_source();
@@ -1280,5 +1279,5 @@ int run_stress_unit_tests(void) {
   failure_count += test_exact_limits();
   failure_count += test_earlier_block();
   failure_count += test_unknown_block();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

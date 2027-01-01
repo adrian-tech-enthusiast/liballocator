@@ -47,10 +47,10 @@ _Static_assert(sizeof(size_t) == 8 && _Alignof(max_align_t) == 8, "compile this 
  * bytes stand before the block, and 16 are for it. In an array that starts one
  * byte late, 7 are lost.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_smallest_array(void) {
+static size_t test_smallest_array(void) {
   _Alignas(16) unsigned char memory[48];
   struct allocator_arena arena;
   enum allocator_status status = allocator_arena_start(&arena, memory, 32);
@@ -59,8 +59,8 @@ static int test_smallest_array(void) {
   enum allocator_status late_small_status = allocator_arena_start(&arena, memory + 1, 38);
   bool is_started = status == ALLOCATOR_OK && late_status == ALLOCATOR_OK;
   bool is_refused = small_status == ALLOCATOR_BAD_ARGUMENT && late_small_status == ALLOCATOR_BAD_ARGUMENT;
-  int failure_count = unit_test_report("an alignment of 8", is_started, "the smallest array");
-  failure_count += unit_test_report("an alignment of 8", is_refused, "one byte less");
+  size_t failure_count = unit_test_report("an alignment of 8", "the smallest array", is_started);
+  failure_count += unit_test_report("an alignment of 8", "one byte less", is_refused);
   return failure_count;
 }
 
@@ -125,57 +125,57 @@ static size_t fill_every_pair(unsigned char *memory, size_t size) {
  * addresses. Each array ends where its block of malloc() ends, so that
  * AddressSanitizer sees a write behind it.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_every_size(void) {
+static size_t test_every_size(void) {
   size_t wrong_count = 0;
   for (size_t place = 0; place < 16 * LARGEST_ARRAY; place++) {
     size_t offset = place % 16;
     size_t size = place / 16 + 1;
     unsigned char *memory = malloc(offset + size);
     if (memory == NULL) {
-      return unit_test_report("an alignment of 8", 0, "an array of every size");
+      return unit_test_report("an alignment of 8", "an array of every size", false);
     }
     wrong_count += fill_every_pair(memory + offset, size);
     free(memory);
   }
-  return unit_test_report("an alignment of 8", wrong_count == 0, "two blocks of every size, in arrays of every size");
+  return unit_test_report("an alignment of 8", "two blocks of every size, in arrays of every size", wrong_count == 0);
 }
 
 /**
  * Make random calls in arenas that are as small as they can be.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_random_calls(void) {
+static size_t test_random_calls(void) {
   size_t wrong_count = run_arena_calls();
-  return unit_test_report("an alignment of 8", wrong_count == 0, "random calls, in arrays that are just large enough");
+  return unit_test_report("an alignment of 8", "random calls, in arrays that are just large enough", wrong_count == 0);
 }
 
 /**
  * Start a pool with blocks of 8 bytes, the smallest there are: a free one holds an
  * address. Then let three pools behind each other answer many calls.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_pools(void) {
+static size_t test_pools(void) {
   _Alignas(16) unsigned char memory[32];
   struct allocator_pool pool;
   enum allocator_status status = allocator_pool_start(&pool, 1, memory + 1, 31);
   if (status != ALLOCATOR_OK) {
-    return unit_test_report("an alignment of 8", 0, "a pool in an array of 31 bytes");
+    return unit_test_report("an alignment of 8", "a pool in an array of 31 bytes", false);
   }
   struct allocator functions = allocator_pool_functions(&pool);
   void *first = functions.allocate(1, functions.context);
   void *second = functions.allocate(1, functions.context);
   size_t block_count = allocator_pool_capacity(&pool);
   bool is_in_a_row = first == memory + 8 && second == memory + 16 && block_count == 3;
-  int failure_count = unit_test_report("an alignment of 8", is_in_a_row, "three blocks of 8 bytes, in an array that starts late");
+  size_t failure_count = unit_test_report("an alignment of 8", "three blocks of 8 bytes, in an array that starts late", is_in_a_row);
   size_t wrong_count = run_pool_calls(8, 200000);
-  failure_count += unit_test_report("an alignment of 8", wrong_count == 0, "random calls in three pools");
+  failure_count += unit_test_report("an alignment of 8", "random calls in three pools", wrong_count == 0);
   return failure_count;
 }
 
@@ -192,7 +192,7 @@ int main(void) {
   if (status != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
-  int failure_count = test_smallest_array();
+  size_t failure_count = test_smallest_array();
   failure_count += test_every_size();
   failure_count += test_random_calls();
   failure_count += test_pools();

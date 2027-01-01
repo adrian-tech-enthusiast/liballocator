@@ -17,8 +17,8 @@
  * @file allocator_counter_groups.h
  * @brief Run the groups of a test program, and find the one that leaves a block.
  *
- * It needs libtest, which has the groups. The function stands here, so the library itself doesn't
- * need libtest.
+ * It needs libtest 4 or later, which has the groups. The function stands here, so the library
+ * itself doesn't need libtest.
  */
 
 #ifndef ALLOCATOR_COUNTER_GROUPS_H
@@ -32,8 +32,8 @@
 #include "allocator_status_codes.h"
 
 /**
- * Give the number of blocks in use to unit_test_run_groups(), which hands on what it got for its
- * last argument. A program calls allocator_counter_run_groups(), and not this.
+ * Give the number of blocks in use to unit_test_run_counted_groups(), which hands on what it got
+ * for its last argument. A program calls allocator_counter_run_groups(), and not this.
  *
  * @param const void *context
  *   The counter.
@@ -47,14 +47,14 @@ static inline size_t allocator_counter_blocks_for_groups(const void *context) {
 }
 
 /**
- * Install the counter of the program, and run the groups of tests with unit_test_run_groups(),
- * which also counts the blocks that each group leaves. It is all that the main() of a test program
- * does:
+ * Install the counter of the program, and run the groups of tests with
+ * unit_test_run_counted_groups(), which also counts the blocks that each group leaves. It is all
+ * that the main() of a test program does:
  *
  *   int main(void) {
  *     static const struct unit_test_group groups[] = {
- *       {"the reader", run_reader_unit_tests},
- *       {"missing memory", run_allocation_unit_tests},
+ *       {"the reader", run_reader_unit_tests, "build"},
+ *       {"missing memory", run_allocation_unit_tests, NULL},
  *     };
  *     return allocator_counter_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
  *   }
@@ -75,10 +75,10 @@ static inline int allocator_counter_run_groups(const struct unit_test_group *gro
   enum allocator_status status = allocator_counter_install(counter);
   if (status != ALLOCATOR_OK) {
     // Its answer is the number of failures, which is 1 here.
-    (void)unit_test_report("allocator_counter_run_groups()", false, "the counter is set before any other allocator, and before the first block");
+    (void)unit_test_report("allocator_counter_run_groups()", "the counter is set before any other allocator, and before the first block", false);
     return EXIT_FAILURE;
   }
-  return unit_test_run_groups(groups, count, allocator_counter_blocks_for_groups, counter);
+  return unit_test_run_counted_groups(groups, count, allocator_counter_blocks_for_groups, counter);
 }
 
 #endif // ALLOCATOR_COUNTER_GROUPS_H

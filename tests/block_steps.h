@@ -168,10 +168,10 @@ struct block_player create_block_player(const char *subject, struct allocator fu
  * @param const struct block_step *step
  *   The step.
  *
- * @return int
+ * @return size_t
  *   0 when the answer was right, and no byte got lost; otherwise 1.
  */
-int play_block_step(struct block_player *player, const struct block_step *step);
+size_t play_block_step(struct block_player *player, const struct block_step *step);
 
 /**
  * Play the steps of a table, one after the other.
@@ -183,9 +183,9 @@ int play_block_step(struct block_player *player, const struct block_step *step);
  * @param size_t step_count
  *   How many steps it has.
  *
- * @return int
+ * @return size_t
  *   The number of steps that failed.
  */
-int play_block_steps(struct block_player *player, const struct block_step *steps, size_t step_count);
+size_t play_block_steps(struct block_player *player, const struct block_step *steps, size_t step_count);
 
 #endif // BLOCK_STEPS_H

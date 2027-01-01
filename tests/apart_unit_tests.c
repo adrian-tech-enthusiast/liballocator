@@ -21,7 +21,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/allocator.h"
 #include "apart_unit_tests.h"
@@ -108,14 +107,14 @@ static const struct block_list lists[] = {
 /**
  * Check each list with a name.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_lists(void) {
-  int failure_count = 0;
+static size_t check_lists(void) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(lists) / sizeof(lists[0]); i++) {
     bool answer = allocator_are_apart(lists[i].blocks, LIST_SIZE);
-    failure_count += unit_test_report(SUBJECT, answer == lists[i].expected, lists[i].name);
+    failure_count += unit_test_report(SUBJECT, lists[i].name, answer == lists[i].expected);
   }
   return failure_count;
 }
@@ -124,21 +123,21 @@ static int check_lists(void) {
  * Check shorter lists, and no list. The two blocks here are written in one place, so a number
  * below 2 has to end the list before it.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_counts(void) {
+static size_t check_counts(void) {
   static const struct allocator_block blocks[] = {{&room[0], 5, true}, {&room[0], 5, true}};
   bool answer = allocator_are_apart(blocks, 0);
-  int failure_count = unit_test_report(SUBJECT, answer, "an empty list");
+  size_t failure_count = unit_test_report(SUBJECT, "an empty list", answer);
   answer = allocator_are_apart(blocks, 1);
-  failure_count += unit_test_report(SUBJECT, answer, "a single written block");
+  failure_count += unit_test_report(SUBJECT, "a single written block", answer);
   answer = allocator_are_apart(blocks, 2);
-  failure_count += unit_test_report(SUBJECT, !answer, "one written block twice");
+  failure_count += unit_test_report(SUBJECT, "one written block twice", !answer);
   answer = allocator_are_apart(NULL, 0);
-  failure_count += unit_test_report(SUBJECT, answer, "NULL with no block");
+  failure_count += unit_test_report(SUBJECT, "NULL with no block", answer);
   answer = allocator_are_apart(NULL, 1);
-  return failure_count + unit_test_report(SUBJECT, !answer, "NULL with a block, of which nobody knows anything");
+  return failure_count + unit_test_report(SUBJECT, "NULL with a block, of which nobody knows anything", !answer);
 }
 
 /**
@@ -205,10 +204,10 @@ static bool search_room(const struct allocator_block *blocks) {
  * Compare all lists of three small blocks with the search. That is each order of each three,
  * too.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_all_lists(void) {
+static size_t check_all_lists(void) {
   size_t wrong_count = 0;
   for (size_t number = 0; number < (size_t)SMALL_BLOCKS * SMALL_BLOCKS * SMALL_BLOCKS; number++) {
     const struct allocator_block blocks[LIST_SIZE] = {
@@ -220,16 +219,16 @@ static int check_all_lists(void) {
     bool expected = search_room(blocks);
     wrong_count += (answer == expected) ? 0 : 1;
   }
-  return unit_test_report(SUBJECT, wrong_count == 0, "all lists of three small blocks, compared byte by byte");
+  return unit_test_report(SUBJECT, "all lists of three small blocks, compared byte by byte", wrong_count == 0);
 }
 
 /**
  * Describe arrays of double, and compare each field.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_doubles(void) {
+static size_t check_doubles(void) {
   static const double values[6];
   struct allocator_block read = allocator_read_doubles(values, 3);
   struct allocator_block written = allocator_written_doubles(values + 2, 4);
@@ -238,35 +237,35 @@ static int check_doubles(void) {
   struct allocator_block large_written = allocator_written_doubles(values, SIZE_MAX / sizeof(double) + 1);
   bool is_read_right = read.start == values && read.size == 3 * sizeof(double) && !read.is_written;
   bool is_written_right = written.start == values + 2 && written.size == 4 * sizeof(double) && written.is_written;
-  int failure_count = unit_test_report("allocator_read_doubles()", is_read_right, "three values, which are only read");
-  failure_count += unit_test_report("allocator_written_doubles()", is_written_right, "four values, which are written");
-  failure_count += unit_test_report("allocator_written_doubles()", none.start == NULL && none.is_written, "an array that was left out");
-  failure_count += unit_test_report("allocator_read_doubles()", large_read.size == SIZE_MAX, "a number whose bytes don't fit");
-  return failure_count + unit_test_report("allocator_written_doubles()", large_written.size == SIZE_MAX, "a number whose bytes don't fit");
+  size_t failure_count = unit_test_report("allocator_read_doubles()", "three values, which are only read", is_read_right);
+  failure_count += unit_test_report("allocator_written_doubles()", "four values, which are written", is_written_right);
+  failure_count += unit_test_report("allocator_written_doubles()", "an array that was left out", none.start == NULL && none.is_written);
+  failure_count += unit_test_report("allocator_read_doubles()", "a number whose bytes don't fit", large_read.size == SIZE_MAX);
+  return failure_count + unit_test_report("allocator_written_doubles()", "a number whose bytes don't fit", large_written.size == SIZE_MAX);
 }
 
 /**
  * Check lists of arrays of double that share one value, or none.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_lists_of_doubles(void) {
+static size_t check_lists_of_doubles(void) {
   static const double values[6];
   const struct allocator_block shared[] = {allocator_read_doubles(values, 3), allocator_written_doubles(values + 2, 4)};
   const struct allocator_block beside[] = {allocator_read_doubles(values, 2), allocator_written_doubles(values + 2, 4)};
   bool is_shared_refused = !allocator_are_apart(shared, 2);
   bool is_beside_right = allocator_are_apart(beside, 2);
-  int failure_count = unit_test_report(SUBJECT, is_shared_refused, "two arrays of double that share one value");
-  return failure_count + unit_test_report(SUBJECT, is_beside_right, "two arrays of double side by side");
+  size_t failure_count = unit_test_report(SUBJECT, "two arrays of double that share one value", is_shared_refused);
+  return failure_count + unit_test_report(SUBJECT, "two arrays of double side by side", is_beside_right);
 }
 
 /** {@inheritdoc} */
-int run_apart_unit_tests(void) {
-  int failure_count = check_lists();
+size_t run_apart_unit_tests(void) {
+  size_t failure_count = check_lists();
   failure_count += check_counts();
   failure_count += check_all_lists();
   failure_count += check_doubles();
   failure_count += check_lists_of_doubles();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

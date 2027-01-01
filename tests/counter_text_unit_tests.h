@@ -21,12 +21,14 @@
 #ifndef COUNTER_TEXT_UNIT_TESTS_H
 #define COUNTER_TEXT_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Put right and wrong reports into words, also with too little room.
  *
- * @return int
- *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_counter_text_unit_tests(void);
+size_t run_counter_text_unit_tests(void);
 
 #endif // COUNTER_TEXT_UNIT_TESTS_H

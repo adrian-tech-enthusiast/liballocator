@@ -73,7 +73,7 @@ uses liballocator doesn't need it:
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
-A test program that includes `allocator_counter_groups.h` needs libtest too.
+A test program that includes `allocator_counter_groups.h` needs libtest 4 or later too.
 
 ## Installation
 
@@ -85,7 +85,8 @@ version 3.3.1:
 
    ```bash
    VERSION=v3.3.1
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so -o /usr/local/lib/liballocator.so
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so.3 -o /usr/local/lib/liballocator.so.3
+   sudo ln -sf liballocator.so.3 /usr/local/lib/liballocator.so
    for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_arrays allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
@@ -94,7 +95,8 @@ version 3.3.1:
 2. For your tests, download the second library too:
 
    ```bash
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator_test.so -o /usr/local/lib/liballocator_test.so
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator_test.so.3 -o /usr/local/lib/liballocator_test.so.3
+   sudo ln -sf liballocator_test.so.3 /usr/local/lib/liballocator_test.so
    for header in allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_groups allocator_counter_limits allocator_strict allocator_stress; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done

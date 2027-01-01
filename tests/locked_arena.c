@@ -18,6 +18,7 @@
  * @brief An arena with a lock around it, for a program with several threads.
  */
 
+#include <stddef.h>
 #include <threads.h>
 #include "locked_arena.h"
 

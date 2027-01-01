@@ -42,25 +42,25 @@ static void *left_block = NULL;
 /**
  * Ask for a block, and free it.
  *
- * @return int
- *   EXIT_SUCCESS when there was one; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   0 when there was one; otherwise 1.
  */
-static int run_tidy_group(void) {
+static size_t run_tidy_group(void) {
   void *block = allocator_allocate(1, 1);
   bool is_there = (block != NULL);
   allocator_free(block);
-  return is_there ? EXIT_SUCCESS : EXIT_FAILURE;
+  return is_there ? 0 : 1;
 }
 
 /**
  * Ask for a block, and leave it.
  *
- * @return int
- *   EXIT_SUCCESS when there was one; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   0 when there was one; otherwise 1.
  */
-static int run_leaving_group(void) {
+static size_t run_leaving_group(void) {
   left_block = allocator_allocate(1, 1);
-  return (left_block != NULL) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return (left_block != NULL) ? 0 : 1;
 }
 
 /**
@@ -70,7 +70,7 @@ static int run_leaving_group(void) {
  *   The exit code of the program.
  */
 static int run_tidy_program(void) {
-  static const struct unit_test_group groups[] = {{"the first group", run_tidy_group}, {"the second group", run_tidy_group}};
+  static const struct unit_test_group groups[] = {{"the first group", run_tidy_group, NULL}, {"the second group", run_tidy_group, NULL}};
   return allocator_counter_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
 }
 
@@ -81,7 +81,7 @@ static int run_tidy_program(void) {
  *   The exit code of the program.
  */
 static int run_leaving_program(void) {
-  static const struct unit_test_group groups[] = {{"a tidy group", run_tidy_group}, {"a group that leaves a block", run_leaving_group}};
+  static const struct unit_test_group groups[] = {{"a tidy group", run_tidy_group, NULL}, {"a group that leaves a block", run_leaving_group, NULL}};
   int exit_code = allocator_counter_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
   allocator_free(left_block);
   return exit_code;
@@ -94,7 +94,7 @@ static int run_leaving_program(void) {
  *   The exit code of the program.
  */
 static int run_late_program(void) {
-  static const struct unit_test_group groups[] = {{"a group that never runs", run_tidy_group}};
+  static const struct unit_test_group groups[] = {{"a group that never runs", run_tidy_group, NULL}};
   void *block = allocator_allocate(1, 1);
   int exit_code = allocator_counter_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
   allocator_free(block);

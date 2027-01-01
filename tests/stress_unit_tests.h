@@ -21,12 +21,14 @@
 #ifndef STRESS_UNIT_TESTS_H
 #define STRESS_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the rounds of the stress allocator, and what it reports.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_stress_unit_tests(void);
+size_t run_stress_unit_tests(void);
 
 #endif // STRESS_UNIT_TESTS_H

@@ -21,7 +21,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/allocator.h"
 #include "../include/allocator_arena.h"
@@ -59,14 +58,14 @@
  * @param const char *allocator_name
  *   What to call the allocator.
  *
- * @return int
+ * @return size_t
  *   0 when no byte was lost; otherwise 1.
  */
-static int test_random_calls(uint64_t seed, const char *allocator_name) {
+static size_t test_random_calls(uint64_t seed, const char *allocator_name) {
   char name[80];
   size_t wrong_count = run_random_calls(seed, 5000, 3000);
   (void)snprintf(name, sizeof(name), "5000 random steps with seed %d lose no byte", (int)seed); // Every int fits.
-  return unit_test_report(allocator_name, wrong_count == 0, name);
+  return unit_test_report(allocator_name, name, wrong_count == 0);
 }
 
 /**
@@ -77,14 +76,13 @@ static int test_random_calls(uint64_t seed, const char *allocator_name) {
  * @param const char *name
  *   What to call it.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_allocator(const struct allocator *allocator, const char *name) {
+static size_t test_allocator(const struct allocator *allocator, const char *name) {
   printf("The next tests run on %s.\n", name);
   choose_allocator(allocator);
-  int status = run_allocator_unit_tests(name);
-  int failure_count = (status == EXIT_SUCCESS) ? 0 : 1;
+  size_t failure_count = run_allocator_unit_tests(name);
   for (uint64_t seed = 1; seed <= SEED_COUNT; seed++) {
     failure_count += test_random_calls(seed, name);
   }
@@ -100,31 +98,31 @@ static int test_allocator(const struct allocator *allocator, const char *name) {
  * @param const char *name
  *   What to call it.
  *
- * @return int
+ * @return size_t
  *   0 when one block fills it; otherwise 1.
  */
-static int check_free_arena(struct allocator_arena *arena, const char *name) {
+static size_t check_free_arena(struct allocator_arena *arena, const char *name) {
   struct allocator functions = allocator_arena_functions(arena);
   const void *largest = functions.allocate(ARENA_SIZE - 16, functions.context);
-  return unit_test_report(name, largest != NULL, "one block fills the arena at the end");
+  return unit_test_report(name, "one block fills the arena at the end", largest != NULL);
 }
 
 /**
  * Test C's own functions, and a counter that stands before them.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_counter(void) {
+static size_t test_counter(void) {
   struct allocator_counter counter;
   struct allocator functions;
   const struct allocator *plain = plain_allocator();
   bool is_started = start_plain_counter(&counter, &functions);
-  int failure_count = unit_test_report("the counter", is_started, "it starts");
+  size_t failure_count = unit_test_report("the counter", "it starts", is_started);
   failure_count += test_allocator(plain, "malloc()");
   failure_count += test_allocator(&functions, "the counter");
   size_t block_count = allocator_counter_blocks(&counter);
-  failure_count += unit_test_report("the counter", block_count == 0, "no block is left");
+  failure_count += unit_test_report("the counter", "no block is left", block_count == 0);
   return failure_count;
 }
 
@@ -134,17 +132,17 @@ static int test_counter(void) {
  * @param unsigned char *memory
  *   Its array, of ARENA_SIZE bytes.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_arena(unsigned char *memory) {
+static size_t test_arena(unsigned char *memory) {
   struct allocator_arena arena;
   enum allocator_status status = allocator_arena_start(&arena, memory, ARENA_SIZE);
   if (status != ALLOCATOR_OK) {
-    return unit_test_report("the arena", 0, "it starts");
+    return unit_test_report("the arena", "it starts", false);
   }
   struct allocator functions = allocator_arena_functions(&arena);
-  int failure_count = test_allocator(&functions, "the arena");
+  size_t failure_count = test_allocator(&functions, "the arena");
   failure_count += check_free_arena(&arena, "the arena");
   return failure_count;
 }
@@ -155,23 +153,23 @@ static int test_arena(unsigned char *memory) {
  * @param unsigned char *memory
  *   The array of the arena, of ARENA_SIZE bytes.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_measured_arena(unsigned char *memory) {
+static size_t test_measured_arena(unsigned char *memory) {
   struct allocator_arena arena;
   struct allocator_counter counter;
   bool is_started = (allocator_arena_start(&arena, memory, ARENA_SIZE) == ALLOCATOR_OK);
   struct allocator pieces = allocator_arena_functions(&arena);
   is_started = is_started && allocator_counter_start_measuring(&counter, &pieces) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("a counter on an arena", 0, "both of them start");
+    return unit_test_report("a counter on an arena", "both of them start", false);
   }
   struct allocator functions = allocator_counter_functions(&counter);
-  int failure_count = test_allocator(&functions, "a counter on an arena, which measures");
+  size_t failure_count = test_allocator(&functions, "a counter on an arena, which measures");
   size_t block_count = allocator_counter_blocks(&counter);
   size_t byte_count = allocator_counter_bytes(&counter);
-  failure_count += unit_test_report("a counter on an arena", block_count == 0 && byte_count == 0, "no block and no byte is left");
+  failure_count += unit_test_report("a counter on an arena", "no block and no byte is left", block_count == 0 && byte_count == 0);
   failure_count += check_free_arena(&arena, "a counter on an arena");
   return failure_count;
 }
@@ -183,10 +181,10 @@ static int test_measured_arena(unsigned char *memory) {
  * @param unsigned char *memory
  *   The array of all three.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_pools(unsigned char *memory) {
+static size_t test_pools(unsigned char *memory) {
   struct allocator_pool small_pool;
   struct allocator_pool middle_pool;
   struct allocator_pool large_pool;
@@ -198,7 +196,7 @@ static int test_pools(unsigned char *memory) {
   is_started = is_started && allocator_pool_start(&small_pool, 80, memory + 240000, 4000) == ALLOCATOR_OK;
   is_started = is_started && allocator_pool_set_larger(&small_pool, &middle_functions) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("three pools", 0, "all of them start");
+    return unit_test_report("three pools", "all of them start", false);
   }
   struct allocator functions = allocator_pool_functions(&small_pool);
   return test_allocator(&functions, "three pools");
@@ -212,19 +210,19 @@ static int test_pools(unsigned char *memory) {
  * @param const char *name
  *   What to call it.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_strict(const struct allocator *source, const char *name) {
+static size_t test_strict(const struct allocator *source, const char *name) {
   struct allocator_strict strict;
   enum allocator_status status = allocator_strict_start(&strict, KEPT_SIZE, source);
   if (status != ALLOCATOR_OK) {
-    return unit_test_report(name, 0, "it starts");
+    return unit_test_report(name, "it starts", false);
   }
   struct allocator functions = allocator_strict_functions(&strict);
-  int failure_count = test_allocator(&functions, name);
+  size_t failure_count = test_allocator(&functions, name);
   size_t mistake_count = allocator_strict_finish(&strict);
-  failure_count += unit_test_report(name, mistake_count == 0, "it tells no mistake");
+  failure_count += unit_test_report(name, "it tells no mistake", mistake_count == 0);
   return failure_count;
 }
 
@@ -234,17 +232,17 @@ static int test_strict(const struct allocator *source, const char *name) {
  * @param unsigned char *memory
  *   The array of the arena, of ARENA_SIZE bytes.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_strict_arena(unsigned char *memory) {
+static size_t test_strict_arena(unsigned char *memory) {
   struct allocator_arena arena;
   enum allocator_status status = allocator_arena_start(&arena, memory, ARENA_SIZE);
   if (status != ALLOCATOR_OK) {
-    return unit_test_report("a strict allocator on an arena", 0, "the arena starts");
+    return unit_test_report("a strict allocator on an arena", "the arena starts", false);
   }
   struct allocator pieces = allocator_arena_functions(&arena);
-  int failure_count = test_strict(&pieces, "a strict allocator on an arena");
+  size_t failure_count = test_strict(&pieces, "a strict allocator on an arena");
   failure_count += check_free_arena(&arena, "a strict allocator on an arena");
   return failure_count;
 }
@@ -253,10 +251,10 @@ static int test_strict_arena(unsigned char *memory) {
  * Run the tests on a stress allocator, outside of a run. It hands each request to its
  * source then, here a strict allocator.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_stress(void) {
+static size_t test_stress(void) {
   struct allocator_strict strict;
   struct allocator_stress stress;
   const struct allocator *plain = plain_allocator();
@@ -264,31 +262,29 @@ static int test_stress(void) {
   struct allocator strict_functions = allocator_strict_functions(&strict);
   is_started = is_started && allocator_stress_start(&stress, &strict_functions) == ALLOCATOR_OK;
   if (!is_started) {
-    return unit_test_report("the stress allocator", 0, "it starts");
+    return unit_test_report("the stress allocator", "it starts", false);
   }
   struct allocator functions = allocator_stress_functions(&stress);
-  int failure_count = test_allocator(&functions, "the stress allocator");
+  size_t failure_count = test_allocator(&functions, "the stress allocator");
   size_t mistake_count = allocator_strict_finish(&strict);
-  failure_count += unit_test_report("the stress allocator", mistake_count == 0, "its source sees no mistake, and gets every block back");
+  failure_count += unit_test_report("the stress allocator", "its source sees no mistake, and gets every block back", mistake_count == 0);
   return failure_count;
 }
 
 /** {@inheritdoc} */
-int run_every_allocator_unit_tests(void) {
+size_t run_every_allocator_unit_tests(void) {
   const struct allocator *plain = plain_allocator();
-  int failure_count = test_counter();
+  size_t failure_count = test_counter();
   failure_count += test_strict(plain, "the strict allocator");
   failure_count += test_stress();
   unsigned char *memory = allocator_allocate(ARENA_SIZE, 1);
   if (memory == NULL) {
-    // The group fails anyway.
-    (void)unit_test_report("an array for the arenas and the pools", 0, "it is there");
-    return EXIT_FAILURE;
+    return failure_count + unit_test_report("an array for the arenas and the pools", "it is there", false);
   }
   failure_count += test_arena(memory);
   failure_count += test_measured_arena(memory);
   failure_count += test_strict_arena(memory);
   failure_count += test_pools(memory);
   allocator_free(memory);
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

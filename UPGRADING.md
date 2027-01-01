@@ -42,7 +42,7 @@ include the others:
 |---|---|
 | `allocator_counter_failures.h` | `allocator_counter_fail_once()`, `_from()`, `_none()`, `_each()` and `_from_each()`, `allocator_counter_describe()` |
 | `allocator_counter_limits.h` | `allocator_counter_start_measuring()`, `_bytes()`, `_peak()`, `_limit_total()` and `_limit_block()` |
-| `allocator_counter_groups.h` | nothing. It is new, and has `allocator_counter_run_groups()` |
+| `allocator_counter_groups.h` | nothing. It is new, has `allocator_counter_run_groups()`, and needs libtest 4 or later |
 
 New calls make a block for one type, without a `sizeof`: `allocator_allocate_double()`, and the same
 for `size_t`, `int`, `char` and `float`, each also with `_zeroed` in its name. A table of `double` or

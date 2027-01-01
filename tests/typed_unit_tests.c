@@ -21,7 +21,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/allocator.h"
@@ -126,15 +125,15 @@ static bool has_only(const unsigned char *bytes, size_t size, unsigned char expe
  * @param const char *name
  *   The function that gave it.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_array(const struct typed_setup *setup, void *block, size_t size, unsigned char expected, const char *name) {
+static size_t check_array(const struct typed_setup *setup, void *block, size_t size, unsigned char expected, const char *name) {
   bool is_whole = block != NULL && allocator_counter_bytes(&setup->counter) == size;
-  int failure_count = unit_test_report(name, is_whole, "the block has room for the values, and for no more");
+  size_t failure_count = unit_test_report(name, "the block has room for the values, and for no more", is_whole);
   const char *what = (expected == 0) ? "every value is 0" : "nobody has set a value";
   bool is_right = is_whole && has_only(block, size, expected);
-  failure_count += unit_test_report(name, is_right, what);
+  failure_count += unit_test_report(name, what, is_right);
   allocator_free(block);
   return failure_count;
 }
@@ -149,28 +148,28 @@ static int check_array(const struct typed_setup *setup, void *block, size_t size
  * @param const char *name
  *   The function that was called.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_refused(const void *empty_block, const void *large_block, const char *name) {
-  int failure_count = unit_test_report(name, empty_block == NULL, "no values are refused");
-  return failure_count + unit_test_report(name, large_block == NULL, "a number whose bytes don't fit is refused");
+static size_t check_refused(const void *empty_block, const void *large_block, const char *name) {
+  size_t failure_count = unit_test_report(name, "no values are refused", empty_block == NULL);
+  return failure_count + unit_test_report(name, "a number whose bytes don't fit is refused", large_block == NULL);
 }
 
 /**
  * Allocate arrays of double.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_double(void) {
+static size_t test_double(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("arrays of double", 0, "their memory is ready");
+    return unit_test_report("arrays of double", "their memory is ready", false);
   }
   double *values = allocator_allocate_double(VALUE_COUNT);
-  int failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(double), OLD_BYTE, "allocator_allocate_double()");
+  size_t failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(double), OLD_BYTE, "allocator_allocate_double()");
   double *zeros = allocator_allocate_zeroed_double(VALUE_COUNT);
   failure_count += check_array(&setup, zeros, VALUE_COUNT * sizeof(double), 0, "allocator_allocate_zeroed_double()");
   const double *no_values = allocator_allocate_double(0);
@@ -184,17 +183,17 @@ static int test_double(void) {
 /**
  * Allocate arrays of size_t.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_size_t(void) {
+static size_t test_size_t(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("arrays of size_t", 0, "their memory is ready");
+    return unit_test_report("arrays of size_t", "their memory is ready", false);
   }
   size_t *values = allocator_allocate_size_t(VALUE_COUNT);
-  int failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(size_t), OLD_BYTE, "allocator_allocate_size_t()");
+  size_t failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(size_t), OLD_BYTE, "allocator_allocate_size_t()");
   size_t *zeros = allocator_allocate_zeroed_size_t(VALUE_COUNT);
   failure_count += check_array(&setup, zeros, VALUE_COUNT * sizeof(size_t), 0, "allocator_allocate_zeroed_size_t()");
   const size_t *no_values = allocator_allocate_size_t(0);
@@ -208,17 +207,17 @@ static int test_size_t(void) {
 /**
  * Allocate arrays of int.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_int(void) {
+static size_t test_int(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("arrays of int", 0, "their memory is ready");
+    return unit_test_report("arrays of int", "their memory is ready", false);
   }
   int *values = allocator_allocate_int(VALUE_COUNT);
-  int failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(int), OLD_BYTE, "allocator_allocate_int()");
+  size_t failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(int), OLD_BYTE, "allocator_allocate_int()");
   int *zeros = allocator_allocate_zeroed_int(VALUE_COUNT);
   failure_count += check_array(&setup, zeros, VALUE_COUNT * sizeof(int), 0, "allocator_allocate_zeroed_int()");
   const int *no_values = allocator_allocate_int(0);
@@ -232,17 +231,17 @@ static int test_int(void) {
 /**
  * Allocate arrays of char.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_char(void) {
+static size_t test_char(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("arrays of char", 0, "their memory is ready");
+    return unit_test_report("arrays of char", "their memory is ready", false);
   }
   char *values = allocator_allocate_char(VALUE_COUNT);
-  int failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(char), OLD_BYTE, "allocator_allocate_char()");
+  size_t failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(char), OLD_BYTE, "allocator_allocate_char()");
   char *zeros = allocator_allocate_zeroed_char(VALUE_COUNT);
   failure_count += check_array(&setup, zeros, VALUE_COUNT * sizeof(char), 0, "allocator_allocate_zeroed_char()");
   const char *no_values = allocator_allocate_char(0);
@@ -256,17 +255,17 @@ static int test_char(void) {
 /**
  * Allocate arrays of float.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_float(void) {
+static size_t test_float(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("arrays of float", 0, "their memory is ready");
+    return unit_test_report("arrays of float", "their memory is ready", false);
   }
   float *values = allocator_allocate_float(VALUE_COUNT);
-  int failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(float), OLD_BYTE, "allocator_allocate_float()");
+  size_t failure_count = check_array(&setup, values, VALUE_COUNT * sizeof(float), OLD_BYTE, "allocator_allocate_float()");
   float *zeros = allocator_allocate_zeroed_float(VALUE_COUNT);
   failure_count += check_array(&setup, zeros, VALUE_COUNT * sizeof(float), 0, "allocator_allocate_zeroed_float()");
   const float *no_values = allocator_allocate_float(0);
@@ -281,58 +280,58 @@ static int test_float(void) {
  * Allocate tables of double. In the ones that are refused, a number is 0, or the product goes
  * round: to two values, which would fit.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_double_table(void) {
+static size_t test_double_table(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("tables of double", 0, "their memory is ready");
+    return unit_test_report("tables of double", "their memory is ready", false);
   }
   double *values = allocator_allocate_double_table(3, 4);
-  int failure_count = check_array(&setup, values, 12 * sizeof(double), OLD_BYTE, "allocator_allocate_double_table()");
+  size_t failure_count = check_array(&setup, values, 12 * sizeof(double), OLD_BYTE, "allocator_allocate_double_table()");
   double *zeros = allocator_allocate_zeroed_double_table(3, 4);
   failure_count += check_array(&setup, zeros, 12 * sizeof(double), 0, "allocator_allocate_zeroed_double_table()");
   const double *no_rows = allocator_allocate_double_table(0, 4);
   const double *no_columns = allocator_allocate_double_table(3, 0);
   const double *too_many = allocator_allocate_double_table(SIZE_MAX / 2 + 2, 2);
   failure_count += check_refused(no_rows, too_many, "allocator_allocate_double_table()");
-  failure_count += unit_test_report("allocator_allocate_double_table()", no_columns == NULL, "no columns are refused");
+  failure_count += unit_test_report("allocator_allocate_double_table()", "no columns are refused", no_columns == NULL);
   no_rows = allocator_allocate_zeroed_double_table(0, 4);
   no_columns = allocator_allocate_zeroed_double_table(3, 0);
   too_many = allocator_allocate_zeroed_double_table(SIZE_MAX / 2 + 2, 2);
   failure_count += check_refused(no_rows, too_many, "allocator_allocate_zeroed_double_table()");
-  return failure_count + unit_test_report("allocator_allocate_zeroed_double_table()", no_columns == NULL, "no columns are refused");
+  return failure_count + unit_test_report("allocator_allocate_zeroed_double_table()", "no columns are refused", no_columns == NULL);
 }
 
 /**
  * Allocate tables of size_t. In the ones that are refused, a number is 0, or the product goes
  * round: to two values, which would fit.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_size_t_table(void) {
+static size_t test_size_t_table(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("tables of size_t", 0, "their memory is ready");
+    return unit_test_report("tables of size_t", "their memory is ready", false);
   }
   size_t *values = allocator_allocate_size_t_table(3, 4);
-  int failure_count = check_array(&setup, values, 12 * sizeof(size_t), OLD_BYTE, "allocator_allocate_size_t_table()");
+  size_t failure_count = check_array(&setup, values, 12 * sizeof(size_t), OLD_BYTE, "allocator_allocate_size_t_table()");
   size_t *zeros = allocator_allocate_zeroed_size_t_table(3, 4);
   failure_count += check_array(&setup, zeros, 12 * sizeof(size_t), 0, "allocator_allocate_zeroed_size_t_table()");
   const size_t *no_rows = allocator_allocate_size_t_table(0, 4);
   const size_t *no_columns = allocator_allocate_size_t_table(3, 0);
   const size_t *too_many = allocator_allocate_size_t_table(SIZE_MAX / 2 + 2, 2);
   failure_count += check_refused(no_rows, too_many, "allocator_allocate_size_t_table()");
-  failure_count += unit_test_report("allocator_allocate_size_t_table()", no_columns == NULL, "no columns are refused");
+  failure_count += unit_test_report("allocator_allocate_size_t_table()", "no columns are refused", no_columns == NULL);
   no_rows = allocator_allocate_zeroed_size_t_table(0, 4);
   no_columns = allocator_allocate_zeroed_size_t_table(3, 0);
   too_many = allocator_allocate_zeroed_size_t_table(SIZE_MAX / 2 + 2, 2);
   failure_count += check_refused(no_rows, too_many, "allocator_allocate_zeroed_size_t_table()");
-  return failure_count + unit_test_report("allocator_allocate_zeroed_size_t_table()", no_columns == NULL, "no columns are refused");
+  return failure_count + unit_test_report("allocator_allocate_zeroed_size_t_table()", "no columns are refused", no_columns == NULL);
 }
 
 /**
@@ -348,14 +347,14 @@ static int test_size_t_table(void) {
  * @param const char *name
  *   What is checked.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int check_text(const struct typed_setup *setup, char *text, size_t length, const char *name) {
+static size_t check_text(const struct typed_setup *setup, char *text, size_t length, const char *name) {
   bool is_whole = text != NULL && allocator_counter_bytes(&setup->counter) == length + 1;
-  int failure_count = unit_test_report(name, is_whole, "there is room for the characters and one byte, and for no more");
+  size_t failure_count = unit_test_report(name, "there is room for the characters and one byte, and for no more", is_whole);
   bool is_right = is_whole && text[length] == '\0' && has_only((const unsigned char *)text, length, OLD_BYTE);
-  failure_count += unit_test_report(name, is_right, "only the last byte is set, to 0");
+  failure_count += unit_test_report(name, "only the last byte is set, to 0", is_right);
   allocator_free(text);
   return failure_count;
 }
@@ -363,29 +362,29 @@ static int check_text(const struct typed_setup *setup, char *text, size_t length
 /**
  * Allocate texts.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_text(void) {
+static size_t test_text(void) {
   static struct typed_setup setup;
   bool is_started = start_setup(&setup);
   if (!is_started) {
-    return unit_test_report("texts", 0, "their memory is ready");
+    return unit_test_report("texts", "their memory is ready", false);
   }
   char *text = allocator_allocate_text(5);
-  int failure_count = check_text(&setup, text, 5, "allocator_allocate_text(5)");
+  size_t failure_count = check_text(&setup, text, 5, "allocator_allocate_text(5)");
   is_started = start_setup(&setup); // The bytes are the old ones again.
   char *empty_text = allocator_allocate_text(0);
   failure_count += check_text(&setup, empty_text, 0, "allocator_allocate_text(0)");
   const char *longest_text = allocator_allocate_text(SIZE_MAX);
   const char *long_text = allocator_allocate_text(SIZE_MAX - 1);
   bool is_refused = is_started && longest_text == NULL && long_text == NULL;
-  return failure_count + unit_test_report("allocator_allocate_text()", is_refused, "a length that leaves no room for the last byte is refused");
+  return failure_count + unit_test_report("allocator_allocate_text()", "a length that leaves no room for the last byte is refused", is_refused);
 }
 
 /** {@inheritdoc} */
-int run_typed_unit_tests(void) {
-  int failure_count = test_double();
+size_t run_typed_unit_tests(void) {
+  size_t failure_count = test_double();
   failure_count += test_size_t();
   failure_count += test_int();
   failure_count += test_char();
@@ -394,5 +393,5 @@ int run_typed_unit_tests(void) {
   failure_count += test_size_t_table();
   failure_count += test_text();
   choose_allocator(NULL);
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }

@@ -18,6 +18,7 @@
  * @brief Play the steps of a table on an allocator.
  */
 
+#include <stddef.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <test.h>
@@ -125,19 +126,19 @@ static bool free_block(struct block_player *player, struct marked_block *block) 
 }
 
 /** {@inheritdoc} */
-int play_block_step(struct block_player *player, const struct block_step *step) {
+size_t play_block_step(struct block_player *player, const struct block_step *step) {
   bool is_right;
   if (step->action == FREE) {
     is_right = free_block(player, &player->blocks[step->block_index]);
   } else {
     is_right = request_block(player, step);
   }
-  return unit_test_report(player->subject, is_right, step->name);
+  return unit_test_report(player->subject, step->name, is_right);
 }
 
 /** {@inheritdoc} */
-int play_block_steps(struct block_player *player, const struct block_step *steps, size_t step_count) {
-  int failure_count = 0;
+size_t play_block_steps(struct block_player *player, const struct block_step *steps, size_t step_count) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < step_count; i++) {
     failure_count += play_block_step(player, &steps[i]);
   }

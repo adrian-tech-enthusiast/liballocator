@@ -21,7 +21,6 @@
 #include <errno.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../include/allocator.h"
@@ -289,10 +288,10 @@ static bool is_right_request(const struct recorder *recorder, const struct call_
  * @param const struct call_case *test
  *   The call.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_call(const struct call_case *test) {
+static size_t test_call(const struct call_case *test) {
   int item = 0;
   unsigned char room[32];
   struct recorder recorder;
@@ -303,8 +302,8 @@ static int test_call(const struct call_case *test) {
   choose_allocator(NULL);
   const void *expected_result = (test->asked_function != '-') ? answer : NULL;
   bool is_right = is_right_request(&recorder, test, block);
-  int failure_count = unit_test_report("what the allocator is asked for", is_right, test->name);
-  failure_count += unit_test_report("the program gets the allocator's block, or NULL", result == expected_result, test->name);
+  size_t failure_count = unit_test_report("what the allocator is asked for", test->name, is_right);
+  failure_count += unit_test_report("the program gets the allocator's block, or NULL", test->name, result == expected_result);
   return failure_count;
 }
 
@@ -318,21 +317,21 @@ static int test_call(const struct call_case *test) {
  * @param const char *name
  *   What is checked.
  *
- * @return int
+ * @return size_t
  *   0 when it was so; otherwise 1.
  */
-static int check_set(const struct allocator *allocator, enum allocator_status expected_status, const char *name) {
+static size_t check_set(const struct allocator *allocator, enum allocator_status expected_status, const char *name) {
   enum allocator_status status = allocator_set(allocator);
-  return unit_test_report("allocator_set()", status == expected_status, name);
+  return unit_test_report("allocator_set()", name, status == expected_status);
 }
 
 /**
  * Try the allocators that are refused: each one lacks one thing.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_refused_allocators(void) {
+static size_t test_refused_allocators(void) {
   const struct allocator *own = chosen_allocator();
   struct allocator without_allocate = *own;
   without_allocate.allocate = NULL;
@@ -340,7 +339,7 @@ static int test_refused_allocators(void) {
   without_resize.resize = NULL;
   struct allocator without_release = *own;
   without_release.release = NULL;
-  int failure_count = check_set(NULL, ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
+  size_t failure_count = check_set(NULL, ALLOCATOR_BAD_ARGUMENT, "NULL is refused");
   failure_count += check_set(&without_allocate, ALLOCATOR_BAD_ARGUMENT, "one that can't allocate is refused");
   failure_count += check_set(&without_resize, ALLOCATOR_BAD_ARGUMENT, "one that can't resize is refused");
   failure_count += check_set(&without_release, ALLOCATOR_BAD_ARGUMENT, "one that can't free is refused");
@@ -350,15 +349,15 @@ static int test_refused_allocators(void) {
 /**
  * Set the allocator of the tests, after some that are refused.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_set(void) {
+static size_t test_set(void) {
   struct allocator own = *chosen_allocator();
 
   // What was refused so far, and a request for nothing, close nothing.
   const void *nothing = allocator_allocate(0, 1);
-  int failure_count = unit_test_report("allocator_allocate()", nothing == NULL, "no items are refused before an allocator is set");
+  size_t failure_count = unit_test_report("allocator_allocate()", "no items are refused before an allocator is set", nothing == NULL);
   failure_count += check_set(&own, ALLOCATOR_OK, "a whole one is set after all that");
   failure_count += check_set(&own, ALLOCATOR_TOO_LATE, "a second one is refused");
 
@@ -371,31 +370,31 @@ static int test_set(void) {
  * Take a block with every byte 0 out of a larger one that is full of another value:
  * each of its bytes has to be 0, and the byte behind it stays.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_zeroed_block(void) {
+static size_t test_zeroed_block(void) {
   unsigned char bytes[7];
   struct recorder recorder;
   memset(bytes, 0xA5, sizeof(bytes));
   choose_recorder(&recorder, bytes);
   const void *plain = allocator_allocate(3, 2);
-  int failure_count = unit_test_report("allocator_allocate()", plain == bytes && bytes[0] == 0xA5, "the bytes stay as the allocator gives them");
+  size_t failure_count = unit_test_report("allocator_allocate()", "the bytes stay as the allocator gives them", plain == bytes && bytes[0] == 0xA5);
   const void *zeroed = allocator_allocate_zeroed(3, 2);
   choose_allocator(NULL);
   const unsigned char expected[7] = {0, 0, 0, 0, 0, 0, 0xA5};
   int difference = memcmp(bytes, expected, sizeof(bytes));
-  failure_count += unit_test_report("allocator_allocate_zeroed()", zeroed == bytes && difference == 0, "every byte is 0, and the one behind the block stays");
+  failure_count += unit_test_report("allocator_allocate_zeroed()", "every byte is 0, and the one behind the block stays", zeroed == bytes && difference == 0);
   return failure_count;
 }
 
 /**
  * Free a block with an allocator that changes errno: the program finds it as it was.
  *
- * @return int
+ * @return size_t
  *   0 when the test passed; otherwise 1.
  */
-static int test_error_number(void) {
+static size_t test_error_number(void) {
   int item = 0;
   struct recorder recorder;
   choose_recorder(&recorder, NULL);
@@ -403,17 +402,17 @@ static int test_error_number(void) {
   allocator_free(&item);
   int error_number = errno;
   choose_allocator(NULL);
-  return unit_test_report("allocator_free()", recorder.call_count == 1 && error_number == ENOENT, "errno stays, although the allocator changes it");
+  return unit_test_report("allocator_free()", "errno stays, although the allocator changes it", recorder.call_count == 1 && error_number == ENOENT);
 }
 
 /**
  * Make each call of the table.
  *
- * @return int
+ * @return size_t
  *   The number of tests that failed.
  */
-static int test_calls(void) {
-  int failure_count = 0;
+static size_t test_calls(void) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < sizeof(call_cases) / sizeof(call_cases[0]); i++) {
     failure_count += test_call(&call_cases[i]);
   }
@@ -421,14 +420,14 @@ static int test_calls(void) {
 }
 
 /** {@inheritdoc} */
-int run_set_unit_tests(void) {
-  int failure_count = test_refused_allocators();
-  int set_failures = test_set();
+size_t run_set_unit_tests(void) {
+  size_t failure_count = test_refused_allocators();
+  size_t set_failures = test_set();
   if (set_failures > 0) {
-    return EXIT_FAILURE; // The calls would go to malloc(), which takes no address of a variable.
+    return failure_count + set_failures; // The calls would go to malloc(), which takes no address of a variable.
   }
   failure_count += test_calls();
   failure_count += test_zeroed_block();
   failure_count += test_error_number();
-  return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failure_count;
 }
