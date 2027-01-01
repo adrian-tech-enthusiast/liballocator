@@ -69,7 +69,7 @@ uses liballocator doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.10.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.10.0) or later | has small functions for numbers |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.0.0) or later | has small functions for numbers |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -79,14 +79,14 @@ A test program that includes `allocator_counter_groups.h` needs libtest 4 or lat
 
 The newest version is on the [releases
 page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
-version 3.3.1:
+version 4.0.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v3.3.1
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so.3 -o /usr/local/lib/liballocator.so.3
-   sudo ln -sf liballocator.so.3 /usr/local/lib/liballocator.so
+   VERSION=v4.0.0
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so.4 -o /usr/local/lib/liballocator.so.4
+   sudo ln -sf liballocator.so.4 /usr/local/lib/liballocator.so
    for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_arrays allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
@@ -95,8 +95,8 @@ version 3.3.1:
 2. For your tests, download the second library too:
 
    ```bash
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator_test.so.3 -o /usr/local/lib/liballocator_test.so.3
-   sudo ln -sf liballocator_test.so.3 /usr/local/lib/liballocator_test.so
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator_test.so.4 -o /usr/local/lib/liballocator_test.so.4
+   sudo ln -sf liballocator_test.so.4 /usr/local/lib/liballocator_test.so
    for header in allocator_block_table allocator_job allocator_counter allocator_counter_failures allocator_counter_groups allocator_counter_limits allocator_strict allocator_stress; do
      sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/liballocator/$VERSION/include/$header.h -o /usr/local/include/$header.h
    done
