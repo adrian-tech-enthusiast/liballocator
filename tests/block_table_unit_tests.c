@@ -227,14 +227,11 @@ static size_t remove_block(struct counted_table *counted, size_t index) {
  *   The number of wrong answers.
  */
 static size_t change_random_blocks(struct counted_table *counted, size_t block_count, size_t step_count) {
-  struct prng *prng = prng_create(10);
-  if (prng == NULL) {
-    return 1;
-  }
+  struct prng prng = prng_start(10);
   size_t wrong_count = 0;
   for (size_t step = 1; step <= step_count; step++) {
-    size_t index = (size_t)prng_next_below(prng, block_count);
-    size_t other_index = (size_t)prng_next_below(prng, block_count);
+    size_t index = (size_t)prng_next_below(&prng, block_count);
+    size_t other_index = (size_t)prng_next_below(&prng, block_count);
     if (expected_sizes[index] == 0) {
       wrong_count += add_block(counted, index, step);
     } else {
@@ -243,7 +240,6 @@ static size_t change_random_blocks(struct counted_table *counted, size_t block_c
     wrong_count += compare_block(&counted->table, index);
     wrong_count += compare_block(&counted->table, other_index);
   }
-  prng_destroy(prng);
   return wrong_count;
 }
 
