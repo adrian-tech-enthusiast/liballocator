@@ -223,6 +223,32 @@ static size_t check_all_lists(void) {
 }
 
 /**
+ * Describe arrays of another type, and compare each field. The two items have other bytes than a
+ * double, and than each other.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t check_items(void) {
+  static const bool flags[7];
+  static const struct block_list entries[2];
+  struct allocator_block read = allocator_read_items(flags, 7, sizeof(flags[0]));
+  struct allocator_block written = allocator_written_items(entries, 2, sizeof(entries[0]));
+  struct allocator_block none = allocator_read_items(NULL, 7, sizeof(flags[0]));
+  struct allocator_block empty = allocator_written_items(entries, 0, sizeof(entries[0]));
+  struct allocator_block large_read = allocator_read_items(entries, SIZE_MAX / sizeof(entries[0]) + 1, sizeof(entries[0]));
+  struct allocator_block large_written = allocator_written_items(entries, SIZE_MAX / sizeof(entries[0]) + 1, sizeof(entries[0]));
+  bool is_read_right = read.start == flags && read.size == sizeof(flags) && !read.is_written;
+  bool is_written_right = written.start == entries && written.size == sizeof(entries) && written.is_written;
+  size_t failure_count = unit_test_report("allocator_read_items()", "seven flags, which are only read", is_read_right);
+  failure_count += unit_test_report("allocator_written_items()", "two structs, which are written", is_written_right);
+  failure_count += unit_test_report("allocator_read_items()", "flags that were left out", none.start == NULL && !none.is_written);
+  failure_count += unit_test_report("allocator_written_items()", "no struct", empty.start == entries && empty.size == 0 && empty.is_written);
+  failure_count += unit_test_report("allocator_read_items()", "a number of structs whose bytes don't fit", large_read.size == SIZE_MAX);
+  return failure_count + unit_test_report("allocator_written_items()", "a number of structs whose bytes don't fit", large_written.size == SIZE_MAX);
+}
+
+/**
  * Describe arrays of double, and compare each field.
  *
  * @return size_t
@@ -265,6 +291,7 @@ size_t run_apart_unit_tests(void) {
   size_t failure_count = check_lists();
   failure_count += check_counts();
   failure_count += check_all_lists();
+  failure_count += check_items();
   failure_count += check_doubles();
   failure_count += check_lists_of_doubles();
   return failure_count;

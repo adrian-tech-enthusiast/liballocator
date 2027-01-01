@@ -34,8 +34,10 @@
 #include "allocator_size.h"
 
 /**
- * A block that a function reads or writes. For an array of double, allocator_read_doubles() and
- * allocator_written_doubles() fill it.
+ * A block that a function reads or writes. allocator_read_items() and allocator_written_items()
+ * fill it for an array of any type, and allocator_read_doubles() and allocator_written_doubles()
+ * for an array of double. A field that is left out by hand is false in silence, and then a block
+ * that is written counts as one that is only read.
  */
 struct allocator_block {
 
@@ -65,6 +67,46 @@ struct allocator_block {
 };
 
 /**
+ * Describe an array of any type that a function only reads:
+ *
+ *   allocator_read_items(order, count, sizeof(*order))
+ *
+ * @param const void *items
+ *   The array, or NULL when the caller left it out.
+ * @param size_t count
+ *   The number of items, and not of bytes.
+ * @param size_t item_size
+ *   The bytes of one item.
+ *
+ * @return struct allocator_block
+ *   The block, for the list of allocator_are_apart(). Its size is SIZE_MAX when the bytes don't
+ *   fit into a size_t.
+ */
+static inline struct allocator_block allocator_read_items(const void *items, size_t count, size_t item_size) {
+  size_t size = allocator_size_multiply(count, item_size);
+  return (struct allocator_block){.start = items, .size = size, .is_written = false};
+}
+
+/**
+ * Describe an array of any type that a function writes, also when it reads it too.
+ *
+ * @param const void *items
+ *   The array, or NULL when the caller left it out.
+ * @param size_t count
+ *   The number of items, and not of bytes.
+ * @param size_t item_size
+ *   The bytes of one item.
+ *
+ * @return struct allocator_block
+ *   The block, for the list of allocator_are_apart(). Its size is SIZE_MAX when the bytes don't
+ *   fit into a size_t.
+ */
+static inline struct allocator_block allocator_written_items(const void *items, size_t count, size_t item_size) {
+  size_t size = allocator_size_multiply(count, item_size);
+  return (struct allocator_block){.start = items, .size = size, .is_written = true};
+}
+
+/**
  * Describe an array of double that a function only reads.
  *
  * @param const double *values
@@ -76,8 +118,7 @@ struct allocator_block {
  *   The block, for the list of allocator_are_apart().
  */
 static inline struct allocator_block allocator_read_doubles(const double *values, size_t count) {
-  size_t size = allocator_size_multiply(count, sizeof(double));
-  return (struct allocator_block){.start = values, .size = size, .is_written = false};
+  return allocator_read_items(values, count, sizeof(double));
 }
 
 /**
@@ -92,8 +133,7 @@ static inline struct allocator_block allocator_read_doubles(const double *values
  *   The block, for the list of allocator_are_apart().
  */
 static inline struct allocator_block allocator_written_doubles(const double *values, size_t count) {
-  size_t size = allocator_size_multiply(count, sizeof(double));
-  return (struct allocator_block){.start = values, .size = size, .is_written = true};
+  return allocator_written_items(values, count, sizeof(double));
 }
 
 /**
@@ -140,6 +180,7 @@ static inline bool allocator_are_overlapping(const void *first, size_t first_siz
  *     allocator_read_doubles(input, rows * columns),
  *     allocator_read_doubles(weights, columns),
  *     allocator_written_doubles(output, rows),
+ *     allocator_written_items(order, rows, sizeof(*order)),
  *   };
  *   if (!allocator_are_apart(blocks, sizeof(blocks) / sizeof(blocks[0]))) {
  *
