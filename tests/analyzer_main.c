@@ -52,7 +52,7 @@ static int test_huge_list(void) {
 }
 
 /**
- * Let a list grow, and use it again after both ways to empty it.
+ * Let a list grow, take one item out, and use the list again after both ways to empty it.
  *
  * @return int
  *   EXIT_SUCCESS when it had room for its items; otherwise EXIT_FAILURE.
@@ -69,6 +69,9 @@ static int test_list(void) {
     *place = 4 + i;
   }
   const int *numbers = list.items;
+  printf("%d %zu %zu\n", numbers[0], list.count, list.capacity);
+  allocator_list_remove(&list, 17);
+  allocator_list_remove(&list, 0);
   printf("%d %zu %zu\n", numbers[0], list.count, list.capacity);
   allocator_list_clear(&list);
   printf("%zu %zu\n", list.count, list.capacity);

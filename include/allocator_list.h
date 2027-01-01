@@ -47,7 +47,7 @@
 #include "allocator_analyzer_functions.h"
 #endif
 
-#ifndef ALLOCATOR_FOR_ANALYZER // For gcc's analyzer, these five stand in allocator_analyzer_functions.h.
+#ifndef ALLOCATOR_FOR_ANALYZER // For gcc's analyzer, these six stand in allocator_analyzer_functions.h.
 
 /**
  * Start a list without items. It asks for no memory. A list that has items already is freed before
@@ -96,6 +96,18 @@ void* allocator_list_add(struct allocator_list *list);
  *   then.
  */
 void* allocator_list_add_many(struct allocator_list *list, size_t count);
+
+/**
+ * Take one item out of a list. Each item behind it moves up by one place, so they keep their order,
+ * and their addresses change. The list keeps its memory for the next items. What the item points to
+ * isn't freed.
+ *
+ * @param struct allocator_list *list
+ *   The list. NULL does nothing.
+ * @param size_t index
+ *   The place of the item, from 0. A place behind the last item does nothing.
+ */
+void allocator_list_remove(struct allocator_list *list, size_t index);
 
 /**
  * Take all items out of a list, and keep its memory for the next ones. What the items point to

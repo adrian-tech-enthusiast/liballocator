@@ -19,6 +19,8 @@
  */
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
 #include <num_size.h>
 #include "../include/allocator.h"
 #include "../include/allocator_size.h"
@@ -77,6 +79,18 @@ void* allocator_list_add_many(struct allocator_list *list, size_t count) {
   void *place = bytes + list->count * list->item_size;
   list->count += count;
   return place;
+}
+
+/** {@inheritdoc} */
+void allocator_list_remove(struct allocator_list *list, size_t index) {
+  if (list == NULL || index >= list->count) {
+    return;
+  }
+  list->count--;
+  unsigned char *bytes = list->items;
+  unsigned char *place = bytes + index * list->item_size;
+  size_t later_count = list->count - index;
+  memmove(place, place + list->item_size, later_count * list->item_size);
 }
 
 /** {@inheritdoc} */

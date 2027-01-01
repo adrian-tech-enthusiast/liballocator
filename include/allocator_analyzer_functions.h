@@ -156,6 +156,21 @@ static inline void* allocator_list_add_many(struct allocator_list *list, size_t 
 }
 
 /**
+ * Take one item out of a list, as allocator_list.h says.
+ *
+ * It is the function of the library itself. In the analyzer's words it would copy the items behind
+ * the one that goes. The analyzer doesn't follow a loop to its last item, so it takes some of them
+ * for items that were never written, and warns about a right program. Without the words, it knows
+ * only that the list and its items can be different afterwards.
+ *
+ * @param struct allocator_list *list
+ *   The list.
+ * @param size_t index
+ *   The place of the item.
+ */
+void allocator_list_remove(struct allocator_list *list, size_t index);
+
+/**
  * Take all items out of a list, as allocator_list.h says.
  *
  * @param struct allocator_list *list
