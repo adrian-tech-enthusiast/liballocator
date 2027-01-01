@@ -397,14 +397,14 @@ enum allocator_job_result hide_failure(void *context) {
 
 /** {@inheritdoc} */
 enum allocator_job_result fail_without_reason(void *context) {
-  (void)use_two_blocks(context); // The job hides how it went.
-  return ALLOCATOR_JOB_FAILED;
+  enum allocator_job_result result = use_two_blocks(context);
+  return (result == ALLOCATOR_JOB_WRONG) ? ALLOCATOR_JOB_WRONG : ALLOCATOR_JOB_FAILED;
 }
 
 /** {@inheritdoc} */
 enum allocator_job_result give_unknown_result(void *context) {
-  (void)use_two_blocks(context); // The job hides how it went.
-  return (enum allocator_job_result)3;
+  enum allocator_job_result result = use_two_blocks(context);
+  return (result == ALLOCATOR_JOB_WRONG) ? ALLOCATOR_JOB_WRONG : (enum allocator_job_result)3;
 }
 
 /** {@inheritdoc} */

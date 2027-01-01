@@ -131,7 +131,7 @@ static bool has_numbers(const int *numbers, size_t count) {
  *   The block, or NULL.
  */
 static int* create_numbers(void) {
-  int *numbers = allocator_allocate(NUMBER_COUNT, sizeof(int));
+  int *numbers = allocator_allocate(NUMBER_COUNT, sizeof(*numbers));
   if (numbers != NULL) {
     write_numbers(numbers, NUMBER_COUNT);
   }
@@ -219,22 +219,24 @@ static size_t test_allocate(const char *allocator_name) {
  *   The number of tests that failed.
  */
 static size_t test_allocate_zeroed(const char *allocator_name) {
-  size_t byte_count = NUMBER_COUNT * sizeof(int);
+  int *numbers = NULL;
+  size_t byte_count = NUMBER_COUNT * sizeof(*numbers);
   unsigned char *used = allocator_allocate(byte_count, 1);
   if (used == NULL) {
     return report_on(allocator_name, "allocator_allocate_zeroed()", false, "a block to use before");
   }
   memset(used, 0xA5, byte_count);
   allocator_free(used);
-  unsigned char *bytes = allocator_allocate_zeroed(NUMBER_COUNT, sizeof(int));
-  if (bytes == NULL) {
+  numbers = allocator_allocate_zeroed(NUMBER_COUNT, sizeof(*numbers));
+  if (numbers == NULL) {
     return report_on(allocator_name, "allocator_allocate_zeroed()", false, "a block for 100 numbers");
   }
+  const unsigned char *bytes = (const unsigned char *)numbers;
   size_t zero_count = 0;
   while (zero_count < byte_count && bytes[zero_count] == 0) {
     zero_count++;
   }
-  allocator_free(bytes);
+  allocator_free(numbers);
   return report_on(allocator_name, "allocator_allocate_zeroed()", zero_count == byte_count, "every byte of 100 numbers is 0");
 }
 
@@ -252,7 +254,7 @@ static size_t test_refused_sizes(const char *allocator_name) {
   if (numbers == NULL) {
     return report_on(allocator_name, "allocator_resize()", false, "a block for sizes that are refused");
   }
-  const void *empty = allocator_resize(numbers, 0, sizeof(int));
+  const void *empty = allocator_resize(numbers, 0, sizeof(*numbers));
   const void *too_large = allocator_resize(numbers, SIZE_MAX / 2 + 2, 2);
   bool is_unchanged = has_numbers(numbers, NUMBER_COUNT);
   allocator_free(numbers);
@@ -273,7 +275,7 @@ static size_t test_refused_sizes(const char *allocator_name) {
  */
 static size_t test_larger_block(const char *allocator_name) {
   int *numbers = create_numbers();
-  int *larger = allocator_resize(numbers, 10 * NUMBER_COUNT, sizeof(int));
+  int *larger = allocator_resize(numbers, 10 * NUMBER_COUNT, sizeof(*numbers));
   if (numbers == NULL || larger == NULL) {
     allocator_free(numbers);
     return report_on(allocator_name, "allocator_resize()", false, "a larger block");
@@ -295,7 +297,7 @@ static size_t test_larger_block(const char *allocator_name) {
  */
 static size_t test_smaller_block(const char *allocator_name) {
   int *numbers = create_numbers();
-  int *smaller = allocator_resize(numbers, 5, sizeof(int));
+  int *smaller = allocator_resize(numbers, 5, sizeof(*numbers));
   if (numbers == NULL || smaller == NULL) {
     allocator_free(numbers);
     return report_on(allocator_name, "allocator_resize()", false, "a smaller block");
