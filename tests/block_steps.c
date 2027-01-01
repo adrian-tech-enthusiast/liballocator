@@ -84,7 +84,7 @@ static unsigned char* ask_for_step(const struct allocator *functions, const stru
  *   The step.
  *
  * @return bool
- *   True when the answer is right, and no byte got lost. 0 otherwise, also when the block
+ *   True when the answer is right, and no byte got lost; otherwise false, also when the block
  *   that gets another size isn't there: no allocator may see NULL.
  */
 static bool request_block(struct block_player *player, const struct block_step *step) {
