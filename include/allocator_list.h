@@ -34,7 +34,7 @@
  *   printf("%d\n", numbers[99]);
  *   allocator_list_free(&squares);
  *
- * Text and single bytes have a better place in the buffer of libstr, which takes many at once.
+ * Text has a better place in the buffer of libstr, which ends it with a zero byte.
  */
 
 #ifndef ALLOCATOR_LIST_H
@@ -47,7 +47,7 @@
 #include "allocator_analyzer_functions.h"
 #endif
 
-#ifndef ALLOCATOR_FOR_ANALYZER // For gcc's analyzer, these four stand in allocator_analyzer_functions.h.
+#ifndef ALLOCATOR_FOR_ANALYZER // For gcc's analyzer, these five stand in allocator_analyzer_functions.h.
 
 /**
  * Start a list without items. It asks for no memory. A list that has items already is freed before
@@ -75,6 +75,27 @@ void allocator_list_start(struct allocator_list *list, size_t item_size);
  *   freed.
  */
 void* allocator_list_add(struct allocator_list *list);
+
+/**
+ * Add several items at the end of a list with one call, and give the place of the first one. The
+ * others stand behind it. It is for items that are there already, such as the bytes of a text: the
+ * program copies them to the place.
+ *
+ * The room doubles here too, or becomes just as large as the items need when that is more. So a
+ * program that knows how many items will come can take their room at the start: it adds them all,
+ * and calls allocator_list_clear(), which keeps the memory.
+ *
+ * @param struct allocator_list *list
+ *   The list, which was started.
+ * @param size_t count
+ *   How many items to add. 0 is refused, because no place could be given then.
+ *
+ * @return void*
+ *   The place of the first new item. The next call can move all items, so nobody keeps the address.
+ *   NULL when the count is 0, and where allocator_list_add() gives NULL. The list is as it was
+ *   then.
+ */
+void* allocator_list_add_many(struct allocator_list *list, size_t count);
 
 /**
  * Take all items out of a list, and keep its memory for the next ones. What the items point to
