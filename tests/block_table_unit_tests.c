@@ -88,14 +88,14 @@ struct locked_table {
   struct allocator_block_table table;
 
   /**
-   * 1 as soon as the thread is about to take the lock.
+   * True as soon as the thread is about to take the lock.
    *
    * @var atomic_bool is_waiting.
    */
   atomic_bool is_waiting;
 
   /**
-   * 1 as soon as the thread has the lock.
+   * True as soon as the thread has the lock.
    *
    * @var atomic_bool is_done.
    */
