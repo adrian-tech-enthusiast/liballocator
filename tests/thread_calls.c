@@ -79,7 +79,17 @@ static size_t sum_wrong_counts(const struct thread_work works[THREAD_COUNT]) {
 }
 
 /**
- * Make the calls of one thread.
+ * Make the calls of one thread, and keep what was wrong in its work.
+ *
+ * @param struct thread_work *work
+ *   The work.
+ */
+static void make_calls(struct thread_work *work) {
+  work->wrong_count = run_random_calls(work->seed, 2000, 200);
+}
+
+/**
+ * Make the calls of one thread, for unit_test_run_threads().
  *
  * @param void *argument
  *   Its struct thread_work.
@@ -88,8 +98,7 @@ static size_t sum_wrong_counts(const struct thread_work works[THREAD_COUNT]) {
  *   0.
  */
 static size_t do_work(void *argument) {
-  struct thread_work *work = argument;
-  work->wrong_count = run_random_calls(work->seed, 2000, 200);
+  make_calls(argument);
   return 0;
 }
 
@@ -111,8 +120,7 @@ size_t run_calls_in_turn(const struct allocator *functions) {
   prepare_works(works, arguments);
   choose_allocator(functions);
   for (size_t i = 0; i < THREAD_COUNT; i++) {
-    // It always gives 0: what was wrong stands in the work itself.
-    (void)do_work(arguments[i]);
+    make_calls(&works[i]);
   }
   choose_allocator(NULL);
   return sum_wrong_counts(works);

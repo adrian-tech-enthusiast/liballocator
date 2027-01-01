@@ -468,7 +468,10 @@ static enum allocator_job_result use_two_blocks(const struct allocator *function
     if (bytes == NULL) {
       return ALLOCATOR_JOB_FAILED;
     }
-    (void)renew_marked_block(&blocks[i], bytes, 10, 'a'); // A new block has no bytes to lose.
+    size_t lost_count = renew_marked_block(&blocks[i], bytes, 10, 'a');
+    if (lost_count != 0) {
+      return ALLOCATOR_JOB_WRONG;
+    }
   }
   unsigned char *bytes = functions->resize(blocks[0].bytes, 300, functions->context);
   if (bytes == NULL) {

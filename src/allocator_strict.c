@@ -26,6 +26,7 @@
 #include <num.h>
 #include "../include/allocator.h"
 #include "../include/allocator_strict.h"
+#include "allocator_strict_end.h"
 #include "allocator_strict_kept_blocks.h"
 #include "allocator_strict_marks.h"
 #include "block_table.h"
@@ -351,17 +352,27 @@ struct allocator allocator_strict_functions(struct allocator_strict *strict) {
   return make_strict_functions(strict);
 }
 
-/** {@inheritdoc} */
-size_t allocator_strict_check(struct allocator_strict *strict) {
-  if (!is_started_strict(strict)) {
-    return SIZE_MAX;
-  }
+/**
+ * Look at every block that is in the table. Each mistake is told and counted.
+ *
+ * @param struct allocator_strict *strict
+ *   The strict allocator, which is started.
+ */
+static void check_all_blocks(struct allocator_strict *strict) {
   for (size_t i = 0; i < strict->table.capacity; i++) {
     const struct allocator_block_record *record = &strict->table.records[i];
     if (record->block != NULL) {
       allocator_internal_strict_check_block(strict, record);
     }
   }
+}
+
+/** {@inheritdoc} */
+size_t allocator_strict_check(struct allocator_strict *strict) {
+  if (!is_started_strict(strict)) {
+    return SIZE_MAX;
+  }
+  check_all_blocks(strict);
   return strict->mistake_count;
 }
 
@@ -382,14 +393,17 @@ static void tell_left_blocks(struct allocator_strict *strict) {
 }
 
 /** {@inheritdoc} */
+void allocator_internal_strict_end(struct allocator_strict *strict) {
+  check_all_blocks(strict);
+  allocator_internal_strict_give_back_above(strict, 0);
+  tell_left_blocks(strict);
+}
+
+/** {@inheritdoc} */
 size_t allocator_strict_finish(struct allocator_strict *strict) {
   if (!is_started_strict(strict)) {
     return SIZE_MAX;
   }
-
-  // Its return is the count in strict->mistake_count, which this function reads again below.
-  (void)allocator_strict_check(strict);
-  allocator_internal_strict_give_back_above(strict, 0);
-  tell_left_blocks(strict);
+  allocator_internal_strict_end(strict);
   return strict->mistake_count;
 }

@@ -99,13 +99,13 @@ static int test_list(void) {
  *   EXIT_SUCCESS when there is a block of each size; otherwise EXIT_FAILURE.
  */
 static int test_resize(void) {
-  int *numbers = allocator_allocate(2, sizeof(int));
+  int *numbers = allocator_allocate(2, sizeof(*numbers));
   if (numbers == NULL) {
     return EXIT_FAILURE;
   }
   numbers[0] = 1;
   numbers[1] = 2;
-  int *more_numbers = allocator_resize(numbers, 3, sizeof(int));
+  int *more_numbers = allocator_resize(numbers, 3, sizeof(*numbers));
   if (more_numbers == NULL) {
     allocator_free(numbers);
     return EXIT_FAILURE;
@@ -123,7 +123,7 @@ static int test_resize(void) {
  *   EXIT_SUCCESS when there is one; otherwise EXIT_FAILURE.
  */
 static int test_zeroed(void) {
-  int *sums = allocator_allocate_zeroed(2, sizeof(int));
+  int *sums = allocator_allocate_zeroed(2, sizeof(*sums));
   if (sums == NULL) {
     return EXIT_FAILURE;
   }

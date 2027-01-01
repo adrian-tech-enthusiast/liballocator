@@ -263,7 +263,7 @@ static inline char* allocator_allocate_zeroed_char(size_t count) {
  */
 static inline char* allocator_allocate_text(size_t length) {
   size_t size = allocator_size_add(length, 1);
-  char *text = allocator_allocate(size, sizeof(char));
+  char *text = allocator_allocate(size, sizeof(*text));
   if (text != NULL) {
     text[length] = '\0';
   }
