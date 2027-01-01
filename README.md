@@ -260,7 +260,8 @@ It prints:
   one. It is for items that are there already, such as the bytes of a text.
 - **Without memory, both give `NULL`,** and the list is as it was. Its items are still there, and it
   still has to be freed.
-- **`allocator_list_clear()` takes all items out,** and keeps the memory for the next ones.
+- **`allocator_list_remove()` takes one item out,** and the items behind it move up by one place.
+- **`allocator_list_clear()` takes all items out.** Both keep the memory for the next ones.
 
 ### An object with several arrays
 
@@ -1118,6 +1119,7 @@ These belong to `liballocator_test`:
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
 | `allocator_list_start()`, `allocator_list_add()` | start a list, and give the place for one more item |
 | `allocator_list_add_many()` | gives the place for several items at once |
+| `allocator_list_remove()` | takes one item out of a list |
 | `allocator_list_clear()`, `allocator_list_free()` | take all items out of a list, and free its memory |
 | `allocator_create_arrays()`, `allocator_free_arrays()` | make and free all arrays of an object from one list |
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
