@@ -1120,7 +1120,8 @@ These belong to `liballocator_test`:
 | `allocator_free()` | frees a block, and leaves `errno` as it was |
 | `allocator_are_overlapping()` | tells whether two blocks share a byte |
 | `allocator_are_apart()` | tells whether no block that a function writes shares a byte with another one of its blocks |
-| `allocator_read_doubles()`, `allocator_written_doubles()` | describe an array of `double` for `allocator_are_apart()` |
+| `allocator_read_items()`, `allocator_written_items()` | describe an array of any type for `allocator_are_apart()` |
+| `allocator_read_doubles()`, `allocator_written_doubles()` | the same for an array of `double` |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_of_program()` | gives the one counter of a program, the same in each of its files |
