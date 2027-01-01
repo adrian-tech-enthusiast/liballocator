@@ -32,6 +32,7 @@
  * How many items the list gets, and what its capacity is then: 16, doubled six times.
  */
 #define ITEM_COUNT 1000
+#define FIRST_CAPACITY 16
 #define LAST_CAPACITY 1024
 #define REQUEST_COUNT 7
 
@@ -214,6 +215,78 @@ static size_t test_second_use(const struct allocator_counter *counter) {
   wrong_count += count_wrong_items(&list);
   failure_count += unit_test_report("allocator_list_free()", "the memory is freed, and the list is empty", is_freed);
   failure_count += unit_test_report("allocator_list_free()", "it can take new items of the same size", list.count == 3 && wrong_count == 0);
+  allocator_list_free(&list);
+  return failure_count;
+}
+
+/**
+ * Fill a list up to the last place of its first block, and take one item out.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter, which is chosen.
+ * @param size_t index
+ *   The place of the item.
+ *
+ * @return bool
+ *   True when the others stand one behind the other in their order, and one more item finds room
+ *   behind them without new memory.
+ */
+static bool remove_item_at(const struct allocator_counter *counter, size_t index) {
+  struct allocator_list list;
+  allocator_list_start(&list, sizeof(struct list_item));
+  size_t wrong_count = add_items(&list, FIRST_CAPACITY);
+  const struct allocator_list old_list = list;
+  size_t calls_before = allocator_counter_calls(counter);
+  allocator_list_remove(&list, index);
+  wrong_count += (list.items == old_list.items && list.capacity == old_list.capacity) ? 0 : 1;
+  wrong_count += (list.count == FIRST_CAPACITY - 1) ? 0 : 1;
+  const struct list_item *items = list.items;
+  for (size_t i = 0; items != NULL && i < list.count; i++) {
+    size_t old_index = (i < index) ? i : i + 1;
+    bool is_right = items[i].number == 3 * old_index && items[i].index == old_index && items[i].next_index == old_index + 1;
+    wrong_count += is_right ? 0 : 1;
+  }
+  wrong_count += add_items(&list, FIRST_CAPACITY);
+  wrong_count += (list.count == FIRST_CAPACITY && allocator_counter_calls(counter) == calls_before) ? 0 : 1;
+  allocator_list_free(&list);
+  return wrong_count == 0;
+}
+
+/**
+ * Take one item out of a list at each of its places, take the only item out, and ask for places
+ * that aren't there.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter, which is chosen.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t test_removal(const struct allocator_counter *counter) {
+  size_t right_count = 0;
+  for (size_t i = 0; i < FIRST_CAPACITY; i++) {
+    right_count += remove_item_at(counter, i) ? 1 : 0;
+  }
+  size_t failure_count = unit_test_size("the places of a full list whose item can be taken out", right_count, FIRST_CAPACITY);
+
+  struct allocator_list list;
+  allocator_list_start(&list, sizeof(struct list_item));
+  allocator_list_remove(NULL, 0);
+  allocator_list_remove(&list, 0);
+  bool is_empty = list.items == NULL && list.count == 0 && list.capacity == 0;
+  failure_count += unit_test_report("allocator_list_remove()", "an empty list stays empty", is_empty);
+  size_t wrong_count = add_items(&list, 3);
+  allocator_list_remove(&list, 3);
+  allocator_list_remove(&list, SIZE_MAX);
+  wrong_count += count_wrong_items(&list);
+  failure_count += unit_test_report("allocator_list_remove()", "a place behind the last item changes nothing", list.count == 3 && wrong_count == 0);
+  for (size_t i = 0; i < 3; i++) {
+    allocator_list_remove(&list, 0);
+  }
+  failure_count += unit_test_size("the items of a list after each one was taken out", list.count, 0);
+  wrong_count = add_items(&list, 2);
+  wrong_count += count_wrong_items(&list);
+  failure_count += unit_test_report("allocator_list_remove()", "the list takes new items after its last one", list.count == 2 && wrong_count == 0);
   allocator_list_free(&list);
   return failure_count;
 }
@@ -428,6 +501,7 @@ size_t run_list_unit_tests(void) {
   failure_count += test_growth(&counter);
   failure_count += test_no_memory(&counter);
   failure_count += test_second_use(&counter);
+  failure_count += test_removal(&counter);
   failure_count += test_many(&counter);
   failure_count += test_room_at_the_start(&counter);
   failure_count += test_refused_many(&counter);
