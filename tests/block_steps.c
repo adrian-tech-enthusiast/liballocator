@@ -18,6 +18,8 @@
  * @brief Play the steps of a table on an allocator.
  */
 
+#include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <test.h>
 #include "block_steps.h"
@@ -38,12 +40,12 @@ struct block_player create_block_player(const char *subject, struct allocator fu
  * @param size_t place
  *   The place of the step.
  *
- * @return int
- *   1 when it does; otherwise 0.
+ * @return bool
+ *   True when it does.
  */
-static int is_right_place(const struct block_player *player, const unsigned char *bytes, size_t place) {
+static bool is_right_place(const struct block_player *player, const unsigned char *bytes, size_t place) {
   if (place == REFUSED) {
-    return 0;
+    return false;
   }
   if (place == ELSEWHERE) {
     // The two may have nothing to do with each other, so their numbers are compared.
@@ -81,14 +83,14 @@ static unsigned char* ask_for_step(const struct allocator *functions, const stru
  * @param const struct block_step *step
  *   The step.
  *
- * @return int
- *   1 when the answer is right, and no byte got lost. 0 otherwise, also when the block
+ * @return bool
+ *   True when the answer is right, and no byte got lost. 0 otherwise, also when the block
  *   that gets another size isn't there: no allocator may see NULL.
  */
-static int request_block(struct block_player *player, const struct block_step *step) {
+static bool request_block(struct block_player *player, const struct block_step *step) {
   struct marked_block *block = &player->blocks[step->block_index];
   if (step->action == RESIZE && block->bytes == NULL) {
-    return 0;
+    return false;
   }
   unsigned char *bytes = ask_for_step(&player->functions, step, block->bytes);
   if (bytes == NULL) {
@@ -97,8 +99,8 @@ static int request_block(struct block_player *player, const struct block_step *s
   }
   unsigned char mark = (unsigned char)('a' + step->block_index);
   size_t wrong_count = renew_marked_block(block, bytes, step->size, mark);
-  int is_right = is_right_place(player, bytes, step->place);
-  return is_right != 0 && wrong_count == 0;
+  bool is_right = is_right_place(player, bytes, step->place);
+  return is_right && wrong_count == 0;
 }
 
 /**
@@ -109,12 +111,12 @@ static int request_block(struct block_player *player, const struct block_step *s
  * @param struct marked_block *block
  *   The block.
  *
- * @return int
- *   1 when there was one, and no byte got lost; otherwise 0.
+ * @return bool
+ *   True when there was one, and no byte got lost.
  */
-static int free_block(struct block_player *player, struct marked_block *block) {
+static bool free_block(struct block_player *player, struct marked_block *block) {
   if (block->bytes == NULL) {
-    return 0;
+    return false;
   }
   size_t wrong_count = count_wrong_bytes(block);
   player->functions.release(block->bytes, player->functions.context);
@@ -124,19 +126,19 @@ static int free_block(struct block_player *player, struct marked_block *block) {
 }
 
 /** {@inheritdoc} */
-int play_block_step(struct block_player *player, const struct block_step *step) {
-  int is_right;
+size_t play_block_step(struct block_player *player, const struct block_step *step) {
+  bool is_right;
   if (step->action == FREE) {
     is_right = free_block(player, &player->blocks[step->block_index]);
   } else {
     is_right = request_block(player, step);
   }
-  return unit_test_report(player->subject, is_right, step->name);
+  return unit_test_report(player->subject, step->name, is_right);
 }
 
 /** {@inheritdoc} */
-int play_block_steps(struct block_player *player, const struct block_step *steps, size_t step_count) {
-  int failure_count = 0;
+size_t play_block_steps(struct block_player *player, const struct block_step *steps, size_t step_count) {
+  size_t failure_count = 0;
   for (size_t i = 0; i < step_count; i++) {
     failure_count += play_block_step(player, &steps[i]);
   }

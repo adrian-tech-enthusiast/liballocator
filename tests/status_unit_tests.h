@@ -14,35 +14,21 @@
 */
 
 /**
- * @file leak_of_a_growing_array.c
- * @brief A planted mistake: an array that has grown is never freed.
+ * @file status_unit_tests.h
+ * @brief The tests of the sentences for the answers of the library.
  */
 
-#include <stdlib.h>
-#include <allocator.h>
+#ifndef STATUS_UNIT_TESTS_H
+#define STATUS_UNIT_TESTS_H
 
-/**
- * Forget to free an array that has grown.
- *
- * @return int
- *   EXIT_SUCCESS, or EXIT_FAILURE without memory.
- */
-static int lose_array(void) {
-  size_t capacity = 0;
-  int *numbers = allocator_make_room(NULL, 0, &capacity, sizeof(int));
-  if (numbers == NULL) {
-    return EXIT_FAILURE;
-  }
-  numbers[0] = 1;
-  return EXIT_SUCCESS;
-}
+#include <stddef.h>
 
 /**
- * Lose one array.
+ * Run these tests.
  *
- * @return int
- *   What lose_array() gives.
+ * @return size_t
+ *   The number of failed checks.
  */
-int main(void) {
-  return lose_array();
-}
+size_t run_status_unit_tests(void);
+
+#endif // STATUS_UNIT_TESTS_H

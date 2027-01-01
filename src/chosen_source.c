@@ -14,27 +14,14 @@
 */
 
 /**
- * @file complete_allocator.c
- * @brief The choice of a source: the one that the caller names, or the default. Each allocator with
- *   another one behind it asks here when it starts.
+ * @file chosen_source.c
+ * @brief Which allocator stands behind another one.
  */
 
+#include <stdbool.h>
+#include "chosen_source.h"
 #include "complete_allocator.h"
 #include "default_allocator.h"
-
-/** {@inheritdoc} */
-int allocator_internal_is_complete(const struct allocator *allocator) {
-  if (allocator == NULL) {
-    return 0;
-  }
-  return allocator->allocate != NULL && allocator->resize != NULL && allocator->release != NULL;
-}
-
-/** {@inheritdoc} */
-struct allocator allocator_internal_without_functions(void) {
-  struct allocator functions = {.allocate = NULL, .resize = NULL, .release = NULL, .context = NULL};
-  return functions;
-}
 
 /**
  * Tell whether an allocator can stand behind another one, which hands its calls on. One
@@ -45,12 +32,12 @@ struct allocator allocator_internal_without_functions(void) {
  * @param const struct allocator *front
  *   The one that hands its calls on.
  *
- * @return int
- *   1 when it can be used and isn't the one before it; otherwise 0.
+ * @return bool
+ *   True when it can be used and isn't the one before it.
  */
-static int can_stand_behind(const struct allocator *allocator, const struct allocator *front) {
+static bool can_stand_behind(const struct allocator *allocator, const struct allocator *front) {
   if (!allocator_internal_is_complete(allocator)) {
-    return 0;
+    return false;
   }
 
   // The context alone doesn't tell: a program may have the front one as the first field of

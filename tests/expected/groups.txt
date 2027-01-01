@@ -1,0 +1,11 @@
+[Passed] the first group: every check passed; blocks left: 0.
+[Passed] the second group: every check passed; blocks left: 0.
+Tidy groups: EXIT_SUCCESS
+
+[Passed] a tidy group: every check passed; blocks left: 0.
+[Failed] a group that leaves a block: every check passed; blocks left: 1.
+A block is left: EXIT_FAILURE
+
+[Failed] allocator_counter_run_groups(): the counter is set before any other allocator, and before the first block.
+The counter comes too late: EXIT_FAILURE
+

@@ -1,0 +1,34 @@
+/*
+  +----------------------------------------------------------------------+
+  | Copyright 2026 Adrián Morelos                                        |
+  +----------------------------------------------------------------------+
+  | This source file is subject to the Apache License 2.0 that is        |
+  | bundled with this package in the file LICENSE, and is available      |
+  | through the World Wide Web at                                        |
+  | <https://www.apache.org/licenses/LICENSE-2.0>.                       |
+  |                                                                      |
+  | SPDX-License-Identifier: Apache-2.0                                  |
+  +----------------------------------------------------------------------+
+  | Author: Adrián Morelos <https://github.com/adrian-tech-enthusiast>   |
+  +----------------------------------------------------------------------+
+*/
+
+/**
+ * @file list_unit_tests.h
+ * @brief The tests of the list that grows.
+ */
+
+#ifndef LIST_UNIT_TESTS_H
+#define LIST_UNIT_TESTS_H
+
+#include <stddef.h>
+
+/**
+ * Let lists grow, empty them, and add items to lists that can't take one.
+ *
+ * @return size_t
+ *   The number of failed checks.
+ */
+size_t run_list_unit_tests(void);
+
+#endif // LIST_UNIT_TESTS_H

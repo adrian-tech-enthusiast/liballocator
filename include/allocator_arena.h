@@ -21,26 +21,27 @@
  * than a fixed amount of memory. When the array is full, a call gives NULL, and
  * every block stays as it is.
  *
- * - **One thread at a time.** Nothing here waits for another thread. A program
+ * - One thread at a time. Nothing here waits for another thread. A program
  *   with several gives allocator_set() three functions of its own, which take a
  *   lock, call the arena's and give the lock back. README.md shows how.
- * - **Few blocks.** A call goes through the pieces from the start of the array,
+ * - Few blocks. A call goes through the pieces from the start of the array,
  *   so its time grows with their number.
- * - **It hides mistakes.** AddressSanitizer and Valgrind see one array. A write
+ * - It hides mistakes. AddressSanitizer and Valgrind see one array. A write
  *   past the end of a block destroys the size of the next piece, and a block that is
  *   freed twice can take the memory from its next owner. They don't say so. Look for
  *   such mistakes without the arena, or with a strict allocator in front of it:
  *   allocator_strict.h.
- * - **The rule about types.** To store values of any type in an array that was
+ * - The rule about types. To store values of any type in an array that was
  *   declared as unsigned char is common practice, and gcc and clang accept it,
  *   but the C standard doesn't promise it.
- * - **What NULL and SIZE_MAX mean** stands in allocator_type.h, for all headers.
+ * - What NULL and SIZE_MAX mean stands in allocator_type.h, for all headers.
  */
 
 #ifndef ALLOCATOR_ARENA_H
 #define ALLOCATOR_ARENA_H
 
 #include <stddef.h>
+#include "allocator_status_codes.h"
 #include "allocator_type.h"
 
 /**
@@ -85,14 +86,32 @@ struct allocator_arena {
  *   Its size in bytes. Besides its own bytes, each block needs room for its size
  *   and its alignment: up to 31 bytes on a 64-bit PC.
  *
- * @return int
- *   0 when it is started. 1 when a pointer is NULL, or when the array is too
- *   small for one block.
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is started. ALLOCATOR_BAD_ARGUMENT when a pointer is NULL, or when the
+ *   array is too small for one block.
  */
-int allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size);
+enum allocator_status allocator_arena_start(struct allocator_arena *arena, void *memory, size_t size);
 
 /**
- * Give what allocator_set() needs to put an arena in place.
+ * Start an arena, and set it as the allocator of the program: every block comes from its array from
+ * now on. It is the first thing that a program does, because allocator_set() has to come before the
+ * first block.
+ *
+ * @param struct allocator_arena *arena
+ *   The arena.
+ * @param void *memory
+ *   The array, as for allocator_arena_start().
+ * @param size_t size
+ *   Its size in bytes.
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is set. ALLOCATOR_BAD_ARGUMENT in the cases of allocator_arena_start(),
+ *   and ALLOCATOR_TOO_LATE when an allocator is set or a block was asked for already.
+ */
+enum allocator_status allocator_arena_install(struct allocator_arena *arena, void *memory, size_t size);
+
+/**
+ * Give an arena as an allocator, for allocator_set() or as the source of another one.
  *
  * @param struct allocator_arena *arena
  *   The arena, which was started.

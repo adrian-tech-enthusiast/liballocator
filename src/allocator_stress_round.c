@@ -20,12 +20,15 @@
  *   allocator_stress_requests.c decides which request fails.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include "../include/allocator.h"
 #include "../include/allocator_stress.h"
 #include "allocator_stress_requests.h"
 #include "allocator_stress_round.h"
 #include "block_table.h"
+#include "chosen_source.h"
 #include "complete_allocator.h"
 
 /**
@@ -65,7 +68,7 @@ static void remember_finding(const struct allocator_finding *finding, void *cont
  *   The strict allocator in a round that wants it; otherwise the source.
  */
 static struct allocator owner_of_new_blocks(struct allocator_stress *stress) {
-  if (stress->is_running != 0 && stress->round.is_strict != 0) {
+  if (stress->is_running && stress->round.is_strict) {
     return allocator_strict_functions(&stress->strict);
   }
   return stress->source;
@@ -79,10 +82,10 @@ static struct allocator owner_of_new_blocks(struct allocator_stress *stress) {
  * @param const void *block
  *   The block.
  *
- * @return int
- *   1 when it did; otherwise 0.
+ * @return bool
+ *   True when it did.
  */
-static int is_from_strict_allocator(const struct allocator_stress *stress, const void *block) {
+static bool is_from_strict_allocator(const struct allocator_stress *stress, const void *block) {
   const struct allocator_block_record *found = allocator_internal_block_table_find(&stress->strict.table, block);
   return found != NULL;
 }
@@ -104,13 +107,13 @@ static int is_from_strict_allocator(const struct allocator_stress *stress, const
  *   source.
  */
 static struct allocator find_owner(struct allocator_stress *stress, const void *block, const struct allocator_block_record *record) {
-  if (record->block == NULL && stress->is_running != 0) {
+  if (record->block == NULL && stress->is_running) {
     return allocator_strict_functions(&stress->strict);
   }
   allocator_internal_block_table_lock(&stress->strict.table);
-  int is_strict_block = is_from_strict_allocator(stress, block);
+  bool is_strict_block = is_from_strict_allocator(stress, block);
   allocator_internal_block_table_unlock(&stress->strict.table);
-  return (is_strict_block != 0) ? allocator_strict_functions(&stress->strict) : stress->source;
+  return is_strict_block ? allocator_strict_functions(&stress->strict) : stress->source;
 }
 
 /**
@@ -143,8 +146,8 @@ static void record_block(struct allocator_stress *stress, void *block, size_t si
  *   The block, or NULL.
  */
 static void* get_block(struct allocator_stress *stress, const struct stress_request *request) {
-  int has_to_fail = allocator_internal_stress_choose_request(stress, request);
-  if (has_to_fail != 0) {
+  bool has_to_fail = allocator_internal_stress_choose_request(stress, request);
+  if (has_to_fail) {
     return NULL;
   }
   struct allocator owner = owner_of_new_blocks(stress);
@@ -237,9 +240,9 @@ static void* resize_under_stress(void *block, size_t size, void *context) {
   size_t number = allocator_internal_stress_count_request(stress);
   struct allocator_block_record record = allocator_internal_block_table_remove(&stress->table, block);
   struct stress_request request = {.number = number, .old_size = record.size, .size = size};
-  int has_to_fail = allocator_internal_stress_choose_request(stress, &request);
+  bool has_to_fail = allocator_internal_stress_choose_request(stress, &request);
   void *new_block = NULL;
-  if (has_to_fail == 0) {
+  if (!has_to_fail) {
     struct allocator owner = find_owner(stress, block, &record);
     new_block = owner.resize(block, size, owner.context);
   }
@@ -286,8 +289,8 @@ static const struct allocator_block_record* find_first_left_block(const struct a
   size_t first_number = SIZE_MAX;
   for (size_t i = 0; i < stress->table.capacity; i++) {
     const struct allocator_block_record *record = &stress->table.records[i];
-    int is_of_round = record->block != NULL && record->request_number > stress->requests_before;
-    if (is_of_round != 0 && record->request_number < first_number) {
+    bool is_of_round = record->block != NULL && record->request_number > stress->requests_before;
+    if (is_of_round && record->request_number < first_number) {
       first_number = record->request_number;
       first = record;
     }
@@ -334,7 +337,7 @@ static void begin_round(struct allocator_stress *stress, const struct allocator_
   stress->first_failed = 0;
   stress->failed_count = 0;
   stress->finding = (struct allocator_finding){.mistake = ALLOCATOR_NO_MISTAKE};
-  stress->is_running = 1;
+  stress->is_running = true;
 }
 
 /**
@@ -344,12 +347,31 @@ static void begin_round(struct allocator_stress *stress, const struct allocator_
  *   The stress allocator.
  */
 static void end_round(struct allocator_stress *stress) {
-  stress->is_running = 0;
+  stress->is_running = false;
 
   // Its return is a count; what the round is judged by is the finding it reports, in
   // stress->finding.
   (void)allocator_strict_finish(&stress->strict);
   look_for_left_block(stress);
+}
+
+/** {@inheritdoc} */
+bool allocator_internal_is_started_stress(const struct allocator_stress *stress) {
+  return stress != NULL && allocator_internal_is_complete(&stress->source);
+}
+
+/**
+ * Put the functions of a stress allocator together. It doesn't have to be started.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ *
+ * @return struct allocator
+ *   The allocator.
+ */
+static struct allocator make_stress_functions(struct allocator_stress *stress) {
+  struct allocator functions = {.allocate = allocate_under_stress, .resize = resize_under_stress, .release = free_under_stress, .context = stress};
+  return functions;
 }
 
 /**
@@ -368,28 +390,44 @@ static const struct allocator* choose_stress_source(struct allocator_stress *str
   if (stress == NULL) {
     return NULL;
   }
-  struct allocator own_functions = allocator_stress_functions(stress);
+  struct allocator own_functions = make_stress_functions(stress);
   return allocator_internal_source_or_default(source, &own_functions);
 }
 
 /** {@inheritdoc} */
-int allocator_stress_start(struct allocator_stress *stress, const struct allocator *source) {
+enum allocator_status allocator_stress_start(struct allocator_stress *stress, const struct allocator *source) {
   const struct allocator *chosen_source = choose_stress_source(stress, source);
   if (chosen_source == NULL) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
   memset(stress, 0, sizeof(*stress));
   stress->source = *chosen_source;
   stress->seed = FIRST_SEED;
   allocator_internal_block_table_start(&stress->table);
-  int status = allocator_strict_start(&stress->strict, chosen_source, KEPT_SIZE);
+  enum allocator_status status = allocator_strict_start(&stress->strict, KEPT_SIZE, chosen_source);
   allocator_strict_set_report(&stress->strict, remember_finding, stress);
   return status;
 }
 
 /** {@inheritdoc} */
+enum allocator_status allocator_stress_install(struct allocator_stress *stress) {
+  const struct allocator *source = choose_stress_source(stress, NULL);
+  if (source == NULL) {
+    return ALLOCATOR_BAD_ARGUMENT;
+  }
+
+  // The choice comes first: a stress allocator that is in use already keeps its table then.
+  struct allocator functions = make_stress_functions(stress);
+  enum allocator_status status = allocator_set(&functions);
+  if (status != ALLOCATOR_OK) {
+    return status;
+  }
+  return allocator_stress_start(stress, source);
+}
+
+/** {@inheritdoc} */
 void allocator_stress_set_seed(struct allocator_stress *stress, size_t seed) {
-  if (stress == NULL) {
+  if (!allocator_internal_is_started_stress(stress)) {
     return;
   }
   stress->seed = seed;
@@ -397,11 +435,10 @@ void allocator_stress_set_seed(struct allocator_stress *stress, size_t seed) {
 
 /** {@inheritdoc} */
 struct allocator allocator_stress_functions(struct allocator_stress *stress) {
-  if (stress == NULL) {
+  if (!allocator_internal_is_started_stress(stress)) {
     return allocator_internal_without_functions();
   }
-  struct allocator functions = {.allocate = allocate_under_stress, .resize = resize_under_stress, .release = free_under_stress, .context = stress};
-  return functions;
+  return make_stress_functions(stress);
 }
 
 /** {@inheritdoc} */

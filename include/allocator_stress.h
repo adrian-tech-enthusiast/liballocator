@@ -58,9 +58,12 @@
 #ifndef ALLOCATOR_STRESS_H
 #define ALLOCATOR_STRESS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "allocator_block_table.h"
+#include "allocator_job.h"
+#include "allocator_status_codes.h"
 #include "allocator_strict.h"
 #include "allocator_type.h"
 
@@ -75,33 +78,33 @@ enum allocator_round_kind {
   ALLOCATOR_ROUND_NONE = 0,
 
   /**
-   * One request, with the number `first`.
+   * One request, with the number first.
    */
   ALLOCATOR_ROUND_ONE = 1,
 
   /**
-   * The request with the number `first`, and all after it.
+   * The request with the number first, and all after it.
    */
   ALLOCATOR_ROUND_ONE_AND_ALL = 2,
 
   /**
-   * The two requests with the numbers `first` and `second`.
+   * The two requests with the numbers first and second.
    */
   ALLOCATOR_ROUND_TWO = 3,
 
   /**
-   * Each request with the chance 1 in `second`, from the start number `first`.
+   * Each request with the chance 1 in second, from the start number first.
    */
   ALLOCATOR_ROUND_RANDOM = 4,
 
   /**
-   * Each request that would take the bytes of the job above `first`. A block that
+   * Each request that would take the bytes of the job above first. A block that
    * gets smaller is never refused.
    */
   ALLOCATOR_ROUND_TOTAL = 5,
 
   /**
-   * Each request for a block of more than `first` bytes.
+   * Each request for a block of more than first bytes.
    */
   ALLOCATOR_ROUND_BLOCK = 6,
 };
@@ -133,11 +136,11 @@ struct allocator_round {
   size_t second;
 
   /**
-   * 1 when the blocks come from the strict allocator; otherwise 0.
+   * True when the blocks come from the strict allocator.
    *
-   * @var int is_strict.
+   * @var bool is_strict.
    */
-  int is_strict;
+  bool is_strict;
 };
 
 /**
@@ -220,7 +223,7 @@ struct allocator_stress_report {
 
   /**
    * The first mistake of that round, or a block that is left. Its request is counted
-   * from the start of the round. Without one, `mistake` is ALLOCATOR_NO_MISTAKE.
+   * from the start of the round. Without one, mistake is ALLOCATOR_NO_MISTAKE.
    *
    * @var struct allocator_finding finding.
    */
@@ -328,11 +331,11 @@ struct allocator_stress {
   size_t request_count;
 
   /**
-   * 1 during a round; otherwise 0.
+   * True during a round.
    *
-   * @var int is_running.
+   * @var bool is_running.
    */
-  int is_running;
+  bool is_running;
 
   /**
    * The round of now, or the last one. The fields below belong to it.
@@ -426,12 +429,26 @@ struct allocator_stress {
  *   without end. So would two allocators that get each other's functions, and that isn't
  *   noticed.
  *
- * @return int
- *   0 when it is started. 1 when the stress allocator is NULL, when the source lacks a
- *   function or is the stress allocator itself, or when it is NULL in a build without
- *   malloc().
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when it is started. ALLOCATOR_BAD_ARGUMENT when the stress allocator is NULL, when
+ *   the source lacks a function or is the stress allocator itself, or when it is NULL in a build
+ *   without malloc().
  */
-int allocator_stress_start(struct allocator_stress *stress, const struct allocator *source);
+enum allocator_status allocator_stress_start(struct allocator_stress *stress, const struct allocator *source);
+
+/**
+ * Start a stress allocator in front of malloc(), and set it as the allocator of the program. A
+ * program does that once, before its first block, and can then run as many jobs as it likes.
+ *
+ * @param struct allocator_stress *stress
+ *   The stress allocator.
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when every block of the program goes through it from now on. ALLOCATOR_TOO_LATE
+ *   when an allocator is set or a block was asked for already. ALLOCATOR_BAD_ARGUMENT when the
+ *   stress allocator is NULL, or in a build without malloc().
+ */
+enum allocator_status allocator_stress_install(struct allocator_stress *stress);
 
 /**
  * Set the start number of the random rounds, for other ones than those of the last
@@ -446,8 +463,7 @@ int allocator_stress_start(struct allocator_stress *stress, const struct allocat
 void allocator_stress_set_seed(struct allocator_stress *stress, size_t seed);
 
 /**
- * Give what allocator_set() needs to put a stress allocator in place. A program does
- * that once, at its start, and can then run as many jobs as it likes.
+ * Give a stress allocator as an allocator, for allocator_set() or as the source of another one.
  *
  * @param struct allocator_stress *stress
  *   The stress allocator, which was started.
@@ -461,25 +477,25 @@ struct allocator allocator_stress_functions(struct allocator_stress *stress);
  * Run a job under every way that memory can fail.
  *
  * The job runs once for each round. How many there are is known after the rounds with
- * one failure, and never more than 10 times `most_rounds` and 202: five kinds have
+ * one failure, and never more than 10 times most_rounds and 202: five kinds have
  * that many at most, and there are 100 random ones and one in which nothing fails,
  * all of them without and with the strict allocator.
  *
  * @param struct allocator_stress *stress
  *   The stress allocator, which was started, and from which the job gets its memory.
- * @param allocator_job_function job
- *   The job.
- * @param void *context
- *   Handed to it as it is.
  * @param size_t most_rounds
  *   The most rounds of each kind but the random ones. When a kind has more, they are
  *   taken evenly from all of them, the first and the last one included. The pairs then
  *   are those of the first failures that were taken. 0 is refused.
+ * @param allocator_job_function job
+ *   The job.
+ * @param void *context
+ *   Handed to it as it is.
  *
  * @return struct allocator_stress_report
- *   What it has shown. ALLOCATOR_STRESS_NO_PROBLEM in `problem`: nothing is wrong.
+ *   What it has shown. ALLOCATOR_STRESS_NO_PROBLEM in problem: nothing is wrong.
  */
-struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, allocator_job_function job, void *context, size_t most_rounds);
+struct allocator_stress_report allocator_stress_run(struct allocator_stress *stress, size_t most_rounds, allocator_job_function job, void *context);
 
 /**
  * Run a job in one round alone, such as the one of a report. A debugger can stop at
@@ -487,17 +503,17 @@ struct allocator_stress_report allocator_stress_run(struct allocator_stress *str
  *
  * @param struct allocator_stress *stress
  *   The stress allocator, which was started, and from which the job gets its memory.
+ * @param const struct allocator_round *round
+ *   The round.
  * @param allocator_job_function job
  *   The job.
  * @param void *context
  *   Handed to it as it is.
- * @param const struct allocator_round *round
- *   The round.
  *
  * @return struct allocator_stress_report
  *   What it has shown. Its counts are those of this round. A request that the round
- *   names and that never comes is no problem here, and `request_number` is 0 then.
+ *   names and that never comes is no problem here, and request_number is 0 then.
  */
-struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, allocator_job_function job, void *context, const struct allocator_round *round);
+struct allocator_stress_report allocator_stress_repeat(struct allocator_stress *stress, const struct allocator_round *round, allocator_job_function job, void *context);
 
 #endif // ALLOCATOR_STRESS_H

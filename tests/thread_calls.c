@@ -18,8 +18,9 @@
  * @brief The same random calls, on eight threads at once and on one after the other.
  */
 
+#include <stddef.h>
 #include <stdint.h>
-#include <test.h>
+#include <test_threads.h>
 #include "chosen_allocator.h"
 #include "random_calls.h"
 #include "thread_calls.h"
@@ -83,10 +84,10 @@ static size_t sum_wrong_counts(const struct thread_work works[THREAD_COUNT]) {
  * @param void *argument
  *   Its struct thread_work.
  *
- * @return int
+ * @return size_t
  *   0.
  */
-static int do_work(void *argument) {
+static size_t do_work(void *argument) {
   struct thread_work *work = argument;
   work->wrong_count = run_random_calls(work->seed, 2000, 200);
   return 0;

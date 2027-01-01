@@ -1,4 +1,7 @@
-allocator_counter_install() gives 1 for NULL, and then 0.
-Later it gives 1 and 1, and the counter has 1 block.
+allocator_counter_install() for NULL: The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.
+allocator_counter_install() for a counter: It worked.
+Later, for another counter: The allocator was chosen before, or has given a block already.
+Later, for the same counter: The allocator was chosen before, or has given a block already.
+The counter has 1 block.
 The counter of the program is the same one, and has 1 block.
 At the end it has 0.

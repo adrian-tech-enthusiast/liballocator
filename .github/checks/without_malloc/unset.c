@@ -18,26 +18,51 @@
  * @brief A program without an allocator, in a library without malloc().
  */
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include <allocator_counter_limits.h>
+#include <allocator_stress.h>
+#include <allocator_strict.h>
 
 /**
  * Print what one check gave.
  *
- * @param int is_passed
- *   1 when it passed; otherwise 0.
+ * @param bool is_passed
+ *   True when it passed.
  * @param const char *name
  *   What was checked.
  *
  * @return int
  *   0 when it passed; otherwise 1.
  */
-static int report(int is_passed, const char *name) {
-  const char *word = (is_passed == 1) ? "Passed" : "Failed";
+static int report(bool is_passed, const char *name) {
+  const char *word = is_passed ? "Passed" : "Failed";
   printf("[%s] %s.\n", word, name);
-  return (is_passed == 1) ? 0 : 1;
+  return is_passed ? 0 : 1;
+}
+
+/**
+ * Install each allocator that needs a source, in a library that was built without malloc().
+ *
+ * @return int
+ *   The number of those that weren't refused.
+ */
+static int install_without_source(void) {
+  static struct allocator_counter counter;
+  static struct allocator_strict strict;
+  static struct allocator_stress stress;
+  enum allocator_status counter_status = allocator_counter_install(&counter);
+  enum allocator_status measuring_status = allocator_counter_install_measuring(&counter);
+  enum allocator_status strict_status = allocator_strict_install(&strict, 1000);
+  enum allocator_status stress_status = allocator_stress_install(&stress);
+  int failure_count = report(counter_status == ALLOCATOR_BAD_ARGUMENT, "allocator_counter_install(): no counter without a source");
+  failure_count += report(measuring_status == ALLOCATOR_BAD_ARGUMENT, "allocator_counter_install_measuring(): none that measures either");
+  failure_count += report(strict_status == ALLOCATOR_BAD_ARGUMENT, "allocator_strict_install(): no strict allocator without a source");
+  failure_count += report(stress_status == ALLOCATOR_BAD_ARGUMENT, "allocator_stress_install(): no stress allocator without a source");
+  return failure_count;
 }
 
 /**
@@ -53,11 +78,10 @@ int main(void) {
   int number = 7;
   const void *resized = allocator_resize(&number, 2, sizeof(number));
   allocator_free(&number);
-  int start_status = allocator_counter_start(&counter, NULL);
-  int install_status = allocator_counter_install(&counter);
+  enum allocator_status start_status = allocator_counter_start(&counter, NULL);
   int failure_count = report(block == NULL, "allocator_allocate(): no block without an allocator");
   failure_count += report(resized == NULL && number == 7, "allocator_resize() and allocator_free(): nothing happens to an address that never was a block");
-  failure_count += report(start_status == 1, "allocator_counter_start(): no counter without a source");
-  failure_count += report(install_status == 1, "allocator_counter_install(): no counter without a source");
+  failure_count += report(start_status == ALLOCATOR_BAD_ARGUMENT, "allocator_counter_start(): no counter without a source");
+  failure_count += install_without_source();
   return (failure_count == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

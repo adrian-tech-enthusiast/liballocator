@@ -48,10 +48,11 @@ fi;
 # <program> | <the sanitizers' words> | <Valgrind's words> | <the analyzer's words>
 MISTAKES=(
   'no_mistake|||'
-  'growing_arrays|||'
+  'growing_lists|||'
   'leak|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'leak_behind_other_headers|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
-  'leak_of_a_growing_array|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
+  'leak_of_a_list|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
+  'leak_of_a_typed_array|LeakSanitizer: detected memory leaks|definitely lost|analyzer-malloc-leak'
   'double_free|attempting double-free|Invalid free|analyzer-double-free'
   'use_after_free|heap-use-after-free|Invalid read|analyzer-use-after-free'
   'use_after_resize|heap-use-after-free|Invalid read|analyzer-use-after-free'
@@ -166,6 +167,16 @@ for mistake in "${MISTAKES[@]}"; do
   "$COMPILER" -I"$BUILD_PATH/include" -Iinclude "${ANALYZER_FLAGS[@]}" -c -o /dev/null "$PLANTED_PATH/$program.c" > "$output_file" 2>&1;
   compare "$program" 'the analyzer' "$analyzer_words" $? "$output_file";
 done;
+
+# With ALLOCATOR_FOR_ANALYZER, the analyzer needs no other file.
+output_file="$BUILD_PATH/macro.txt";
+"$COMPILER" -DALLOCATOR_FOR_ANALYZER -Iinclude "${ANALYZER_FLAGS[@]}" -c -o /dev/null "$PLANTED_PATH/leak.c" > "$output_file" 2>&1;
+compare 'leak' 'the analyzer with ALLOCATOR_FOR_ANALYZER' 'analyzer-malloc-leak' $? "$output_file";
+
+# When allocator.h comes first, the analyzer would see the ordinary functions.
+output_file="$BUILD_PATH/order.txt";
+"$COMPILER" -I"$BUILD_PATH/include" -Iinclude -include "$PWD/include/allocator.h" "${ANALYZER_FLAGS[@]}" -c -o /dev/null "$PLANTED_PATH/leak.c" > "$output_file" 2>&1;
+compare 'leak' 'allocator.h before allocator_analyzer.h' 'include allocator_analyzer.h before allocator.h' $? "$output_file";
 
 # A program without a line in the table was never tried.
 planted_files=("$PLANTED_PATH"/*.c);

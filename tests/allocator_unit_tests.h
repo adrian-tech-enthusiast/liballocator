@@ -21,15 +21,17 @@
 #ifndef ALLOCATOR_UNIT_TESTS_H
 #define ALLOCATOR_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the four functions of allocator.h for blocks, one call at a time.
  *
  * @param const char *allocator_name
  *   Where the blocks come from, for the lines of the checks.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_allocator_unit_tests(const char *allocator_name);
+size_t run_allocator_unit_tests(const char *allocator_name);
 
 #endif // ALLOCATOR_UNIT_TESTS_H

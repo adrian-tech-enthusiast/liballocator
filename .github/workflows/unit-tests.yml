@@ -17,9 +17,11 @@ on:
   push:
     branches:
       - main
+      - next
   pull_request:
     branches:
       - main
+      - next
 
 permissions:
   contents: read
@@ -27,7 +29,7 @@ permissions:
 jobs:
   checks:
     name: Checks
-    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@c1eccd7e53f075f527794956780dad7c49a547d0  # v1.33.0
+    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@2af4217b54384902b76266a7d528081218ef2aa5  # v2.0.0
 
   # The shared checks can't do this one: each program in .github/checks/planted/
   # has to fail.
@@ -86,12 +88,27 @@ jobs:
           .github/build.sh;
           .github/checks/smaller_alignment.sh;
 
+  # The headers for sizes and overlaps, in a program that links nothing.
+  headers-alone:
+    name: Headers alone
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Build a program with two headers and no library
+        run: |
+          .github/checks/headers_alone.sh;
+
   # The one check a rule on main waits for: a job of its own, because GitHub
   # shows the shared ones under other names. Without always(), a failed check
   # would skip it, and GitHub counts a skipped job as passed.
   required:
     name: Run Unit Testing
-    needs: [checks, planted-mistakes, without-malloc, smaller-alignment]
+    needs: [checks, planted-mistakes, without-malloc, smaller-alignment, headers-alone]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -101,3 +118,4 @@ jobs:
           test "${{ needs.planted-mistakes.result }}" = "success";
           test "${{ needs.without-malloc.result }}" = "success";
           test "${{ needs.smaller-alignment.result }}" = "success";
+          test "${{ needs.headers-alone.result }}" = "success";

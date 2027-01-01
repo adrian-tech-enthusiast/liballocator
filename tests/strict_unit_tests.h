@@ -22,12 +22,14 @@
 #ifndef STRICT_UNIT_TESTS_H
 #define STRICT_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the strict allocator on right programs, at its limits and without memory.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_strict_unit_tests(void);
+size_t run_strict_unit_tests(void);
 
 #endif // STRICT_UNIT_TESTS_H

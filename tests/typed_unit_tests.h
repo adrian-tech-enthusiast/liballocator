@@ -14,22 +14,21 @@
 */
 
 /**
- * @file capacity.c
- * @brief The steps in which an array grows.
+ * @file typed_unit_tests.h
+ * @brief The tests of the functions that allocate an array of one type, a table or a text.
  */
 
-#include "../include/allocator_size.h"
-#include "capacity.h"
+#ifndef TYPED_UNIT_TESTS_H
+#define TYPED_UNIT_TESTS_H
+
+#include <stddef.h>
 
 /**
- * How many items the first block has room for.
+ * Run these tests.
+ *
+ * @return size_t
+ *   The number of failed checks.
  */
-#define FIRST_CAPACITY 16
+size_t run_typed_unit_tests(void);
 
-/** {@inheritdoc} */
-size_t allocator_internal_next_capacity(size_t capacity) {
-  if (capacity == 0) {
-    return FIRST_CAPACITY;
-  }
-  return allocator_size_multiply(capacity, 2);
-}
+#endif // TYPED_UNIT_TESTS_H

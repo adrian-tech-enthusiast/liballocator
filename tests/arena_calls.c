@@ -18,6 +18,7 @@
  * @brief Random calls in arenas that are just as large as they need.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 #include "../include/allocator.h"
 #include "../include/allocator_arena.h"
@@ -58,8 +59,8 @@
  */
 static size_t run_calls_in_arena(unsigned char *memory, size_t size, uint64_t seed, size_t *needed_size_out) {
   struct allocator_arena arena;
-  int status = allocator_arena_start(&arena, memory, size);
-  if (status != 0) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, size);
+  if (status != ALLOCATOR_OK) {
     return 1;
   }
   struct allocator functions = allocator_arena_functions(&arena);

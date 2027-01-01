@@ -14,25 +14,26 @@
 */
 
 /**
- * @file allocator_size.c
- * @brief Sums and products of sizes that become SIZE_MAX when they don't fit.
+ * @file status_codes.c
+ * @brief One sentence for each answer of the library.
  */
 
-#include <stdint.h>
-#include "../include/allocator_size.h"
+#include "../include/allocator_status_codes.h"
 
 /** {@inheritdoc} */
-size_t allocator_size_multiply(size_t first, size_t second) {
-  if (second != 0 && first > SIZE_MAX / second) {
-    return SIZE_MAX;
+const char* allocator_status_text(enum allocator_status status) {
+  switch (status) {
+    case ALLOCATOR_OK:
+      return "It worked.";
+    case ALLOCATOR_BAD_ARGUMENT:
+      return "The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.";
+    case ALLOCATOR_NO_MEMORY:
+      return "There is not enough memory.";
+    case ALLOCATOR_TOO_LARGE:
+      return "The size doesn't fit into a size_t.";
+    case ALLOCATOR_TOO_LATE:
+      return "The allocator was chosen before, or has given a block already.";
+    default:
+      return "This number is no status of liballocator.";
   }
-  return first * second;
-}
-
-/** {@inheritdoc} */
-size_t allocator_size_add(size_t first, size_t second) {
-  if (first > SIZE_MAX - second) {
-    return SIZE_MAX;
-  }
-  return first + second;
 }

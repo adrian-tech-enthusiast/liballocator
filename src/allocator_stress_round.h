@@ -21,7 +21,19 @@
 #ifndef ALLOCATOR_STRESS_ROUND_H
 #define ALLOCATOR_STRESS_ROUND_H
 
+#include <stdbool.h>
 #include "../include/allocator_stress.h"
+
+/**
+ * Tell whether there is a stress allocator that was started.
+ *
+ * @param const struct allocator_stress *stress
+ *   The stress allocator, or NULL.
+ *
+ * @return bool
+ *   True when it has a source, which its start gives it.
+ */
+bool allocator_internal_is_started_stress(const struct allocator_stress *stress);
 
 /**
  * Run a job once, while something fails. What happened stands in the fields of the

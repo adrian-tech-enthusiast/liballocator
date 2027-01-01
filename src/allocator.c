@@ -21,11 +21,11 @@
 
 #include <errno.h>
 #include <stdatomic.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 #include "../include/allocator.h"
 #include "../include/allocator_size.h"
-#include "capacity.h"
 #include "complete_allocator.h"
 #include "default_allocator.h"
 
@@ -38,10 +38,10 @@
 static struct allocator own_allocator = {.allocate = NULL, .resize = NULL, .release = NULL, .context = NULL};
 
 /**
- * 1 from the first request or the first allocator on: no allocator can be set
+ * True from the first request or the first allocator on: no allocator can be set
  * any more.
  */
-static atomic_int is_closed = 0;
+static atomic_bool is_closed = false;
 
 /**
  * Give the allocator that is in use.
@@ -64,26 +64,26 @@ static const struct allocator* current_allocator(void) {
  * @param size_t byte_count
  *   The size of the block.
  *
- * @return int
- *   1 when it can; otherwise 0.
+ * @return bool
+ *   True when it can.
  */
-static int is_valid_size(size_t byte_count) {
+static bool is_valid_size(size_t byte_count) {
   return byte_count != 0 && byte_count != SIZE_MAX;
 }
 
 /** {@inheritdoc} */
-int allocator_set(const struct allocator *allocator) {
+enum allocator_status allocator_set(const struct allocator *allocator) {
   if (!allocator_internal_is_complete(allocator)) {
-    return 1;
+    return ALLOCATOR_BAD_ARGUMENT;
   }
 
   // Only the first one to come closes it.
-  int was_closed = atomic_exchange(&is_closed, 1);
-  if (was_closed != 0) {
-    return 1;
+  bool was_closed = atomic_exchange(&is_closed, true);
+  if (was_closed) {
+    return ALLOCATOR_TOO_LATE;
   }
   own_allocator = *allocator;
-  return 0;
+  return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */
@@ -95,9 +95,9 @@ void* allocator_allocate(size_t count, size_t size) {
 
   // Look first, and write only once: with a write in every call, the threads
   // would take the same bytes of memory from one another each time.
-  int was_closed = atomic_load(&is_closed);
-  if (was_closed == 0) {
-    atomic_store(&is_closed, 1);
+  bool was_closed = atomic_load(&is_closed);
+  if (!was_closed) {
+    atomic_store(&is_closed, true);
   }
 
   const struct allocator *allocator = current_allocator();
@@ -126,47 +126,6 @@ void* allocator_resize(void *block, size_t count, size_t size) {
   }
   const struct allocator *allocator = current_allocator();
   return allocator->resize(block, byte_count, allocator->context);
-}
-
-/**
- * Tell whether an array can grow.
- *
- * @param const void *block
- *   The array, or NULL.
- * @param size_t count
- *   The number of items in it.
- * @param const size_t *capacity
- *   How many items it has room for, or NULL.
- *
- * @return int
- *   1 when the three belong together; otherwise 0. An array whose capacity is lost
- *   would get smaller.
- */
-static int is_growing_array(const void *block, size_t count, const size_t *capacity) {
-  if (capacity == NULL) {
-    return 0;
-  }
-  if (block == NULL) {
-    return *capacity == 0 && count == 0;
-  }
-  return *capacity != 0 && count <= *capacity;
-}
-
-/** {@inheritdoc} */
-void* allocator_make_room(void *block, size_t count, size_t *capacity, size_t size) {
-  if (size == 0 || !is_growing_array(block, count, capacity)) {
-    return NULL;
-  }
-  if (count < *capacity) {
-    return block;
-  }
-  size_t new_capacity = allocator_internal_next_capacity(*capacity);
-  void *new_block = allocator_resize(block, new_capacity, size);
-  if (new_block == NULL) {
-    return NULL;
-  }
-  *capacity = new_capacity;
-  return new_block;
 }
 
 /** {@inheritdoc} */

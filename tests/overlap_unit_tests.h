@@ -21,12 +21,14 @@
 #ifndef OVERLAP_UNIT_TESTS_H
 #define OVERLAP_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
- * Test allocator_blocks_overlap().
+ * Test allocator_are_overlapping().
  *
- * @return int
- *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_overlap_unit_tests(void);
+size_t run_overlap_unit_tests(void);
 
 #endif // OVERLAP_UNIT_TESTS_H

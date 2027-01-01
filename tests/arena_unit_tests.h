@@ -21,12 +21,14 @@
 #ifndef ARENA_UNIT_TESTS_H
 #define ARENA_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test where the arena puts its blocks, what it refuses, and what it counts.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_arena_unit_tests(void);
+size_t run_arena_unit_tests(void);
 
 #endif // ARENA_UNIT_TESTS_H

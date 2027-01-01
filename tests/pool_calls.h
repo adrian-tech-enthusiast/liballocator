@@ -31,12 +31,12 @@
  *
  * @param uint64_t seed
  *   The seed. The same one makes the same calls.
- * @param int step_count
+ * @param size_t step_count
  *   How many calls to make.
  *
  * @return size_t
  *   The number of answers and bytes that were wrong.
  */
-size_t run_pool_calls(uint64_t seed, int step_count);
+size_t run_pool_calls(uint64_t seed, size_t step_count);
 
 #endif // POOL_CALLS_H

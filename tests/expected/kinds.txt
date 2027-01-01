@@ -1,0 +1,35 @@
+allocator_counter_install_measuring() for NULL: The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.
+allocator_counter_install_measuring() after that: It worked.
+allocator_counter_install_measuring(): a block comes from it: yes
+allocator_counter_install_measuring() a second time: The allocator was chosen before, or has given a block already.
+allocator_counter_install_measuring() for another one: The allocator was chosen before, or has given a block already.
+allocator_counter_install_measuring(): the one in use is as it was: yes
+allocator_counter_install_measuring(): the other one is as it was: yes
+allocator_strict_install() for NULL: The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.
+allocator_strict_install() after that: It worked.
+allocator_strict_install(): a block comes from it: yes
+allocator_strict_install() a second time: The allocator was chosen before, or has given a block already.
+allocator_strict_install() for another one: The allocator was chosen before, or has given a block already.
+allocator_strict_install(): the one in use is as it was: yes
+allocator_strict_install(): the other one is as it was: yes
+allocator_stress_install() for NULL: The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.
+allocator_stress_install() after that: It worked.
+allocator_stress_install(): a block comes from it: yes
+allocator_stress_install() a second time: The allocator was chosen before, or has given a block already.
+allocator_stress_install() for another one: The allocator was chosen before, or has given a block already.
+allocator_stress_install(): the one in use is as it was: yes
+allocator_stress_install(): the other one is as it was: yes
+allocator_arena_install() for NULL: The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.
+allocator_arena_install() after that: It worked.
+allocator_arena_install(): a block comes from it: yes
+allocator_arena_install() a second time: The allocator was chosen before, or has given a block already.
+allocator_arena_install() for another one: The allocator was chosen before, or has given a block already.
+allocator_arena_install(): the one in use is as it was: yes
+allocator_arena_install(): the other one is as it was: yes
+allocator_pool_install() for NULL: The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function.
+allocator_pool_install() after that: It worked.
+allocator_pool_install(): a block comes from it: yes
+allocator_pool_install() a second time: The allocator was chosen before, or has given a block already.
+allocator_pool_install() for another one: The allocator was chosen before, or has given a block already.
+allocator_pool_install(): the one in use is as it was: yes
+allocator_pool_install(): the other one is as it was: yes

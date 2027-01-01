@@ -21,13 +21,15 @@
 #ifndef MEASURE_UNIT_TESTS_H
 #define MEASURE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Test the bytes that a counter measures, their peak, and its two limits, also with
  * other threads.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_measure_unit_tests(void);
+size_t run_measure_unit_tests(void);
 
 #endif // MEASURE_UNIT_TESTS_H

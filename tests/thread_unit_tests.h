@@ -21,13 +21,15 @@
 #ifndef THREAD_UNIT_TESTS_H
 #define THREAD_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Make random calls on eight threads at once: on malloc(), on the counter, and
  * on an arena with a lock around it.
  *
- * @return int
- *   EXIT_SUCCESS when every test passes; otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_thread_unit_tests(void);
+size_t run_thread_unit_tests(void);
 
 #endif // THREAD_UNIT_TESTS_H

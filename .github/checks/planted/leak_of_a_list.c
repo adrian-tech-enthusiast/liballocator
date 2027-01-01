@@ -14,19 +14,36 @@
 */
 
 /**
- * @file make_room_unit_tests.h
- * @brief The tests for allocator_make_room().
+ * @file leak_of_a_list.c
+ * @brief A planted mistake: a list that has grown is never freed.
  */
 
-#ifndef MAKE_ROOM_UNIT_TESTS_H
-#define MAKE_ROOM_UNIT_TESTS_H
+#include <stdlib.h>
+#include <allocator.h>
 
 /**
- * Let arrays grow, and hand in arrays that can't.
+ * Forget to free a list that has an item.
  *
  * @return int
- *   EXIT_SUCCESS when all tests pass; otherwise EXIT_FAILURE.
+ *   EXIT_SUCCESS, or EXIT_FAILURE without memory.
  */
-int run_make_room_unit_tests(void);
+static int lose_list(void) {
+  struct allocator_list numbers;
+  allocator_list_start(&numbers, sizeof(int));
+  int *place = allocator_list_add(&numbers);
+  if (place == NULL) {
+    return EXIT_FAILURE;
+  }
+  *place = 1;
+  return EXIT_SUCCESS;
+}
 
-#endif // MAKE_ROOM_UNIT_TESTS_H
+/**
+ * Lose one list.
+ *
+ * @return int
+ *   What lose_list() gives.
+ */
+int main(void) {
+  return lose_list();
+}

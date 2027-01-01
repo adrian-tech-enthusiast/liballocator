@@ -18,52 +18,56 @@
  * @brief A program that uses each function of allocator_analyzer.h.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include "../include/allocator_analyzer.h"
 
 /**
- * Ask for an array that is larger than any memory.
+ * Add an item that is larger than any memory to a list.
  *
  * @return int
  *   EXIT_SUCCESS when it is refused; otherwise EXIT_FAILURE.
  */
 static int test_huge_list(void) {
-  size_t capacity = 0;
+  struct allocator_list list;
+  allocator_list_start(&list, SIZE_MAX / 32);
 #ifndef __SANITIZE_ADDRESS__ // It ends a program that asks for so much.
-  void *list = allocator_make_room(NULL, 0, &capacity, SIZE_MAX / 32);
-  if (list != NULL) {
-    printf("There is an array at %p.\n", list); // Without a use, gcc leaves the request out.
-    allocator_free(list);
+  const void *place = allocator_list_add(&list);
+  if (place != NULL) {
+    printf("There is an item at %p.\n", place); // Without a use, gcc leaves the request out.
+    allocator_list_free(&list);
     return EXIT_FAILURE;
   }
 #endif
-  printf("%zu\n", capacity);
+  printf("%zu %zu\n", list.count, list.capacity);
   return EXIT_SUCCESS;
 }
 
 /**
- * Let an array grow.
+ * Let a list grow, and use it again after both ways to empty it.
  *
  * @return int
  *   EXIT_SUCCESS when it had room for its items; otherwise EXIT_FAILURE.
  */
 static int test_list(void) {
-  size_t capacity = 0;
-  int *list = allocator_make_room(NULL, 0, &capacity, sizeof(int));
-  if (list == NULL) {
-    return EXIT_FAILURE;
+  struct allocator_list list;
+  allocator_list_start(&list, sizeof(int));
+  for (int i = 0; i < 17; i++) {
+    int *place = allocator_list_add(&list);
+    if (place == NULL) {
+      allocator_list_free(&list);
+      return EXIT_FAILURE;
+    }
+    *place = 4 + i;
   }
-  list[0] = 4;
-  int *same_list = allocator_make_room(list, 1, &capacity, sizeof(int));
-  int *longer_list = allocator_make_room(same_list, 16, &capacity, sizeof(int));
-  if (longer_list == NULL) {
-    allocator_free(same_list);
-    return EXIT_FAILURE;
-  }
-  printf("%d %zu\n", longer_list[0], capacity);
-  allocator_free(longer_list);
+  const int *numbers = list.items;
+  printf("%d %zu %zu\n", numbers[0], list.count, list.capacity);
+  allocator_list_clear(&list);
+  printf("%zu %zu\n", list.count, list.capacity);
+  allocator_list_free(&list);
+  printf("%zu %zu\n", list.count, list.capacity);
   return EXIT_SUCCESS;
 }
 
@@ -108,6 +112,29 @@ static int test_zeroed(void) {
 }
 
 /**
+ * Take an array of one type, and one with every value 0.
+ *
+ * @return int
+ *   EXIT_SUCCESS when there are both; otherwise EXIT_FAILURE.
+ */
+static int test_types(void) {
+  double *numbers = allocator_allocate_double(2);
+  if (numbers == NULL) {
+    return EXIT_FAILURE;
+  }
+  numbers[0] = 0.5;
+  double *sums = allocator_allocate_zeroed_double(2);
+  if (sums == NULL) {
+    allocator_free(numbers);
+    return EXIT_FAILURE;
+  }
+  printf("%.1f %.1f %.1f\n", numbers[0], sums[0], sums[1]);
+  allocator_free(numbers);
+  allocator_free(sums);
+  return EXIT_SUCCESS;
+}
+
+/**
  * Run the functions that gcc's analyzer reads, once each: what they show it has
  * to be right too.
  *
@@ -117,9 +144,10 @@ static int test_zeroed(void) {
 int main(void) {
   int resize_status = test_resize();
   int zeroed_status = test_zeroed();
+  int types_status = test_types();
   int list_status = test_list();
   int huge_status = test_huge_list();
-  int is_right = resize_status == EXIT_SUCCESS && zeroed_status == EXIT_SUCCESS;
-  is_right = is_right != 0 && list_status == EXIT_SUCCESS && huge_status == EXIT_SUCCESS;
-  return (is_right != 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  bool is_right = resize_status == EXIT_SUCCESS && zeroed_status == EXIT_SUCCESS && types_status == EXIT_SUCCESS;
+  is_right = is_right && list_status == EXIT_SUCCESS && huge_status == EXIT_SUCCESS;
+  return is_right ? EXIT_SUCCESS : EXIT_FAILURE;
 }

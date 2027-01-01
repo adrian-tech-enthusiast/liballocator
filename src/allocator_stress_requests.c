@@ -19,6 +19,7 @@
  *   what became of it.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 #include <num.h>
 #include "../include/allocator_size.h"
@@ -27,28 +28,13 @@
 #include "block_table.h"
 #include "number_list.h"
 
-/**
- * Give the next number of SplitMix64: its state grows by the same step each time, and the number
- * is the mixed state.
- *
- * @param uint64_t *state
- *   The state of the generator, which changes.
- *
- * @return uint64_t
- *   The number.
- */
-static uint64_t next_random(uint64_t *state) {
-  *state += 0x9E3779B97F4A7C15U;
-  return num_mix64(*state);
-}
-
 /** {@inheritdoc} */
 size_t allocator_internal_stress_count_request(struct allocator_stress *stress) {
   allocator_internal_block_table_lock(&stress->table);
   stress->request_count++;
   size_t number = stress->request_count - stress->requests_before;
   allocator_internal_block_table_unlock(&stress->table);
-  if (stress->is_running != 0) {
+  if (stress->is_running) {
     stress->strict.request_count = number - 1;
   }
   return number;
@@ -60,11 +46,11 @@ size_t allocator_internal_stress_count_request(struct allocator_stress *stress) 
  * @param struct allocator_stress *stress
  *   The stress allocator, whose generator goes on.
  *
- * @return int
- *   1 when it has to fail; otherwise 0.
+ * @return bool
+ *   True when it has to fail.
  */
-static int draw_failure(struct allocator_stress *stress) {
-  uint64_t random_number = next_random(&stress->random_state);
+static bool draw_failure(struct allocator_stress *stress) {
+  uint64_t random_number = num_next_splitmix64(&stress->random_state);
   return random_number % stress->round.second == 0;
 }
 
@@ -76,12 +62,12 @@ static int draw_failure(struct allocator_stress *stress) {
  * @param const struct stress_request *request
  *   The request.
  *
- * @return int
- *   1 when it does; otherwise 0, and always for a block that doesn't grow.
+ * @return bool
+ *   True when it does. A block that doesn't grow never does.
  */
-static int is_above_total(const struct allocator_stress *stress, const struct stress_request *request) {
+static bool is_above_total(const struct allocator_stress *stress, const struct stress_request *request) {
   if (request->size <= request->old_size) {
-    return 0;
+    return false;
   }
 
   // No request passes the limit, so the bytes in use are never above it.
@@ -98,10 +84,10 @@ static int is_above_total(const struct allocator_stress *stress, const struct st
  * @param const struct stress_request *request
  *   The request.
  *
- * @return int
- *   1 when it has to fail; otherwise 0.
+ * @return bool
+ *   True when it has to fail.
  */
-static int follow_round(struct allocator_stress *stress, const struct stress_request *request) {
+static bool follow_round(struct allocator_stress *stress, const struct stress_request *request) {
   const struct allocator_round *round = &stress->round;
   switch (round->kind) {
     case ALLOCATOR_ROUND_ONE:
@@ -118,24 +104,24 @@ static int follow_round(struct allocator_stress *stress, const struct stress_req
       return request->size > round->first;
     case ALLOCATOR_ROUND_NONE:
     default:
-      return 0;
+      return false;
   }
 }
 
 /** {@inheritdoc} */
-int allocator_internal_stress_choose_request(struct allocator_stress *stress, const struct stress_request *request) {
-  if (stress->is_running == 0) {
-    return 0;
+bool allocator_internal_stress_choose_request(struct allocator_stress *stress, const struct stress_request *request) {
+  if (!stress->is_running) {
+    return false;
   }
-  int has_to_fail = follow_round(stress, request);
-  if (has_to_fail == 0) {
-    return 0;
+  bool has_to_fail = follow_round(stress, request);
+  if (!has_to_fail) {
+    return false;
   }
   stress->chosen_count++;
   if (stress->first_chosen == 0) {
     stress->first_chosen = request->number;
   }
-  return 1;
+  return true;
 }
 
 /**
@@ -183,18 +169,18 @@ static void raise_peak(struct allocator_stress *stress) {
  */
 static void write_lists(struct allocator_stress *stress, size_t size, size_t old_peak) {
   struct allocator_stress_lists *lists = stress->lists;
-  int status = allocator_internal_number_list_insert(&lists->sizes, size, &stress->source);
-  if (status == 0 && stress->peak > old_peak) {
+  enum allocator_status status = allocator_internal_number_list_insert(&lists->sizes, size, &stress->source);
+  if (status == ALLOCATOR_OK && stress->peak > old_peak) {
     status = allocator_internal_number_list_add(&lists->peaks, stress->peak, &stress->source);
   }
-  if (status != 0) {
-    lists->is_incomplete = 1;
+  if (status != ALLOCATOR_OK) {
+    lists->is_incomplete = true;
   }
 }
 
 /** {@inheritdoc} */
 void allocator_internal_stress_note_request(struct allocator_stress *stress, const struct stress_request *request, const void *block) {
-  if (stress->is_running == 0) {
+  if (!stress->is_running) {
     return;
   }
   if (block == NULL) {

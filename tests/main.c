@@ -21,11 +21,12 @@
 #include <test.h>
 #include "apart_unit_tests.h"
 #include "arena_unit_tests.h"
+#include "arrays_unit_tests.h"
 #include "block_table_unit_tests.h"
 #include "counter_text_unit_tests.h"
 #include "counter_unit_tests.h"
 #include "every_allocator_unit_tests.h"
-#include "make_room_unit_tests.h"
+#include "list_unit_tests.h"
 #include "measure_unit_tests.h"
 #include "null_unit_tests.h"
 #include "number_list_unit_tests.h"
@@ -33,33 +34,38 @@
 #include "pool_unit_tests.h"
 #include "set_unit_tests.h"
 #include "size_unit_tests.h"
+#include "status_unit_tests.h"
 #include "strict_mistakes_unit_tests.h"
 #include "strict_unit_tests.h"
 #include "stress_unit_tests.h"
 #include "thread_unit_tests.h"
+#include "typed_unit_tests.h"
 
 /**
  * The groups of tests, in the order in which they run.
  */
 static const struct unit_test_group groups[] = {
-  {"allocator_set(), first of all: it sets the allocator that the others use", run_set_unit_tests},
-  {"the three functions on every allocator", run_every_allocator_unit_tests},
-  {"the counter", run_counter_unit_tests},
-  {"the words for the report of a counter", run_counter_text_unit_tests},
-  {"the arena", run_arena_unit_tests},
-  {"several threads", run_thread_unit_tests},
-  {"the sizes", run_size_unit_tests},
-  {"the table of blocks", run_block_table_unit_tests},
-  {"the mistakes that the strict allocator finds", run_strict_mistakes_unit_tests},
-  {"the strict allocator", run_strict_unit_tests},
-  {"a counter that measures", run_measure_unit_tests},
-  {"the stress allocator", run_stress_unit_tests},
-  {"the lists of numbers", run_number_list_unit_tests},
-  {"the pool", run_pool_unit_tests},
-  {"allocator_make_room()", run_make_room_unit_tests},
-  {"two blocks that overlap", run_overlap_unit_tests},
-  {"lists of blocks that overlap", run_apart_unit_tests},
-  {"calls with NULL", run_null_unit_tests},
+  {"allocator_set(), first of all: it sets the allocator that the others use", run_set_unit_tests, NULL},
+  {"the three functions on every allocator", run_every_allocator_unit_tests, NULL},
+  {"the counter", run_counter_unit_tests, NULL},
+  {"the words for the report of a counter", run_counter_text_unit_tests, NULL},
+  {"the arena", run_arena_unit_tests, NULL},
+  {"several threads", run_thread_unit_tests, NULL},
+  {"the sizes", run_size_unit_tests, NULL},
+  {"the sentences for the answers", run_status_unit_tests, NULL},
+  {"the table of blocks", run_block_table_unit_tests, NULL},
+  {"the mistakes that the strict allocator finds", run_strict_mistakes_unit_tests, NULL},
+  {"the strict allocator", run_strict_unit_tests, NULL},
+  {"a counter that measures", run_measure_unit_tests, NULL},
+  {"the stress allocator", run_stress_unit_tests, NULL},
+  {"the lists of numbers", run_number_list_unit_tests, NULL},
+  {"the pool", run_pool_unit_tests, NULL},
+  {"the list that grows", run_list_unit_tests, NULL},
+  {"the arrays of an object", run_arrays_unit_tests, NULL},
+  {"two blocks that overlap", run_overlap_unit_tests, NULL},
+  {"lists of blocks that overlap", run_apart_unit_tests, NULL},
+  {"arrays of one type, tables and texts", run_typed_unit_tests, NULL},
+  {"calls with NULL", run_null_unit_tests, NULL},
 };
 
 /**
@@ -69,5 +75,5 @@ static const struct unit_test_group groups[] = {
  *   EXIT_SUCCESS when all of them pass; otherwise EXIT_FAILURE.
  */
 int main(void) {
-  return unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]), NULL, NULL);
+  return unit_test_run_groups(groups, sizeof(groups) / sizeof(groups[0]));
 }
