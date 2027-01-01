@@ -28,21 +28,6 @@
 #include "block_table.h"
 #include "number_list.h"
 
-/**
- * Give the next number of SplitMix64: its state grows by the same step each time, and the number
- * is the mixed state.
- *
- * @param uint64_t *state
- *   The state of the generator, which changes.
- *
- * @return uint64_t
- *   The number.
- */
-static uint64_t next_random(uint64_t *state) {
-  *state += 0x9E3779B97F4A7C15U;
-  return num_mix64(*state);
-}
-
 /** {@inheritdoc} */
 size_t allocator_internal_stress_count_request(struct allocator_stress *stress) {
   allocator_internal_block_table_lock(&stress->table);
@@ -65,7 +50,7 @@ size_t allocator_internal_stress_count_request(struct allocator_stress *stress) 
  *   True when it has to fail.
  */
 static bool draw_failure(struct allocator_stress *stress) {
-  uint64_t random_number = next_random(&stress->random_state);
+  uint64_t random_number = num_next_splitmix64(&stress->random_state);
   return random_number % stress->round.second == 0;
 }
 
