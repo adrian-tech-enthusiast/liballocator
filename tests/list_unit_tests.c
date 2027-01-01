@@ -219,6 +219,139 @@ static size_t test_second_use(const struct allocator_counter *counter) {
 }
 
 /**
+ * Some items that are added with one call, and the room of the list then.
+ */
+struct added_items {
+
+  /**
+   * How many items.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * How many items the list has room for afterwards.
+   *
+   * @var size_t capacity.
+   */
+  size_t capacity;
+};
+
+/**
+ * The steps in which the list with several items grows: it has 5, 16, 17, 117, 118 and 234 items.
+ */
+static const struct added_items added_items[] = {{5, 16}, {11, 16}, {1, 32}, {100, 117}, {1, 234}, {116, 234}};
+
+/**
+ * Add several items to a list with one call, and write what add_items() would write.
+ *
+ * @param struct allocator_list *list
+ *   The list.
+ * @param size_t count
+ *   How many items.
+ *
+ * @return bool
+ *   True when the place is the one behind the items that were there, and has room for the new ones.
+ */
+static bool add_many_items(struct allocator_list *list, size_t count) {
+  size_t old_count = list->count;
+  struct list_item *places = allocator_list_add_many(list, count);
+  if (places == NULL || list->count != old_count + count) {
+    return false;
+  }
+  for (size_t i = 0; i < count; i++) {
+    size_t index = old_count + i;
+    places[i] = (struct list_item){.number = 3 * index, .index = index, .next_index = index + 1};
+  }
+  const struct list_item *items = list->items;
+  return places == &items[old_count];
+}
+
+/**
+ * Let a list grow by several items at once, and count the requests for memory.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter, which is chosen.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t test_many(const struct allocator_counter *counter) {
+  struct allocator_list list;
+  allocator_list_start(&list, sizeof(struct list_item));
+  size_t calls_before = allocator_counter_calls(counter);
+  size_t wrong_count = 0;
+  size_t wrong_capacity_count = 0;
+  for (size_t i = 0; i < sizeof(added_items) / sizeof(added_items[0]); i++) {
+    bool is_right = add_many_items(&list, added_items[i].count);
+    wrong_count += is_right ? 0 : 1;
+    wrong_capacity_count += (list.capacity == added_items[i].capacity) ? 0 : 1;
+  }
+  wrong_count += count_wrong_items(&list);
+  size_t call_count = allocator_counter_calls(counter) - calls_before;
+  size_t failure_count = unit_test_report("allocator_list_add_many()", "each item is where it was put", list.count == 234 && wrong_count == 0);
+  failure_count += unit_test_report("allocator_list_add_many()", "the room doubles, or is as large as the items need", wrong_capacity_count == 0 && call_count == 4);
+  allocator_list_free(&list);
+  return failure_count;
+}
+
+/**
+ * Take the room for 100 items at the start, and add them one by one.
+ *
+ * @param const struct allocator_counter *counter
+ *   The counter, which is chosen.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t test_room_at_the_start(const struct allocator_counter *counter) {
+  struct allocator_list list;
+  allocator_list_start(&list, sizeof(struct list_item));
+  size_t calls_before = allocator_counter_calls(counter);
+  bool is_added = add_many_items(&list, 100);
+  allocator_list_clear(&list);
+  size_t wrong_count = add_items(&list, 100);
+  wrong_count += count_wrong_items(&list);
+  size_t call_count = allocator_counter_calls(counter) - calls_before;
+  bool is_right = is_added && list.count == 100 && wrong_count == 0;
+  size_t failure_count = unit_test_report("allocator_list_add_many()", "the room for 100 items is taken with one request", is_right && call_count == 1);
+  allocator_list_free(&list);
+  return failure_count;
+}
+
+/**
+ * Add more items than there is memory for, more than a size can count, and none.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter, which is chosen.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t test_refused_many(struct allocator_counter *counter) {
+  struct allocator_list list;
+  allocator_list_start(&list, sizeof(struct list_item));
+  size_t wrong_count = add_items(&list, 3);
+  const struct allocator_list old_list = list;
+  allocator_counter_fail_once(counter, 1);
+  const void *refused_place = allocator_list_add_many(&list, 14);
+  const void *huge_place = allocator_list_add_many(&list, SIZE_MAX - 2); // With the 3 items, it goes round to 0.
+  const void *no_place = allocator_list_add_many(&list, 0);
+  const void *place_without_list = allocator_list_add_many(NULL, 1);
+  bool is_same = list.items == old_list.items && list.capacity == old_list.capacity && list.count == old_list.count;
+  wrong_count += count_wrong_items(&list);
+  is_same = is_same && wrong_count == 0;
+  size_t failure_count = unit_test_report("allocator_list_add_many() refuses", "without memory", refused_place == NULL);
+  failure_count += unit_test_report("allocator_list_add_many() refuses", "a count that goes round with the items", huge_place == NULL);
+  failure_count += unit_test_report("allocator_list_add_many() refuses", "no items", no_place == NULL);
+  failure_count += unit_test_report("allocator_list_add_many() refuses", "no list", place_without_list == NULL);
+  failure_count += unit_test_report("allocator_list_add_many() refuses", "and the list stays as it was", is_same);
+  allocator_list_free(&list);
+  return failure_count;
+}
+
+/**
  * A list that can't take one more item.
  */
 struct refused_list {
@@ -295,6 +428,9 @@ size_t run_list_unit_tests(void) {
   failure_count += test_growth(&counter);
   failure_count += test_no_memory(&counter);
   failure_count += test_second_use(&counter);
+  failure_count += test_many(&counter);
+  failure_count += test_room_at_the_start(&counter);
+  failure_count += test_refused_many(&counter);
   failure_count += test_refusals(&counter);
   size_t block_count = allocator_counter_blocks(&counter);
   failure_count += unit_test_report("a list that grows", "nothing is left", block_count == 0);
