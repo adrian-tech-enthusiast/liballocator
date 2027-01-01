@@ -1,6 +1,6 @@
 # The libraries this one needs, in dependency order: name, tag, and public or private.
 # libnum is one header, so its functions are compiled into the library, and a program needs
 # nothing of it. The others are for the tests.
-libnum v2.0.0 public
+libnum v2.1.0 public
 libprng v4.0.0 public tests
 libtest v4.0.0 public tests
