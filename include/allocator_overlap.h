@@ -194,11 +194,11 @@ static inline bool allocator_are_overlapping(const void *first, size_t first_siz
  *   The number of blocks. An empty list is apart, also when it is NULL.
  *
  * @return bool
- *   True when none does. False too when the list is NULL and the number isn't 0, because nobody
- *   knows then.
+ *   True when none does. False too when nobody knows: when the list is NULL and the number isn't 0,
+ *   and for a number that no list can have, such as one that went below 0.
  */
 static inline bool allocator_are_apart(const struct allocator_block *blocks, size_t count) {
-  if (blocks == NULL) {
+  if (blocks == NULL || !allocator_is_possible(count, sizeof(*blocks))) {
     return count == 0;
   }
   for (size_t i = 1; i < count; i++) {

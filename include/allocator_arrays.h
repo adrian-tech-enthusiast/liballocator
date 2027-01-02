@@ -77,9 +77,11 @@ struct allocator_array {
  * @return enum allocator_status
  *   ALLOCATOR_OK when all arrays are there. Otherwise there is none, and every field of the list is
  *   NULL, so the object can be destroyed: ALLOCATOR_NO_MEMORY, ALLOCATOR_TOO_LARGE for a number of
- *   values that doesn't fit, or ALLOCATOR_BAD_ARGUMENT when an array has no values, when an entry
- *   has no field or both, or when a field stands in two entries. It is ALLOCATOR_BAD_ARGUMENT too
- *   when the list is NULL or empty; then nobody knows the fields, and they stay as they were.
+ *   values that no array can have, or ALLOCATOR_BAD_ARGUMENT when an array has no values, when an
+ *   entry has no field or both, or when a field stands in two entries.
+ *   Without a list, nobody knows the fields, and they stay as they were: ALLOCATOR_BAD_ARGUMENT for
+ *   one that is NULL or empty, and ALLOCATOR_TOO_LARGE for a number of arrays that no list can
+ *   have, such as one that went below 0.
  */
 enum allocator_status allocator_create_arrays(const struct allocator_array *arrays, size_t count);
 
@@ -90,7 +92,7 @@ enum allocator_status allocator_create_arrays(const struct allocator_array *arra
  *   The list, the same as for allocator_create_arrays(). A field that is NULL already stays so, and
  *   one that stands in two entries is freed once. Without a list, nothing happens.
  * @param size_t count
- *   The number of arrays.
+ *   The number of arrays. Nothing happens for one that no list can have.
  */
 void allocator_free_arrays(const struct allocator_array *arrays, size_t count);
 

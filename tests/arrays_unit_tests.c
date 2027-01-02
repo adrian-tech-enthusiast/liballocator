@@ -254,6 +254,8 @@ static const struct refused_arrays refused_lists[] = {
   {"an array of size_t without a value", ALLOCATOR_BAD_ARGUMENT, {.sizes = &refused_network.order, .count = 0}},
   {"a field that stands in two entries", ALLOCATOR_BAD_ARGUMENT, {.doubles = &refused_network.weights, .count = 3}},
   {"a number that allocator_size.h refused", ALLOCATOR_TOO_LARGE, {.doubles = &refused_network.bias, .count = SIZE_MAX}},
+  {"one double more than the largest array has", ALLOCATOR_TOO_LARGE, {.doubles = &refused_network.bias, .count = PTRDIFF_MAX / sizeof(double) + 1}},
+  {"one size_t more than the largest array has", ALLOCATOR_TOO_LARGE, {.sizes = &refused_network.order, .count = PTRDIFF_MAX / sizeof(size_t) + 1}},
   {"numbers of double whose bytes don't fit", ALLOCATOR_TOO_LARGE, {.doubles = &refused_network.bias, .count = SIZE_MAX / sizeof(double) + 1}},
   {"numbers of size_t whose bytes don't fit", ALLOCATOR_TOO_LARGE, {.sizes = &refused_network.order, .count = SIZE_MAX / sizeof(size_t) + 1}},
 };
@@ -305,6 +307,26 @@ static size_t test_wrong_lists(const struct allocator_counter *counter) {
   size_t call_count = allocator_counter_calls(counter) - calls_before;
   failure_count += unit_test_report("allocator_create_arrays() refuses", "nobody is asked for memory", call_count == 0);
   return failure_count;
+}
+
+/**
+ * Give a list a number of entries that went below 0. Nobody knows its fields then, so they stay.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t test_impossible_lists(void) {
+  double value = 1.0;
+  double *field = &value;
+  const struct allocator_array array = {.doubles = &field, .count = 1};
+  size_t most_arrays = PTRDIFF_MAX / sizeof(array);
+  enum allocator_status below_status = allocator_create_arrays(&array, (size_t)(3 - 4));
+  enum allocator_status above_status = allocator_create_arrays(&array, most_arrays + 1);
+  size_t failure_count = unit_test_report("allocator_create_arrays() refuses", "a number of arrays that went below 0, and the field stays", below_status == ALLOCATOR_TOO_LARGE && field == &value);
+  failure_count += unit_test_report("allocator_create_arrays() refuses", "one array more than any list has, and the field stays", above_status == ALLOCATOR_TOO_LARGE && field == &value);
+  allocator_free_arrays(&array, (size_t)(3 - 4));
+  allocator_free_arrays(&array, most_arrays + 1);
+  return failure_count + unit_test_report("allocator_free_arrays()", "nothing happens for a number that no list has", field == &value);
 }
 
 /**
@@ -364,6 +386,7 @@ size_t run_arrays_unit_tests(void) {
   failure_count += test_arrays(&counter);
   failure_count += test_no_memory(&counter);
   failure_count += test_wrong_lists(&counter);
+  failure_count += test_impossible_lists();
   failure_count += test_empty_lists();
   size_t block_count = allocator_counter_blocks(&counter);
   failure_count += unit_test_report("the arrays of an object", "nothing is left", block_count == 0);

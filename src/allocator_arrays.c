@@ -19,7 +19,6 @@
  */
 
 #include <stdbool.h>
-#include <stdint.h>
 #include "../include/allocator.h"
 
 /**
@@ -80,11 +79,33 @@ static enum allocator_status check_array(const struct allocator_array *arrays, s
   if (has_doubles == has_sizes || array->count == 0 || is_listed_before(arrays, index)) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
-  size_t byte_count = allocator_size_multiply(array->count, sizeof(double));
+  size_t item_size = sizeof(double);
   if (has_sizes) {
-    byte_count = allocator_size_multiply(array->count, sizeof(size_t));
+    item_size = sizeof(size_t);
   }
-  return (byte_count == SIZE_MAX) ? ALLOCATOR_TOO_LARGE : ALLOCATOR_OK;
+  return allocator_is_possible(array->count, item_size) ? ALLOCATOR_OK : ALLOCATOR_TOO_LARGE;
+}
+
+/**
+ * Look at every entry of a list.
+ *
+ * @param const struct allocator_array *arrays
+ *   The list.
+ * @param size_t count
+ *   The number of arrays.
+ *
+ * @return enum allocator_status
+ *   ALLOCATOR_OK when all arrays can be asked for. Otherwise what is wrong with the first one that
+ *   can't.
+ */
+static enum allocator_status check_arrays(const struct allocator_array *arrays, size_t count) {
+  for (size_t i = 0; i < count; i++) {
+    enum allocator_status status = check_array(arrays, i);
+    if (status != ALLOCATOR_OK) {
+      return status;
+    }
+  }
+  return ALLOCATOR_OK;
 }
 
 /**
@@ -110,12 +131,13 @@ enum allocator_status allocator_create_arrays(const struct allocator_array *arra
   if (arrays == NULL || count == 0) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
+  if (!allocator_is_possible(count, sizeof(*arrays))) {
+    return ALLOCATOR_TOO_LARGE;
+  }
   clear_fields(arrays, count);
-  for (size_t i = 0; i < count; i++) {
-    enum allocator_status status = check_array(arrays, i);
-    if (status != ALLOCATOR_OK) {
-      return status;
-    }
+  enum allocator_status status = check_arrays(arrays, count);
+  if (status != ALLOCATOR_OK) {
+    return status;
   }
   for (size_t i = 0; i < count; i++) {
     if (!create_array(&arrays[i])) {
@@ -128,7 +150,7 @@ enum allocator_status allocator_create_arrays(const struct allocator_array *arra
 
 /** {@inheritdoc} */
 void allocator_free_arrays(const struct allocator_array *arrays, size_t count) {
-  if (arrays == NULL) {
+  if (arrays == NULL || !allocator_is_possible(count, sizeof(*arrays))) {
     return;
   }
 

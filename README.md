@@ -51,6 +51,7 @@ program can replace. It stands before the memory functions of C
 | [How SQLite Is Tested](https://www.sqlite.org/testing.html), section 3.1, "Out-Of-Memory Testing" | a job runs again and again, and each time a later request fails: once alone, and once with all after it | `allocator_stress_run()` |
 | [Fast splittable pseudorandom number generators](https://doi.org/10.1145/2660193.2660195), Steele, Lea and Flood, 2014, with the [reference code](https://prng.di.unimi.it/splitmix.c) of Sebastiano Vigna | SplitMix64, the generator that says which requests fail in a random round | `allocator_stress_run()` |
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
+| [The Linux manual](https://man7.org/linux/man-pages/man3/malloc.3.html), `malloc(3)` | no block has more than `PTRDIFF_MAX` bytes, because the distance of two places in it would overflow | `allocator_is_possible()` |
 | [Fast Efficient Fixed-Size Memory Pool: No Loops and No Overhead](https://arxiv.org/abs/2210.16471), Ben Kenwright, 2022 | the free blocks are a list inside themselves, and the start of a pool touches none of them. There, each call adds one unused block to the list; here, a new block is only taken when no freed one is left. The alignment and the pools behind each other are ours | `allocator_pool_start()`, `allocator_pool_functions()` |
 
 - **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others
@@ -69,7 +70,7 @@ uses liballocator doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.0) or later | has small functions for numbers |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [2.2.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v2.2.1) or later | has small functions for numbers |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest) and
 [libprng](https://github.com/adrian-tech-enthusiast/libprng), and `.github/build.sh` fetches them.
@@ -79,12 +80,12 @@ A test program that includes `allocator_counter_groups.h` needs libtest 4 or lat
 
 The newest version is on the [releases
 page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
-version 4.2.2:
+version 4.3.0:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v4.2.2
+   VERSION=v4.3.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so.4 -o /usr/local/lib/liballocator.so.4
    sudo ln -sf liballocator.so.4 /usr/local/lib/liballocator.so
    for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_arrays allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do
@@ -220,6 +221,57 @@ Too many threads: no block.
 - **Don't subtract from a result, or divide it,** before the block is there. It would no longer be
   `SIZE_MAX`.
 
+### A count that went below 0
+
+A program works out a count, such as the rows without the headers. When there are more headers than
+rows, the result goes below 0, and as a `size_t` it is a number near `SIZE_MAX`. A function that
+gets this count reads behind its array until the system ends the program.
+`allocator_is_possible()` finds it, because no array can have so many items:
+
+```c
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator_size.h>
+
+// Add the numbers of an array.
+static bool can_add(const double *values, size_t count, double *sum_out) {
+  if (values == NULL || !allocator_is_possible(count, sizeof(*values))) {
+    return false;
+  }
+  double sum = 0.0;
+  for (size_t i = 0; i < count; i++) {
+    sum += values[i];
+  }
+  *sum_out = sum;
+  return true;
+}
+
+int main(void) {
+  const double values[] = {1.5, 2.25, 4.0};
+  size_t row_count = 3;
+  size_t header_counts[] = {1, 4};
+  for (size_t i = 0; i < 2; i++) {
+    double sum = 0.0;
+    bool is_added = can_add(values, row_count - header_counts[i], &sum);
+    const char *answer = is_added ? "added" : "refused";
+    printf("%zu headers: %s, %g.\n", header_counts[i], answer, sum);
+  }
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+1 headers: added, 3.75.
+4 headers: refused, 0.
+```
+
+- **The limit is `PTRDIFF_MAX` bytes,** as for `malloc()`. The function divides, so nothing goes
+  round.
+- **It can't find a count that is only a little too large.** Nobody can see how long an array is.
+
 ### A list that grows
 
 When nobody knows how many items will come, `struct allocator_list` takes one after the other. It
@@ -236,6 +288,7 @@ int main(void) {
   for (int i = 0; i < 100; i++) {
     int *place = allocator_list_add(&squares);
     if (place == NULL) {
+      fprintf(stderr, "Error: there is no memory for the next square.\n");
       allocator_list_free(&squares);
       return EXIT_FAILURE;
     }
@@ -382,6 +435,7 @@ int main(void) {
 
   // The sums can't go into a.
   if (add_and_subtract(a, b, a, differences, 3)) {
+    fprintf(stderr, "Error: add_and_subtract() did not refuse arrays that share memory.\n");
     return EXIT_FAILURE;
   }
   printf("refused: a is still %g %g %g\n", a[0], a[1], a[2]);
@@ -511,7 +565,10 @@ static enum allocator_job_result try_two_blocks(void *context) {
 int main(void) {
   // From here on, each block goes through the counter. It comes from malloc().
   struct allocator_counter *counter = allocator_counter_of_program();
-  if (allocator_counter_install(counter) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_counter_install(counter);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -596,18 +653,25 @@ static bool copy_half(size_t length) {
 
 int main(void) {
   struct allocator_counter counter;
-  if (allocator_counter_install_measuring(&counter) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_counter_install_measuring(&counter);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // The largest job that is planned for.
   if (!copy_half(1000)) {
+    fprintf(stderr, "Error: there is no memory for the text.\n");
     return EXIT_FAILURE;
   }
   size_t peak = allocator_counter_peak(&counter);
   printf("It needs %zu bytes at most.\n", peak);
 
-  if (allocator_counter_limit_total(&counter, peak) != ALLOCATOR_OK) {
+  status = allocator_counter_limit_total(&counter, peak);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   const char *same = copy_half(1000) ? "works" : "fails";
@@ -700,7 +764,10 @@ static void use_two_blocks(void) {
 int main(void) {
   // The blocks come from malloc(). A million bytes of freed blocks are kept back.
   static struct allocator_strict strict;
-  if (allocator_strict_install(&strict, 1000000) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_strict_install(&strict, 1000000);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   allocator_strict_set_report(&strict, show_mistake, stdout);
@@ -779,7 +846,10 @@ static enum allocator_job_result join_texts(void *context) {
 
 int main(void) {
   struct allocator_stress stress;
-  if (allocator_stress_install(&stress) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_stress_install(&stress);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -858,7 +928,10 @@ int main(void) {
   // They have to stay as long as the program uses memory.
   static unsigned char memory[4096];
   static struct allocator_arena arena;
-  if (allocator_arena_install(&arena, memory, sizeof(memory)) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_arena_install(&arena, memory, sizeof(memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -926,17 +999,26 @@ int main(void) {
   static _Alignas(max_align_t) unsigned char large_memory[10 * 512];
   static struct allocator_pool small_pool;
   static struct allocator_pool large_pool;
-  if (allocator_pool_install(&small_pool, 32, small_memory, sizeof(small_memory)) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_pool_install(&small_pool, 32, small_memory, sizeof(small_memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // The small pool hands on what is too large for it. The large one is only started: the program
   // asks the small one.
-  if (allocator_pool_start(&large_pool, 512, large_memory, sizeof(large_memory)) != ALLOCATOR_OK) {
+  status = allocator_pool_start(&large_pool, 512, large_memory, sizeof(large_memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   struct allocator large_blocks = allocator_pool_functions(&large_pool);
-  if (allocator_pool_set_larger(&small_pool, &large_blocks) != ALLOCATOR_OK) {
+  status = allocator_pool_set_larger(&small_pool, &large_blocks);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -993,23 +1075,33 @@ int main(void) {
   static unsigned char memory[20000];
   static struct allocator_arena arena;
   static struct allocator_strict strict;
-  if (allocator_arena_start(&arena, memory, sizeof(memory)) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, sizeof(memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // The strict allocator takes its blocks from the arena.
   struct allocator pieces = allocator_arena_functions(&arena);
-  if (allocator_strict_start(&strict, 1000, &pieces) != ALLOCATOR_OK) {
+  status = allocator_strict_start(&strict, 1000, &pieces);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // Only the one in front is set.
   struct allocator front = allocator_strict_functions(&strict);
-  if (allocator_set(&front) != ALLOCATOR_OK) {
+  status = allocator_set(&front);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   int *numbers = allocator_allocate_int(4);
   if (numbers == NULL) {
+    fprintf(stderr, "Error: there is no memory for the numbers.\n");
     return EXIT_FAILURE;
   }
   numbers[4] = 1; // The mistake: there are 4 numbers.
@@ -1088,7 +1180,7 @@ Each function is described in its header:
 | [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next six |
 | [`allocator_status_codes.h`](include/allocator_status_codes.h) | `enum allocator_status`, which says why a call failed |
 | [`allocator_type.h`](include/allocator_type.h) | `struct allocator`, and what `NULL` and `SIZE_MAX` mean everywhere |
-| [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, and blocks that share a byte |
+| [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, arrays that can't exist, and blocks that share a byte |
 | [`allocator_list.h`](include/allocator_list.h) | a list that grows with each item. Its struct stands in `allocator_list_type.h` |
 | [`allocator_arrays.h`](include/allocator_arrays.h) | all arrays of an object, from one list |
 | [`allocator_arena.h`](include/allocator_arena.h), [`allocator_pool.h`](include/allocator_pool.h) | the memory of a device without `malloc()` |
@@ -1112,8 +1204,10 @@ These belong to `liballocator_test`:
 | `allocator_status_text()` | gives the sentence for a status, for a message of the program |
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_allocate_zeroed()` | does the same, with every byte 0 |
-| `allocator_allocate_double()`, `_size_t()`, `_int()`, `_char()` | give an array of one type. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double()` |
-| `allocator_allocate_double_table()`, `allocator_allocate_size_t_table()` | give a table of rows and columns, in one block. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double_table()` |
+| `allocator_allocate_double()`, `allocator_allocate_size_t()`, `allocator_allocate_int()`, `allocator_allocate_char()` | give an array of one type |
+| `allocator_allocate_zeroed_double()`, `allocator_allocate_zeroed_size_t()`, `allocator_allocate_zeroed_int()`, `allocator_allocate_zeroed_char()` | give the same, with every value 0 |
+| `allocator_allocate_double_table()`, `allocator_allocate_size_t_table()` | give a table of rows and columns, in one block |
+| `allocator_allocate_zeroed_double_table()`, `allocator_allocate_zeroed_size_t_table()` | give the same, with every value 0 |
 | `allocator_allocate_text()` | gives room for a text of a length, and its closing zero byte |
 | `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
@@ -1128,12 +1222,14 @@ These belong to `liballocator_test`:
 | `allocator_read_items()`, `allocator_written_items()` | describe an array of any type for `allocator_are_apart()` |
 | `allocator_read_doubles()`, `allocator_written_doubles()` | the same for an array of `double` |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
+| `allocator_is_possible()` | tells whether an array of so many items can exist |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_of_program()` | gives the one counter of a program, the same in each of its files |
 | `allocator_counter_start()` | starts a counter in front of another allocator |
 | `allocator_counter_functions()` | gives the counter as an allocator |
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
 | `allocator_counter_run_groups()` | installs the counter, runs the groups of a test program with libtest, and gives the exit code |
+| `allocator_counter_blocks_for_groups()` | gives the blocks in use to libtest. A program calls `allocator_counter_run_groups()`, and not this one |
 | `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
 | `allocator_counter_fail_none()` | makes no call fail any more |
 | `allocator_counter_fail_each()` | runs a job again and again, and lets each of its requests fail in turn |

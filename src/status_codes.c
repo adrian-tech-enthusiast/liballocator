@@ -30,7 +30,7 @@ const char* allocator_status_text(enum allocator_status status) {
     case ALLOCATOR_NO_MEMORY:
       return "There is not enough memory.";
     case ALLOCATOR_TOO_LARGE:
-      return "The size doesn't fit into a size_t.";
+      return "An array is larger than any memory: its count is too large, or its size doesn't fit into a size_t.";
     case ALLOCATOR_TOO_LATE:
       return "The allocator was chosen before, or has given a block already.";
     default:
