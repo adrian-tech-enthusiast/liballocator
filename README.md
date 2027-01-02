@@ -236,6 +236,7 @@ int main(void) {
   for (int i = 0; i < 100; i++) {
     int *place = allocator_list_add(&squares);
     if (place == NULL) {
+      fprintf(stderr, "Error: there is no memory for the next square.\n");
       allocator_list_free(&squares);
       return EXIT_FAILURE;
     }
@@ -382,6 +383,7 @@ int main(void) {
 
   // The sums can't go into a.
   if (add_and_subtract(a, b, a, differences, 3)) {
+    fprintf(stderr, "Error: add_and_subtract() did not refuse arrays that share memory.\n");
     return EXIT_FAILURE;
   }
   printf("refused: a is still %g %g %g\n", a[0], a[1], a[2]);
@@ -511,7 +513,10 @@ static enum allocator_job_result try_two_blocks(void *context) {
 int main(void) {
   // From here on, each block goes through the counter. It comes from malloc().
   struct allocator_counter *counter = allocator_counter_of_program();
-  if (allocator_counter_install(counter) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_counter_install(counter);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -596,18 +601,25 @@ static bool copy_half(size_t length) {
 
 int main(void) {
   struct allocator_counter counter;
-  if (allocator_counter_install_measuring(&counter) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_counter_install_measuring(&counter);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // The largest job that is planned for.
   if (!copy_half(1000)) {
+    fprintf(stderr, "Error: there is no memory for the text.\n");
     return EXIT_FAILURE;
   }
   size_t peak = allocator_counter_peak(&counter);
   printf("It needs %zu bytes at most.\n", peak);
 
-  if (allocator_counter_limit_total(&counter, peak) != ALLOCATOR_OK) {
+  status = allocator_counter_limit_total(&counter, peak);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   const char *same = copy_half(1000) ? "works" : "fails";
@@ -700,7 +712,10 @@ static void use_two_blocks(void) {
 int main(void) {
   // The blocks come from malloc(). A million bytes of freed blocks are kept back.
   static struct allocator_strict strict;
-  if (allocator_strict_install(&strict, 1000000) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_strict_install(&strict, 1000000);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   allocator_strict_set_report(&strict, show_mistake, stdout);
@@ -779,7 +794,10 @@ static enum allocator_job_result join_texts(void *context) {
 
 int main(void) {
   struct allocator_stress stress;
-  if (allocator_stress_install(&stress) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_stress_install(&stress);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -858,7 +876,10 @@ int main(void) {
   // They have to stay as long as the program uses memory.
   static unsigned char memory[4096];
   static struct allocator_arena arena;
-  if (allocator_arena_install(&arena, memory, sizeof(memory)) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_arena_install(&arena, memory, sizeof(memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -926,17 +947,26 @@ int main(void) {
   static _Alignas(max_align_t) unsigned char large_memory[10 * 512];
   static struct allocator_pool small_pool;
   static struct allocator_pool large_pool;
-  if (allocator_pool_install(&small_pool, 32, small_memory, sizeof(small_memory)) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_pool_install(&small_pool, 32, small_memory, sizeof(small_memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // The small pool hands on what is too large for it. The large one is only started: the program
   // asks the small one.
-  if (allocator_pool_start(&large_pool, 512, large_memory, sizeof(large_memory)) != ALLOCATOR_OK) {
+  status = allocator_pool_start(&large_pool, 512, large_memory, sizeof(large_memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   struct allocator large_blocks = allocator_pool_functions(&large_pool);
-  if (allocator_pool_set_larger(&small_pool, &large_blocks) != ALLOCATOR_OK) {
+  status = allocator_pool_set_larger(&small_pool, &large_blocks);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
@@ -993,23 +1023,33 @@ int main(void) {
   static unsigned char memory[20000];
   static struct allocator_arena arena;
   static struct allocator_strict strict;
-  if (allocator_arena_start(&arena, memory, sizeof(memory)) != ALLOCATOR_OK) {
+  enum allocator_status status = allocator_arena_start(&arena, memory, sizeof(memory));
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // The strict allocator takes its blocks from the arena.
   struct allocator pieces = allocator_arena_functions(&arena);
-  if (allocator_strict_start(&strict, 1000, &pieces) != ALLOCATOR_OK) {
+  status = allocator_strict_start(&strict, 1000, &pieces);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
 
   // Only the one in front is set.
   struct allocator front = allocator_strict_functions(&strict);
-  if (allocator_set(&front) != ALLOCATOR_OK) {
+  status = allocator_set(&front);
+  if (status != ALLOCATOR_OK) {
+    const char *reason = allocator_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
   int *numbers = allocator_allocate_int(4);
   if (numbers == NULL) {
+    fprintf(stderr, "Error: there is no memory for the numbers.\n");
     return EXIT_FAILURE;
   }
   numbers[4] = 1; // The mistake: there are 4 numbers.
