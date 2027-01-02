@@ -57,7 +57,7 @@ static const struct status_case status_cases[] = {
   {"the sentence of ALLOCATOR_OK", ALLOCATOR_OK, "It worked."},
   {"the sentence of ALLOCATOR_BAD_ARGUMENT", ALLOCATOR_BAD_ARGUMENT, "The call is wrong: a pointer is NULL, a number is out of its range, or an allocator lacks a function."},
   {"the sentence of ALLOCATOR_NO_MEMORY", ALLOCATOR_NO_MEMORY, "There is not enough memory."},
-  {"the sentence of ALLOCATOR_TOO_LARGE", ALLOCATOR_TOO_LARGE, "The size doesn't fit into a size_t."},
+  {"the sentence of ALLOCATOR_TOO_LARGE", ALLOCATOR_TOO_LARGE, "An array is larger than any memory: its count is too large, or its size doesn't fit into a size_t."},
   {"the sentence of ALLOCATOR_TOO_LATE", ALLOCATOR_TOO_LATE, "The allocator was chosen before, or has given a block already."},
   {"the sentence of the number behind the last status", (enum allocator_status)5, "This number is no status of liballocator."},
 };

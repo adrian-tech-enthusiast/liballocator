@@ -141,6 +141,23 @@ static size_t check_counts(void) {
 }
 
 /**
+ * Check numbers of blocks that no list can have. The two blocks here are apart, so only the number
+ * can be the reason for a no.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t check_impossible_counts(void) {
+  static const struct allocator_block blocks[] = {{&room[0], 5, true}, {&room[5], 5, true}};
+  bool answer = allocator_are_apart(blocks, 2);
+  size_t failure_count = unit_test_report(SUBJECT, "two blocks behind each other", answer);
+  answer = allocator_are_apart(blocks, (size_t)(3 - 4));
+  failure_count += unit_test_report(SUBJECT, "a number of blocks that went below 0", !answer);
+  answer = allocator_are_apart(blocks, PTRDIFF_MAX / sizeof(blocks[0]) + 1);
+  return failure_count + unit_test_report(SUBJECT, "one block more than any list has", !answer);
+}
+
+/**
  * Give one of the small blocks.
  *
  * @param size_t number
@@ -290,6 +307,7 @@ static size_t check_lists_of_doubles(void) {
 size_t run_apart_unit_tests(void) {
   size_t failure_count = check_lists();
   failure_count += check_counts();
+  failure_count += check_impossible_counts();
   failure_count += check_all_lists();
   failure_count += check_items();
   failure_count += check_doubles();

@@ -51,6 +51,7 @@ program can replace. It stands before the memory functions of C
 | [How SQLite Is Tested](https://www.sqlite.org/testing.html), section 3.1, "Out-Of-Memory Testing" | a job runs again and again, and each time a later request fails: once alone, and once with all after it | `allocator_stress_run()` |
 | [Fast splittable pseudorandom number generators](https://doi.org/10.1145/2660193.2660195), Steele, Lea and Flood, 2014, with the [reference code](https://prng.di.unimi.it/splitmix.c) of Sebastiano Vigna | SplitMix64, the generator that says which requests fail in a random round | `allocator_stress_run()` |
 | [The Linux kernel documentation](https://docs.kernel.org/process/deprecated.html#open-coded-arithmetic-in-allocator-arguments), "open-coded arithmetic in allocator arguments" | sizes are worked out by functions, not by hand, and a result that doesn't fit becomes the largest number there is: the kernel's `size_mul()` and `size_add()` | `allocator_size_multiply()`, `allocator_size_add()` |
+| [The Linux manual](https://man7.org/linux/man-pages/man3/malloc.3.html), `malloc(3)` | no block has more than `PTRDIFF_MAX` bytes, because the distance of two places in it would overflow | `allocator_is_possible()` |
 | [Fast Efficient Fixed-Size Memory Pool: No Loops and No Overhead](https://arxiv.org/abs/2210.16471), Ben Kenwright, 2022 | the free blocks are a list inside themselves, and the start of a pool touches none of them. There, each call adds one unused block to the list; here, a new block is only taken when no freed one is left. The alignment and the pools behind each other are ours | `allocator_pool_start()`, `allocator_pool_functions()` |
 
 - **The code is our own,** in plain C11. The kernel has more: `size_sub()` subtracts, and others
@@ -219,6 +220,57 @@ Too many threads: no block.
   without a row needs no byte. `allocator_allocate()` refuses a block of 0 bytes.
 - **Don't subtract from a result, or divide it,** before the block is there. It would no longer be
   `SIZE_MAX`.
+
+### A count that went below 0
+
+A program works out a count, such as the rows without the headers. When there are more headers than
+rows, the result goes below 0, and as a `size_t` it is a number near `SIZE_MAX`. A function that
+gets this count reads behind its array until the system ends the program.
+`allocator_is_possible()` finds it, because no array can have so many items:
+
+```c
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <allocator_size.h>
+
+// Add the numbers of an array.
+static bool can_add(const double *values, size_t count, double *sum_out) {
+  if (values == NULL || !allocator_is_possible(count, sizeof(*values))) {
+    return false;
+  }
+  double sum = 0.0;
+  for (size_t i = 0; i < count; i++) {
+    sum += values[i];
+  }
+  *sum_out = sum;
+  return true;
+}
+
+int main(void) {
+  const double values[] = {1.5, 2.25, 4.0};
+  size_t row_count = 3;
+  size_t header_counts[] = {1, 4};
+  for (size_t i = 0; i < 2; i++) {
+    double sum = 0.0;
+    bool is_added = can_add(values, row_count - header_counts[i], &sum);
+    const char *answer = is_added ? "added" : "refused";
+    printf("%zu headers: %s, %g.\n", header_counts[i], answer, sum);
+  }
+  return EXIT_SUCCESS;
+}
+```
+
+It prints:
+
+```text
+1 headers: added, 3.75.
+4 headers: refused, 0.
+```
+
+- **The limit is `PTRDIFF_MAX` bytes,** as for `malloc()`. The function divides, so nothing goes
+  round.
+- **It can't find a count that is only a little too large.** Nobody can see how long an array is.
 
 ### A list that grows
 
@@ -1128,7 +1180,7 @@ Each function is described in its header:
 | [`allocator.h`](include/allocator.h) | the calls of a program. It includes the next six |
 | [`allocator_status_codes.h`](include/allocator_status_codes.h) | `enum allocator_status`, which says why a call failed |
 | [`allocator_type.h`](include/allocator_type.h) | `struct allocator`, and what `NULL` and `SIZE_MAX` mean everywhere |
-| [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, and blocks that share a byte |
+| [`allocator_size.h`](include/allocator_size.h), [`allocator_overlap.h`](include/allocator_overlap.h) | sizes with several parts, arrays that can't exist, and blocks that share a byte |
 | [`allocator_list.h`](include/allocator_list.h) | a list that grows with each item. Its struct stands in `allocator_list_type.h` |
 | [`allocator_arrays.h`](include/allocator_arrays.h) | all arrays of an object, from one list |
 | [`allocator_arena.h`](include/allocator_arena.h), [`allocator_pool.h`](include/allocator_pool.h) | the memory of a device without `malloc()` |
@@ -1168,6 +1220,7 @@ These belong to `liballocator_test`:
 | `allocator_read_items()`, `allocator_written_items()` | describe an array of any type for `allocator_are_apart()` |
 | `allocator_read_doubles()`, `allocator_written_doubles()` | the same for an array of `double` |
 | `allocator_size_multiply()`, `allocator_size_add()` | work out a size with several parts, and give `SIZE_MAX` when it doesn't fit |
+| `allocator_is_possible()` | tells whether an array of so many items can exist |
 | `allocator_counter_install()` | starts a counter in front of `malloc()`, and sets it as the allocator of the program |
 | `allocator_counter_of_program()` | gives the one counter of a program, the same in each of its files |
 | `allocator_counter_start()` | starts a counter in front of another allocator |

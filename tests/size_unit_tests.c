@@ -15,10 +15,11 @@
 
 /**
  * @file size_unit_tests.c
- * @brief The tests of sizes that are multiplied and added.
+ * @brief The tests of sizes that are multiplied and added, and of arrays that can't exist.
  */
 
 #include <limits.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <test.h>
@@ -100,6 +101,76 @@ static const struct number_case number_cases[] = {
   {"3 and two more", 3, SIZE_MAX / 3 + 1, SIZE_MAX, SIZE_MAX / 3 + 4},
   {"one half of SIZE_MAX and the other one", SIZE_MAX / 2, SIZE_MAX / 2 + 1, SIZE_MAX, SIZE_MAX},
 };
+
+/**
+ * An array, and whether it can exist.
+ */
+struct array_case {
+
+  /**
+   * What is special about it.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * How many items it has.
+   *
+   * @var size_t count.
+   */
+  size_t count;
+
+  /**
+   * The bytes of one item.
+   *
+   * @var size_t item_size.
+   */
+  size_t item_size;
+
+  /**
+   * What allocator_is_possible() has to say.
+   *
+   * @var bool is_possible.
+   */
+  bool is_possible;
+};
+
+/**
+ * The arrays at the edges.
+ */
+static const struct array_case array_cases[] = {
+  {"no item", 0, sizeof(double), true},
+  {"one item", 1, sizeof(double), true},
+  {"the most bytes", PTRDIFF_MAX, 1, true},
+  {"one byte more", (size_t)PTRDIFF_MAX + 1, 1, false},
+  {"the most numbers", PTRDIFF_MAX / sizeof(double), sizeof(double), true},
+  {"one number more", PTRDIFF_MAX / sizeof(double) + 1, sizeof(double), false},
+  {"bytes that would go round to 8", SIZE_MAX / sizeof(double) + 2, sizeof(double), false},
+  {"a count of bytes that went below 0", (size_t)(3 - 4), 1, false},
+  {"a count of numbers that went below 0", (size_t)(3 - 4), sizeof(double), false},
+  {"one item of the most bytes", 1, PTRDIFF_MAX, true},
+  {"two items of the most bytes", 2, PTRDIFF_MAX, false},
+  {"one item of a byte more", 1, (size_t)PTRDIFF_MAX + 1, false},
+  {"an item of 0 bytes", 1, 0, false},
+  {"no item of 0 bytes", 0, 0, false},
+};
+
+/**
+ * Ask whether each array at the edges can exist.
+ *
+ * @return size_t
+ *   The number of tests that failed.
+ */
+static size_t test_arrays_at_edges(void) {
+  size_t failure_count = 0;
+  for (size_t i = 0; i < sizeof(array_cases) / sizeof(array_cases[0]); i++) {
+    const struct array_case *test = &array_cases[i];
+    bool is_possible = allocator_is_possible(test->count, test->item_size);
+    failure_count += unit_test_report("allocator_is_possible()", test->name, is_possible == test->is_possible);
+  }
+  return failure_count;
+}
 
 /**
  * Compare the results at the edges, each pair in both orders.
@@ -206,6 +277,7 @@ static size_t test_powers(void) {
   write_numbers_near_powers(numbers);
   size_t wrong_products = 0;
   size_t wrong_sums = 0;
+  size_t wrong_answers = 0;
   for (size_t i = 0; i < NUMBER_COUNT * NUMBER_COUNT; i++) {
     size_t first = numbers[i / NUMBER_COUNT];
     size_t second = numbers[i % NUMBER_COUNT];
@@ -213,17 +285,22 @@ static size_t test_powers(void) {
     size_t expected_product = multiply_by_halves(first, second);
     size_t sum = allocator_size_add(first, second);
     size_t expected_sum = add_by_halves(first, second);
+    bool is_possible = allocator_is_possible(first, second);
+    bool is_expected = second != 0 && expected_product <= PTRDIFF_MAX;
     wrong_products += (product == expected_product) ? 0 : 1;
     wrong_sums += (sum == expected_sum) ? 0 : 1;
+    wrong_answers += (is_possible == is_expected) ? 0 : 1;
   }
   size_t failure_count = unit_test_report("allocator_size_multiply()", "all pairs around the powers of 2", wrong_products == 0);
   failure_count += unit_test_report("allocator_size_add()", "all pairs around the powers of 2", wrong_sums == 0);
+  failure_count += unit_test_report("allocator_is_possible()", "all pairs around the powers of 2", wrong_answers == 0);
   return failure_count;
 }
 
 /** {@inheritdoc} */
 size_t run_size_unit_tests(void) {
   size_t failure_count = test_edges();
+  failure_count += test_arrays_at_edges();
   failure_count += test_powers();
   return failure_count;
 }
