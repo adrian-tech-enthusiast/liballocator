@@ -47,8 +47,8 @@ enum allocator_status {
   ALLOCATOR_NO_MEMORY = 2,
 
   /**
-   * A size doesn't fit into a size_t. No machine has the memory for it, so another try or more
-   * memory doesn't help.
+   * An array is larger than any memory: its count is too large, as one is that went below 0, or its
+   * size doesn't fit into a size_t. So another try or more memory doesn't help.
    */
   ALLOCATOR_TOO_LARGE = 3,
 
