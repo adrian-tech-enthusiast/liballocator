@@ -79,12 +79,12 @@ A test program that includes `allocator_counter_groups.h` needs libtest 4 or lat
 
 The newest version is on the [releases
 page](https://github.com/adrian-tech-enthusiast/liballocator/releases). These commands install
-version 4.2.1:
+version 4.2.2:
 
 1. Download the library and its headers:
 
    ```bash
-   VERSION=v4.2.1
+   VERSION=v4.2.2
    sudo curl -fL https://github.com/adrian-tech-enthusiast/liballocator/releases/download/$VERSION/liballocator.so.4 -o /usr/local/lib/liballocator.so.4
    sudo ln -sf liballocator.so.4 /usr/local/lib/liballocator.so
    for header in allocator allocator_status_codes allocator_type allocator_size allocator_overlap allocator_list allocator_list_type allocator_arrays allocator_arena allocator_pool allocator_float allocator_analyzer allocator_analyzer_functions; do

@@ -3,4 +3,4 @@
 # nothing of it. The others are for the tests.
 libnum v2.2.0 public
 libprng v4.0.0 public tests
-libtest v4.0.0 public tests
+libtest v4.0.2 public tests
