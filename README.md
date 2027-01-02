@@ -1204,8 +1204,10 @@ These belong to `liballocator_test`:
 | `allocator_status_text()` | gives the sentence for a status, for a message of the program |
 | `allocator_allocate()` | gives a block for a number of items |
 | `allocator_allocate_zeroed()` | does the same, with every byte 0 |
-| `allocator_allocate_double()`, `_size_t()`, `_int()`, `_char()` | give an array of one type. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double()` |
-| `allocator_allocate_double_table()`, `allocator_allocate_size_t_table()` | give a table of rows and columns, in one block. There is one of each with `_zeroed` too, such as `allocator_allocate_zeroed_double_table()` |
+| `allocator_allocate_double()`, `allocator_allocate_size_t()`, `allocator_allocate_int()`, `allocator_allocate_char()` | give an array of one type |
+| `allocator_allocate_zeroed_double()`, `allocator_allocate_zeroed_size_t()`, `allocator_allocate_zeroed_int()`, `allocator_allocate_zeroed_char()` | give the same, with every value 0 |
+| `allocator_allocate_double_table()`, `allocator_allocate_size_t_table()` | give a table of rows and columns, in one block |
+| `allocator_allocate_zeroed_double_table()`, `allocator_allocate_zeroed_size_t_table()` | give the same, with every value 0 |
 | `allocator_allocate_text()` | gives room for a text of a length, and its closing zero byte |
 | `allocator_allocate_float()`, `allocator_allocate_zeroed_float()` | the same for `float`, in `allocator_float.h` |
 | `allocator_resize()` | gives a block another size, and keeps what it holds |
@@ -1227,6 +1229,7 @@ These belong to `liballocator_test`:
 | `allocator_counter_functions()` | gives the counter as an allocator |
 | `allocator_counter_blocks()`, `allocator_counter_calls()` | give the blocks in use, and the calls that asked for memory |
 | `allocator_counter_run_groups()` | installs the counter, runs the groups of a test program with libtest, and gives the exit code |
+| `allocator_counter_blocks_for_groups()` | gives the blocks in use to libtest. A program calls `allocator_counter_run_groups()`, and not this one |
 | `allocator_counter_fail_once()`, `allocator_counter_fail_from()` | make one later call fail, or that one and all after it |
 | `allocator_counter_fail_none()` | makes no call fail any more |
 | `allocator_counter_fail_each()` | runs a job again and again, and lets each of its requests fail in turn |
