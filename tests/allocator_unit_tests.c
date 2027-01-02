@@ -146,7 +146,7 @@ static int* create_numbers(void) {
  * @param const char *function
  *   The function that is checked.
  * @param bool has_passed
- *   0 when the check failed.
+ *   True when the check passed; otherwise false.
  * @param const char *name
  *   Which check it was.
  *
