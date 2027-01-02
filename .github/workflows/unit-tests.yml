@@ -29,7 +29,7 @@ permissions:
 jobs:
   checks:
     name: Checks
-    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@56e1747615e91a7f5d594231e9b6c332829de86f  # v2.3.0
+    uses: adrian-tech-enthusiast/c-library-ci/.github/workflows/checks.yml@19676770e00aa64fc04042a0155c9f4484c6def9  # v2.4.0
 
   # The shared checks can't do this one: each program in .github/checks/planted/
   # has to fail.
