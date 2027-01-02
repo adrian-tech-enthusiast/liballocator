@@ -254,21 +254,21 @@ size_t allocator_counter_peak(const struct allocator_counter *counter) {
 }
 
 /** {@inheritdoc} */
-enum allocator_status allocator_counter_limit_total(struct allocator_counter *counter, size_t size) {
-  if (counter == NULL || !counter->is_measuring || size == 0) {
+enum allocator_status allocator_counter_limit_total(struct allocator_counter *counter, size_t most_bytes) {
+  if (counter == NULL || !counter->is_measuring || most_bytes == 0) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
   allocator_internal_block_table_lock(&counter->table);
-  counter->total_limit = size;
+  counter->total_limit = most_bytes;
   allocator_internal_block_table_unlock(&counter->table);
   return ALLOCATOR_OK;
 }
 
 /** {@inheritdoc} */
-enum allocator_status allocator_counter_limit_block(struct allocator_counter *counter, size_t size) {
-  if (!allocator_internal_is_started_counter(counter) || size == 0) {
+enum allocator_status allocator_counter_limit_block(struct allocator_counter *counter, size_t most_bytes) {
+  if (!allocator_internal_is_started_counter(counter) || most_bytes == 0) {
     return ALLOCATOR_BAD_ARGUMENT;
   }
-  atomic_store(&counter->block_limit, size);
+  atomic_store(&counter->block_limit, most_bytes);
   return ALLOCATOR_OK;
 }

@@ -100,14 +100,14 @@ size_t allocator_counter_peak(const struct allocator_counter *counter);
  *
  * @param struct allocator_counter *counter
  *   The counter, which measures.
- * @param size_t size
+ * @param size_t most_bytes
  *   The limit in bytes, or ALLOCATOR_NO_LIMIT. 0 is refused.
  *
  * @return enum allocator_status
  *   ALLOCATOR_OK when the limit is set. ALLOCATOR_BAD_ARGUMENT when it is 0, or when the counter
  *   doesn't measure: nothing changes then.
  */
-enum allocator_status allocator_counter_limit_total(struct allocator_counter *counter, size_t size);
+enum allocator_status allocator_counter_limit_total(struct allocator_counter *counter, size_t most_bytes);
 
 /**
  * Let a request for a larger block fail from now on, and give the smaller ones. So a test sees
@@ -117,13 +117,13 @@ enum allocator_status allocator_counter_limit_total(struct allocator_counter *co
  *
  * @param struct allocator_counter *counter
  *   The counter.
- * @param size_t size
+ * @param size_t most_bytes
  *   The size of the largest block that is given, in bytes, or ALLOCATOR_NO_LIMIT. 0 is refused.
  *
  * @return enum allocator_status
  *   ALLOCATOR_OK when the limit is set. ALLOCATOR_BAD_ARGUMENT when it is 0, or when the counter is
  *   NULL: nothing changes then.
  */
-enum allocator_status allocator_counter_limit_block(struct allocator_counter *counter, size_t size);
+enum allocator_status allocator_counter_limit_block(struct allocator_counter *counter, size_t most_bytes);
 
 #endif // ALLOCATOR_COUNTER_LIMITS_H
